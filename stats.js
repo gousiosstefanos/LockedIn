@@ -1,0 +1,221 @@
+'use strict';
+
+let statsPage='Overview',bodyKey='weight';
+const bodyFields={weight:'Bodyweight',arm:'Arm',chest:'Chest',waist:'Waist',thigh:'Thigh'};
+function graph(points,suffix='') {
+  if (!points.length) return '<p class="muted">No data for this period yet.</p>';
+  const last=points.at(-1),first=points[0];
+  const caption=`<p class="muted">${last.d} · Latest: ${fmt(last.v)} ${suffix}</p>`;
+  if (points.length===1) return caption+'<small>Add another entry to see a trend.</small>';
+  const values=points.map(p=>p.v),lo=Math.min(...values),hi=Math.max(...values);
+  const start=Date.parse(first.d),end=Date.parse(last.d);
+  const x=(p,i)=>55+250*(start===end ? i/(points.length-1) : (Date.parse(p.d)-start)/(end-start));
+  const y=p=>hi===lo ? 75 : 125-(p.v-lo)/(hi-lo)*100;
+  const lines=hi===lo ? [hi] : [hi,lo];
+  return `<svg viewBox="0 0 320 155" role="img" aria-label="Progress from ${fmt(first.v)} to ${fmt(last.v)} ${suffix}">
+    ${joinHTML(lines,v=>`<path d="M55 ${y({v})} H305" stroke="#444"/>
+      <text x="0" y="${y({v})+3}" fill="#aaa" font-size="10">${fmt(v)}</text>`)}
+    <polyline fill="none" stroke="#c6fa54" stroke-width="2.5" points="${joinHTML(points,(p,i)=>`${x(p,i)},${y(p)} `)}"/>
+    ${joinHTML(points,(p,i)=>`<circle cx="${x(p,i)}" cy="${y(p)}" r="4" fill="#c6fa54"><title>${p.d} · ${fmt(p.v)} ${suffix}</title></circle>`)}
+    <text x="55" y="148" fill="#aaa" font-size="10">${first.d}</text>
+    ${first.d===last.d?'':`<text x="305" y="148" text-anchor="end" fill="#aaa" font-size="10">${last.d}</text>`}
+  </svg>${caption}`;
+}
+
+function openSummary(id) {
+  summaryId=id;
+  tab='Workout';
+  document.querySelector('#toast').hidden=true;
+  render();
+  window.scrollTo(0,0);
+}
+function summary() {
+  const w=db.workouts.find(x=>x.id===summaryId);
+  const past=ordered().filter(x=>before(x,w));
+  const records=recordLog([...past,w]).get(w.id);
+  const prior=past.slice().reverse().find(x=>x.routineId===w.routineId &&
+    x.items.length===w.items.length && w.items.every(item=>
+      rows(x,item.id).length===item.sets.filter(working).length));
+  const comparisons=w.items.filter(x=>x.sets.some(working)).map(x=>{
+    const e=ex(x.id),sets=x.sets.filter(working),p=previous(x.id,w),old=rows(p,x.id);
+    const change=compareSets(sets,old);
+    return {e,sets,p,old,...change};
+  });
+  const targets=comparisons.filter(({e,sets})=>goalMet(e.goal,sets) &&
+    !past.some(x=>goalMet(e.goal,rows(x,e.id))));
+  const statuses=['Improved','Maintained','Decreased','Changed','New'];
+  app.innerHTML=`<section class="summary">
+    <strong class="eyebrow">Workout complete</strong><h1>${esc(w.name)}</h1>
+    <p>${w.date} · ${Math.round(w.duration/60)} min · ${setCount(count(w),true)}</p>
+    <div class="metric">${fmt(volume(w))} kg</div><small>External volume</small>
+    ${prior && volume(prior)>0?`<p>${percentage(volume(w),volume(prior))} vs matching session · ${prior.date}</p>`:''}
+    <div class="badges">${joinHTML(statuses,status=>{
+      const n=comparisons.filter(x=>x.status===status).length;
+      return n?`<span>${n} ${status.toLowerCase()}</span>`:'';
+    })}</div></section>
+    ${targets.length?`<section><h2 class="accent">Goals reached</h2>${joinHTML(targets,({e})=>`<p>${esc(e.name)} · ${goalLabel(e.goal)}</p>`)}</section>`:''}
+    ${records.length?`<section><h2 class="accent">${records.length} personal record${records.length===1?'':'s'}</h2>
+      ${joinHTML(records,r=>`<p><strong>${esc(ex(r.id).name)}</strong><br>${recordText(r)} <small>from ${fmt(r.previous)}</small></p>`)}</section>`:''}
+    <h2>Exercise comparison</h2>
+    ${joinHTML(comparisons,({e,sets,p,old,status,text})=>`<section>
+      <div class="between"><strong>${esc(e.name)}</strong><small class="${status==='Improved'?'accent':''}">${status}</small></div>
+      <p>${text}</p>
+      <small>${totalReps(sets)} total reps${p?' · vs '+p.date:''}${totalLoad(old)>0?' · Volume '+percentage(totalLoad(sets),totalLoad(old)):''}</small>
+      <details><summary>Sets</summary>${labelSets(sets)}${old.length?'<p class="muted">Previous</p>'+labelSets(old):''}</details>
+    </section>`)||'<p class="muted">Warm-ups saved. No working sets to compare.</p>'}
+    <button class="primary full" onclick="changeTab('History')">Done</button>`;
+}
+function statistics() {
+  app.innerHTML=`<h1>Statistics</h1><div class="tabs">${joinHTML(['Overview','Exercise','Body'],key=>
+    `<button aria-pressed="${statsPage===key}" onclick="statsPage='${key}';render()">${key}</button>`)}</div>
+    ${statsPage==='Overview'?overview():statsPage==='Exercise'?exerciseProgress():bodyProgress()}`;
+}
+function overview() {
+  const all=ordered().filter(w=>w.date<=day());
+  const week=all.filter(w=>w.date>=cutoff(7));
+  const muscles=new Map(),records=recordLog(all);
+  const recent=week.flatMap(w=>records.get(w.id));
+  for (const w of week) for (const x of w.items) {
+    const m=ex(x.id).muscle,n=x.sets.filter(working).length;
+    if (n) muscles.set(m,(muscles.get(m)||0)+n);
+  }
+  const max=Math.max(1,...muscles.values());
+  const weeks=new Set(all.map(w=>{
+    const d=new Date(w.date+'T12:00:00');
+    d.setDate(d.getDate()-(d.getDay()+6)%7);
+    return day(d);
+  }));
+  const d=new Date();
+  d.setDate(d.getDate()-(d.getDay()+6)%7);
+  let streak=0;
+  if (!weeks.has(day(d))) d.setDate(d.getDate()-7);
+  while (weeks.has(day(d))) {streak++;d.setDate(d.getDate()-7)}
+  const active=db.exercises.filter(e=>!e.deleted);
+  const goals=active.filter(e=>e.goal);
+  const stalled=active.filter(e=>plateau(all.map(w=>rows(w,e.id)).filter(s=>s.length)));
+  return `<p class="muted">Last 7 days · Working sets only</p>
+    <div class="tiles">
+      ${tile('Workouts',week.length)}
+      ${tile('External volume',fmt(week.reduce((n,w)=>n+volume(w),0))+' kg')}
+      ${tile('New records',recent.length)}
+      ${tile('Weekly training streak',streak+' wk')}
+      ${tile('Training time',Math.round(week.reduce((n,w)=>n+w.duration,0)/60)+' min')}
+      ${tile('Working sets',week.reduce((n,w)=>n+count(w),0))}
+    </div>
+    ${recent.length?`<section><details><summary>Personal records <small>${recent.length}</small></summary>
+      ${joinHTML(recent,r=>`<p>${esc(ex(r.id).name)}<br><small>${recordText(r)}</small></p>`)}</details></section>`:''}
+    <section><div class="between"><h2>Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
+      ${joinHTML(goals,e=>`<button class="list-item" onclick="goalEditor('${e.id}')">
+        <span>${esc(e.name)}<small>${goalLabel(e.goal)}</small></span>
+        ${all.some(w=>goalMet(e.goal,rows(w,e.id)))?'<small class="accent">Reached ✓</small>':'<small>In progress ›</small>'}</button>`)
+        ||'<p class="muted">Pick a weight and reps to hit in one working set.</p>'}
+    </section>
+    ${stalled.length?`<section><h2>Possible plateaus</h2>
+      <p class="muted">No new rep high across the last four sessions with matching weights and set counts.</p>
+      ${joinHTML(stalled,e=>`<button class="list-item" onclick="selected='${e.id}';statsPage='Exercise';render()">${esc(e.name)} ›</button>`)}
+    </section>`:''}
+    <section><h2>Sets by primary muscle</h2>${joinHTML([...muscles],([m,n])=>`<p class="between">${esc(m)}<strong>${n}</strong></p>
+      <div class="bar"><i style="width:${100*n/max}%"></i></div>`)||'<p class="muted">No working sets yet.</p>'}</section>`;
+}
+
+function goalEditor(id) {
+  const options=db.exercises.filter(e=>!e.deleted);
+  const e=options.find(e=>e.id===id) || options.find(e=>!e.goal) || options[0];
+  if (!e) return alert('Create an exercise in Settings first.');
+  openEditor('Training goal',`<form onsubmit="saveGoal(event)">
+    <label>Exercise<select name="exercise" onchange="goalEditor(this.value)">
+      ${joinHTML(options,x=>`<option value="${x.id}" ${x===e?'selected':''}>${esc(x.name)}</option>`)}</select></label>
+    <div class="row"><label>${e.kind==='bodyweight'?'Added kg':'Weight (kg)'}
+      <input name="kg" inputmode="decimal" required value="${e.goal?.kg??(e.kind==='bodyweight'?0:'')}"></label>
+      <label>Reps<input name="reps" type="number" min="1" step="1" required value="${e.goal?.reps??e.max}"></label></div>
+    <p class="muted">Reached when one logged working set meets both targets. One goal per exercise.</p>
+    <button class="primary full">Save goal</button></form>
+    ${e.goal?`<button class="danger plain full" onclick="delete ex('${e.id}').goal;dialog.close();save();render()">Remove goal</button>`:''}`);
+}
+function saveGoal(event) {
+  event.preventDefault();
+  const data=new FormData(event.target),e=ex(data.get('exercise'));
+  const kg=normalizeWeight(data.get('kg')),reps=+data.get('reps');
+  if (!isWeight(kg) || !Number.isFinite(+kg) || (!+kg && e.kind!=='bodyweight')) return alert('Enter a valid target weight.');
+  e.goal={kg:+kg,reps};
+  dialog.close();
+  save();
+  render();
+}
+
+function exerciseProgress() {
+  const choices=progressExercises(),e=choices.find(x=>x.id===selected)||choices[0];
+  if (!e) return '<p>Create an exercise in Settings to get started.</p>';
+  selected=e.id;
+  const all=ordered().filter(w=>rows(w,e.id).length);
+  const recent=all.filter(w=>period==='all'||w.date>=cutoff(+period));
+  if (e.kind==='bodyweight' && metric==='strength') metric='reps';
+  const points=recent.map(w=>({d:w.date,v:measures[metric](rows(w,e.id))}));
+  const change=points.length>1?percentage(points.at(-1).v,points[0].v):'—';
+  const allSets=all.flatMap(w=>rows(w,e.id));
+  const options=(list,value)=>joinHTML(list,([v,n])=>`<option value="${v}" ${value===v?'selected':''}>${n}</option>`);
+  return `<label>Exercise<select onchange="selected=this.value;render()">
+      ${joinHTML(choices,x=>`<option value="${x.id}" ${x===e?'selected':''}>${esc(x.name)}${x.deleted?' (deleted)':''}</option>`)}</select></label>
+    <div class="row">
+      <label>Period<select onchange="period=this.value;render()">${options([['30','30 days'],['90','90 days'],['180','6 months'],['365','1 year'],['all','All time']],period)}</select></label>
+      <label>Metric<select onchange="metric=this.value;render()">${options(Object.entries(metricNames).filter(([k])=>e.kind!=='bodyweight'||k!=='strength'),metric)}</select></label>
+    </div>
+    ${e.deleted?'':`<button class="list-item" onclick="goalEditor('${e.id}')">${e.goal?'Goal · '+goalLabel(e.goal):'+ Set training goal'}
+      <small>${goalMet(e.goal,allSets)?'Reached ✓':'›'}</small></button>`}
+    ${plateau(all.map(w=>rows(w,e.id)))?'<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>':''}
+    <section><small>Change from first to latest session in period</small><div class="metric">${change}</div>${graph(points,unit(metric))}</section>
+    <div class="tiles">
+      ${tile('All-time heaviest',fmt(measures.weight(allSets))+' kg')}
+      ${tile('All-time most reps',fmt(measures.reps(allSets)))}
+      ${tile('Estimated 1RM',e.kind==='bodyweight'?'N/A':fmt(measures.strength(allSets))+' kg')}
+      ${tile('Sessions',all.length)}
+    </div>
+    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley. Bodyweight exercises use added kg.</p>
+    <h2>Session records</h2>${joinHTML(recent.reverse(),w=>`<section>
+      <div class="between"><strong>${w.date}</strong><small>${esc(w.name)}</small></div>
+      ${labelSets(rows(w,e.id))}<small>${esc(w.items.find(x=>x.id===e.id).note)}</small></section>`)}`;
+}
+
+function bodySeries(key) {
+  const entries=key==='weight'?db.body:(db.measurements||[]).filter(b=>b.key===key);
+  return [...entries].sort((a,b)=>a.date.localeCompare(b.date));
+}
+function bodyProgress() {
+  const series=bodySeries(bodyKey),suffix=bodyKey==='weight'?'kg':'cm';
+  return `<section><h2>Log measurements</h2><form onsubmit="saveBody(event)">
+    <label>Date<input name="date" type="date" value="${day()}" required></label>
+    <div class="measurements">${joinHTML(Object.entries(bodyFields),([key,name])=>`<label>${name} (${key==='weight'?'kg':'cm'})
+      <input inputmode="decimal" name="${key}" placeholder="—"></label>`)}</div>
+    <p class="muted">Fill in any fields. Only those entries will be updated for that date.</p>
+    <button class="primary full">Save measurements</button></form></section>
+    <section><label>Measurement<select onchange="bodyKey=this.value;render()">
+      ${joinHTML(Object.entries(bodyFields),([key,name])=>`<option value="${key}" ${key===bodyKey?'selected':''}>${name}</option>`)}</select></label>
+      <div class="metric">${series.length?fmt(series.at(-1).v)+' '+suffix:'—'}</div>
+      ${graph(series.map(b=>({d:b.date,v:b.v})),suffix)}
+      ${joinHTML(series.reverse(),b=>`<p class="between">${b.date} · ${fmt(b.v)} ${suffix}
+        <button class="compact danger" onclick="removeBody('${b.date}')">Remove</button></p>`)}</section>`;
+}
+function saveBody(event) {
+  event.preventDefault();
+  const data=new FormData(event.target),date=data.get('date');
+  const filled=Object.keys(bodyFields).filter(k=>data.get(k).trim());
+  if (!filled.length) return alert('Enter a weight or measurement.');
+  const values=filled.map(key=>({key,date,v:normalizeWeight(data.get(key))}));
+  if (values.some(b=>!isWeight(b.v)||!Number.isFinite(+b.v)||+b.v<=0||(b.key==='weight'&&+b.v<1)))
+    return alert('Use positive measurements and a bodyweight of at least 1 kg.');
+  for (const {key,v} of values) {
+    if (key==='weight') db.body=[...db.body.filter(b=>b.date!==date),{date,v:+v}];
+    else db.measurements=[...(db.measurements||[]).filter(b=>b.date!==date||b.key!==key),{key,date,v:+v}];
+  }
+  if (!filled.includes(bodyKey)) bodyKey=filled[0];
+  save();
+  render();
+  notify('Measurements saved');
+}
+function removeBody(date) {
+  if (!confirm('Remove this measurement?')) return;
+  if (bodyKey==='weight') db.body=db.body.filter(b=>b.date!==date);
+  else db.measurements=db.measurements.filter(b=>b.date!==date||b.key!==bodyKey);
+  save();
+  render();
+}

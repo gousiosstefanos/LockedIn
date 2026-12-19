@@ -1,0 +1,100 @@
+'use strict';
+
+// Version 1 backups have no warmup or RIR fields. Only explicit warm-ups are excluded.
+const normalizeWeight=value=>String(value).trim().replace(',', '.');
+const isWeight=value=>/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value);
+const valid = s => s.done && isWeight(s.kg) && Number.isFinite(+s.kg) &&
+  +s.kg >= 0 && Number.isInteger(+s.reps) && +s.reps > 0;
+const working = s => valid(s) && !s.warmup;
+const rows = (w,id) => w?.items.find(x => x.id === id)?.sets.filter(working) || [];
+const totalReps = sets => sets.reduce((n,s) => n + +s.reps, 0);
+const totalLoad = sets => sets.reduce((n,s) => n + s.kg * s.reps, 0);
+const volume = w => w.items.reduce((n,x) => n + totalLoad(x.sets.filter(working)), 0);
+const count = w => w.items.reduce((n,x) => n + x.sets.filter(working).length, 0);
+const best=(sets,fn)=>sets.length?Math.max(...sets.map(fn)):NaN;
+const strength=s=>+s.reps===1?+s.kg:+s.kg*(1+(+s.reps)/30);
+const measures = {
+  strength: s => best(s,strength),
+  weight: s => best(s,x => +x.kg),
+  reps: s => best(s,x => +x.reps),
+  total: totalReps,
+  volume: totalLoad,
+  sets: s => s.length
+};
+const metricNames = {
+  strength:'Estimated 1RM', weight:'Max weight', reps:'Max reps', total:'Total reps',
+  volume:'Volume', sets:'Working sets'
+};
+const unit = key => ['reps','total'].includes(key) ? 'reps' : key === 'sets' ? 'sets' : 'kg';
+const fmt = n => Number.isFinite(n) ? Number(n.toFixed(2)).toLocaleString() : '—';
+const signed = n => (n > 0 ? '+' : '') + fmt(n);
+const percentage = (n,base) => base > 0 ? signed(100*(n-base)/base)+'%' : '—';
+const goalMet = (goal,sets) => !!goal && sets.some(s => +s.kg >= goal.kg && +s.reps >= goal.reps);
+const goalLabel = goal => `${goal.kg ? fmt(goal.kg)+' kg' : 'Bodyweight'} × ${goal.reps}`;
+
+function before(w,current) {
+  return w.id !== current.id && (w.date < current.date ||
+    (w.date === current.date && w.started < current.started));
+}
+
+// Keep one running best per exercise and metric. First sessions establish a baseline.
+function recordLog(workouts) {
+  const highs = new Map(), log = new Map();
+  for (const w of workouts) {
+    const records = [];
+    for (const item of w.items) {
+      const sets = item.sets.filter(working);
+      if (!sets.length) continue;
+      const e = ex(item.id), prior = highs.get(item.id);
+      const next = {...prior};
+      for (const key of ['weight','reps','volume','strength']) {
+        if (key === 'strength' && e.kind === 'bodyweight') continue;
+        const value = measures[key](sets);
+        if (prior && value > prior[key] + 1e-8) {
+          records.push({id:item.id,key,value,previous:prior[key]});
+        }
+        next[key] = Math.max(value,prior?.[key] ?? 0);
+      }
+      highs.set(item.id,next);
+    }
+    log.set(w.id,records);
+  }
+  return log;
+}
+
+function recordText(record) {
+  return `${metricNames[record.key]} · ${fmt(record.value)} ${unit(record.key)}`;
+}
+
+const sameLoads = (a,b) => a.length === b.length && a.every((s,i) => +s.kg === +b[i].kg);
+
+// A changed loading scheme isn't directly comparable by rep count or tonnage.
+function compareSets(now,old) {
+  if (!old.length) return {status:'New',text:'First working session'};
+  if (sameLoads(now,old)) {
+    const delta = totalReps(now) - totalReps(old);
+    const label = Math.abs(delta) === 1 ? 'rep' : 'reps';
+    return {
+      status:delta > 0 ? 'Improved' : delta < 0 ? 'Decreased' : 'Maintained',
+      text:delta ? `${signed(delta)} ${label} at the same weight` : 'Same total reps at the same weight'
+    };
+  }
+  const sameReps = now.length === old.length && now.every((s,i) => +s.reps === +old[i].reps);
+  if (sameReps && (now.every((s,i) => +s.kg >= +old[i].kg) || now.every((s,i) => +s.kg <= +old[i].kg))) {
+    const heavier = totalLoad(now) > totalLoad(old);
+    return {status:heavier ? 'Improved' : 'Decreased',text:(heavier?'Heavier':'Lighter')+' at the same reps'};
+  }
+  return {status:'Changed',text:'Different loads, reps or set count'};
+}
+
+function plateau(sessions) {
+  const last = sessions.slice(-4);
+  return last.length === 4 && last.slice(1).every(s =>
+    sameLoads(last[0],s) && totalReps(s) <= totalReps(last[0]));
+}
+
+function suggestion(e,old) {
+  if (e.kind === 'bodyweight' || old.length < e.sets ||
+      !old.every(s => +s.kg === +old[0].kg && +s.reps >= e.max)) return '';
+  return `Target reached last time · Next weight ${fmt(+old[0].kg + e.increment)} kg`;
+}

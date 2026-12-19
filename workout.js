@@ -1,0 +1,306 @@
+'use strict';
+
+let expanded=null, notesOpen=new Set(), summaryId=null;
+const complete=x=>x.sets.length>0 && x.sets.every(valid);
+
+function resetWorkoutView() {
+  expanded=null;
+  notesOpen.clear();
+}
+function newItem(id,w){const e=ex(id),p=previous(id,w),old=p?rows(p,id):[];return{id,note:'',sets:Array.from({length:e.sets},(_,i)=>({kg:old[i]?.kg??(e.kind==='bodyweight'?'0':''),reps:old[i]?.reps??String(e.min),done:false}))}}
+function start(id,past=false) {
+  if (db.active) return;
+  const r=db.routines.find(r=>r.id===id);
+  const w={id:uid(),name:r?.name||'Custom workout',routineId:r?.id||'custom',date:day(),started:Date.now(),duration:0,items:[]};
+  w.items=(r?.ids||[]).filter(id=>allowed(ex(id),w.routineId) && !ex(id).deleted).map(id=>newItem(id,w));
+  db.active=w;
+  resetWorkoutView();
+  save();
+  changeTab('Workout');
+  if (past) app.querySelector('#workout-info').open=true;
+}
+
+function workout() {
+  const w=db.active;
+  if (summaryId && db.workouts.some(x=>x.id===summaryId)) return summary();
+  if (!w) {
+    app.innerHTML=`<h1>Ready to train?</h1><p class="muted">Choose a routine or build a session from scratch.</p>
+      ${joinHTML(db.routines,r=>{
+        const items=r.ids.map(ex).filter(e=>e && !e.deleted && allowed(e,r.id));
+        const last=ordered().reverse().find(x=>x.routineId===r.id);
+        return `<section class="routine"><div class="between"><h2>${esc(r.name)}</h2>${last?`<small>Last · ${last.date}</small>`:''}</div>
+          <p>${items.length} exercises · ${setCount(items.reduce((n,e)=>n+e.sets,0),true)}</p>
+          <button class="primary full" onclick="start('${r.id}')">Start workout</button></section>`;
+      })}
+      <button class="full" onclick="start('custom')">+ Empty workout</button>
+      <button class="plain full" onclick="changeTab('Settings');routineEditor()">+ Create routine</button>`;
+    return;
+  }
+  if (expanded===null) expanded=(w.items.find(x=>!complete(x)) || w.items[0])?.id || '';
+  app.innerHTML=`<div class="between"><h1>${esc(w.name)}</h1><strong class="accent" id="elapsed"></strong></div>
+    <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
+    <details id="workout-info" ${editing?'open':''}><summary>Session details <small>${w.date}</small></summary>
+      <label>Workout name<input value="${esc(w.name)}" onchange="db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
+      <label>Workout date<input type="date" value="${w.date}" onchange="if(this.value){db.active.date=this.value;save();render()}"></label>
+      ${editing?`<label>Duration (minutes)<input type="number" min="0" value="${Math.round(w.duration/60)}" onchange="db.active.duration=Math.max(0,+this.value)*60;save()"></label>`:''}
+    </details>
+    ${joinHTML(w.items,exerciseCard)}
+    <button class="full" onclick="pickExercise()">+ Add exercise</button>
+    <p><button class="primary full" id="finish" onclick="finish()">${editing?'Save edited workout':'Finish workout'}</button></p>
+    <button class="danger plain full" onclick="cancelWorkout()">Discard ${editing?'changes':'workout'}</button>`;
+  updateTotals();
+}
+function updateTotals() {
+  const el=document.querySelector('#session-totals');
+  if (!el) return;
+  const items=db.active.items;
+  document.querySelector('#exercise-count').textContent=`${items.filter(complete).length}/${items.length} ${items.length===1?'exercise':'exercises'}`;
+  el.textContent=`${setCount(count(db.active),true)} · ${fmt(volume(db.active))} kg`;
+}
+function exerciseCard(item,i) {
+  const w=db.active,e=ex(item.id),open=expanded===item.id;
+  const heading=`<button class="card-title" aria-expanded="${open}" onclick="expandItem(${i})">
+    <strong>${complete(item)?'<span class="accent">✓ </span>':''}${esc(e.name)}</strong>
+    <span>${item.sets.filter(valid).length}/${item.sets.length} ${open?'⌃':'⌄'}</span></button>`;
+  if (!open) return `<section class="exercise">${heading}</section>`;
+  const p=previous(item.id,w),old=rows(p,item.id),hint=suggestion(e,old);
+  const previousNote=p?.items.find(x=>x.id===item.id)?.note;
+  let index=0;
+  return `<section class="exercise current">${heading}
+    <p class="muted">${esc(e.muscle)} · ${e.min===e.max?e.min:e.min+'–'+e.max} reps · ${e.rest}s rest${e.kind==='bodyweight'?' · Added kg':''}</p>
+    ${hint?`<p class="accent">${hint}</p>`:''}
+    ${e.goal?`<p class="muted">Goal · ${goalLabel(e.goal)}</p>`:''}
+    <div class="sets captions"><span>Set</span><span>Last</span><span>kg</span><span>Reps</span><span>Done</span></div>
+    ${joinHTML(item.sets,(s,j)=>setRow(s,i,j,s.warmup ? 'W' : ++index,s.warmup?null:old[index-1],e))}
+    <div class="row"><button onclick="addSet(${i})">+ Set</button><button onclick="addSet(${i},true)">+ Warm-up</button></div>
+    <div class="row tools"><button onclick="toggleNotes(${i})">Notes${item.note||previousNote?' •':''}</button>
+      <button onclick="pickExercise(${i})">Swap</button><button onclick="exerciseTools(${i})">More ⋯</button></div>
+    ${notesOpen.has(item.id)?`${previousNote?`<p class="muted">Last time · ${esc(previousNote)}</p>`:''}
+      <label>Exercise notes<textarea rows="2" oninput="db.active.items[${i}].note=this.value;save()">${esc(item.note)}</textarea></label>`:''}
+    <small>Tap a set number for warm-up, RIR or removal.</small></section>`;
+}
+function setRow(s,i,j,label,old,e) {
+  const args=`${i},${j}`;
+  return `<div class="sets ${s.warmup?'warmup':''}">
+    <button class="set-options" aria-label="Set ${j+1} options" onclick="setOptions(${args})">${label}
+      ${s.rir!=null && s.rir!==''?`<small>${esc(s.rir)} RIR</small>`:'<small>⋯</small>'}</button>
+    <small>${old?`${esc(old.kg)} × ${esc(old.reps)}`:'—'}</small>
+    <div class="stepper">
+      <button aria-label="Decrease weight by ${e.increment} kg" onclick="stepWeight(${args},-1)">−</button>
+      <input aria-label="Set ${j+1} weight" type="text" inputmode="decimal" value="${esc(s.kg)}" oninput="editSet(${args},'kg',this.value)">
+      <button aria-label="Increase weight by ${e.increment} kg" onclick="stepWeight(${args},1)">+</button>
+    </div>
+    <input aria-label="Set ${j+1} reps" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.reps)}" oninput="editSet(${args},'reps',this.value)">
+    <button class="${s.done?'done':''}" onclick="toggleSet(${args})" aria-pressed="${s.done}" aria-label="Complete set ${j+1}">✓</button>
+  </div>`;
+}
+
+function expandItem(i) {
+  const id=db.active.items[i].id;
+  expanded=expanded===id?'':id;
+  render();
+  app.querySelector('.current')?.scrollIntoView({block:'nearest'});
+}
+function toggleNotes(i) {
+  const id=db.active.items[i].id;
+  if (notesOpen.has(id)) notesOpen.delete(id); else notesOpen.add(id);
+  render();
+  app.querySelector('textarea')?.focus();
+}
+function editSet(i,j,k,v) {
+  const s=db.active.items[i].sets[j];
+  s[k]=k==='kg'?normalizeWeight(v):v;
+  if (s.done && !valid(s)) {
+    s.done=false;
+    const check=app.querySelectorAll('.current .sets button[aria-pressed]')[j];
+    check.setAttribute('aria-pressed','false');
+    check.classList.remove('done');
+    const item=db.active.items[i];
+    app.querySelector('.current .card-title strong').textContent=ex(item.id).name;
+    app.querySelector('.current .card-title>span').textContent=`${item.sets.filter(valid).length}/${item.sets.length} ⌃`;
+  }
+  save();
+  updateTotals();
+}
+function stepWeight(i,j,d) {
+  const item=db.active.items[i],s=item.sets[j];
+  const value=Math.max(0,(+s.kg||0)+d*ex(item.id).increment);
+  editSet(i,j,'kg',String(+value.toFixed(6)));
+  render();
+}
+function toggleSet(i,j) {
+  const w=db.active,item=w.items[i],s=item.sets[j];
+  s.done=!s.done;
+  if (s.done && !valid(s)) {
+    s.done=false;
+    return alert('Enter valid weight and positive whole-number reps.');
+  }
+  if (s.done && !editing) {
+    prepareSound();
+    db.timer={end:Date.now()+ex(item.id).rest*1000};
+  }
+  const done=complete(item);
+  if (done) {
+    const next=[...w.items.slice(i+1),...w.items.slice(0,i)].find(x=>!complete(x));
+    expanded=next?.id||'';
+    if (!editing) {
+      const current={...w,items:[item]};
+      const hits=recordLog([...ordered().filter(x=>before(x,w)),current]).get(w.id);
+      if (hits.length) notify(`PR · ${ex(item.id).name} · ${hits.map(recordText).join(' / ')}`);
+    }
+  }
+  save();
+  render();
+  if (done) app.querySelector('.current, #finish')?.scrollIntoView({block:'nearest'});
+}
+function addSet(i,warmup=false) {
+  const item=db.active.items[i],sets=item.sets;
+  const last=sets.filter(s=>!!s.warmup===warmup).at(-1);
+  const next={kg:last?.kg??'',reps:last?.reps??String(ex(item.id).min),warmup,done:false};
+  const firstWork=sets.findIndex(s=>!s.warmup);
+  if (warmup && firstWork>=0) sets.splice(firstWork,0,next); else sets.push(next);
+  save();
+  render();
+}
+function setOptions(i,j) {
+  const s=db.active.items[i].sets[j];
+  openEditor('Set '+(j+1),`<form onsubmit="saveSetOptions(event,${i},${j})">
+    <label>Set type<select name="type"><option value="work">Working set</option>
+      <option value="warmup" ${s.warmup?'selected':''}>Warm-up</option></select></label>
+    <p class="muted">Warm-ups stay in History and are excluded from records, volume and targets.</p>
+    <label>Reps in reserve (RIR) · optional<select name="rir"><option value="">Untracked</option>
+      ${joinHTML(Array.from({length:11},(_,n)=>n),n=>`<option value="${n}" ${String(s.rir)===String(n)?'selected':''}>${n}</option>`)}</select></label>
+    <button class="primary full">Apply</button></form>
+    <button class="danger full plain" onclick="removeSet(${i},${j})">Remove set</button>`);
+}
+function saveSetOptions(event,i,j) {
+  event.preventDefault();
+  const data=new FormData(event.target),s=db.active.items[i].sets[j];
+  s.warmup=data.get('type')==='warmup';
+  if (data.get('rir')==='') delete s.rir; else s.rir=+data.get('rir');
+  dialog.close();
+  save();
+  render();
+}
+function removeSet(i,j) {
+  const item=db.active.items[i], [s]=item.sets.splice(j,1);
+  dialog.close();
+  save();
+  render();
+  notify('Set removed',()=>{
+    if (!db.active?.items.includes(item)) return;
+    item.sets.splice(j,0,s);
+    expanded=item.id;
+    save();
+    render();
+  });
+}
+
+function exerciseTools(i) {
+  const items=db.active.items;
+  openEditor(ex(items[i].id).name,`<div class="between">Move exercise<div class="order-controls">
+    ${orderButtons(i,items.length,'moveItem')}</div></div>
+    <button class="danger full" onclick="removeItem(${i})">Remove from this workout</button>`);
+}
+function moveItem(i,d) {
+  dialog.close();
+  move(db.active.items,i,d);
+}
+function removeItem(i) {
+  if (!confirm('Remove this exercise and its sets from this workout?')) return;
+  db.active.items.splice(i,1);
+  expanded=null;
+  dialog.close();
+  save();
+  render();
+}
+function pickExercise(i=-1) {
+  const items=available(db.active);
+  openEditor(i<0?'Add exercise':'Swap for this workout',`
+    <input type="search" placeholder="Search name or muscle" aria-label="Search exercises" oninput="filterList(this)">
+    <div class="choices">${joinHTML(items,e=>`<button class="list-item" onclick="chooseExercise('${e.id}',${i})">
+      ${esc(e.name)}<small>${esc(e.muscle)}</small></button>`)}
+      <p class="muted" ${items.length?'hidden':''}>No matching exercises.</p></div>`);
+}
+function chooseExercise(id,i) {
+  const w=db.active;
+  if (!available(w).some(e=>e.id===id)) return;
+  const item=newItem(id,w);
+  if (i<0) w.items.push(item);
+  else {
+    const old=w.items[i];
+    if ((old.sets.some(valid)||old.note) && !confirm('Swapping will remove this exercise’s sets and notes from this session. Continue?')) return;
+    w.items[i]=item;
+  }
+  expanded=id;
+  dialog.close();
+  save();
+  render();
+  app.querySelector('.current')?.scrollIntoView({block:'nearest'});
+}
+function finish() {
+  const w=db.active;
+  if (!w.items.some(x=>x.sets.some(valid))) return alert('Complete at least one set.');
+  if (w.items.some(x=>x.sets.some(s=>!valid(s))) && !confirm('Save only completed sets?')) return;
+  w.items=w.items.map(x=>({...x,sets:x.sets.filter(valid)})).filter(x=>x.sets.length);
+  if (!editing) w.duration=Math.round((Date.now()-w.started)/1000);
+  db.workouts=db.workouts.filter(x=>x.id!==w.id);
+  delete w.editing;
+  db.workouts.push(w);
+  editing=null;
+  db.active=null;
+  db.timer=null;
+  save();
+  openSummary(w.id);
+}
+function cancelWorkout(){if(confirm('Discard unsaved session changes?')){db.active=null;db.timer=null;editing=null;save();render()}}
+
+let audioContext;
+const alertsEnabled=()=>localStorage.getItem('lockedin-alerts')!=='off';
+function prepareSound() {
+  if (!alertsEnabled()) return;
+  try {
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if (!Audio) return;
+    audioContext??=new Audio();
+    if (audioContext.state==='suspended') audioContext.resume().catch(()=>{});
+  } catch { /* The visual timer remains available. */ }
+}
+function restAlert() {
+  if (!alertsEnabled()) return;
+  navigator.vibrate?.([180,80,180]);
+  if (!audioContext) return;
+  const ctx=audioContext,t=ctx.currentTime;
+  for (const offset of [0,0.22]) {
+    const tone=ctx.createOscillator(),gain=ctx.createGain();
+    tone.frequency.value=880;
+    gain.gain.setValueAtTime(0.08,t+offset);
+    gain.gain.exponentialRampToValueAtTime(0.001,t+offset+0.18);
+    tone.connect(gain).connect(ctx.destination);
+    tone.start(t+offset);
+    tone.stop(t+offset+0.19);
+  }
+}
+let lastAlert=null;
+function updateTimer() {
+  const el=document.querySelector('#elapsed');
+  if (el && db.active) {
+    const s=editing?db.active.duration:Math.max(0,Math.floor((Date.now()-db.active.started)/1000));
+    el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  }
+  const t=document.querySelector('#timer');
+  t.hidden=!db.timer || document.body.classList.contains('cloud-locked');
+  if (t.hidden) return;
+  const left=db.timer.end-Date.now(),s=Math.ceil(left/1000);
+  t.querySelector('strong').textContent=s>0?`Rest ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Rest complete';
+  if (left<=0 && lastAlert!==db.timer.end) {
+    lastAlert=db.timer.end;
+    if (left>-30000) restAlert();
+  }
+}
+function extendRest() {
+  db.timer.end=Math.max(Date.now(),db.timer.end)+30000;
+  prepareSound();
+  save();
+  updateTimer();
+}

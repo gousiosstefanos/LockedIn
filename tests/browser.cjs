@@ -1,0 +1,199 @@
+'use strict';
+// Optional end-to-end check. Only synthetic data and mocked network calls.
+const { chromium }=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+
+async function run(browser) {
+  const page=await browser.newPage({viewport:{width:375,height:760},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
+  page.on('dialog',d=>{if(d.type()==='alert')errors.push(d.message);return d.accept()});
+  page.setDefaultTimeout(4000);
+  let row=null;
+  await page.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.hostname==='test.supabase.co') {
+      if(url.pathname.startsWith('/auth/')) return route.fulfill({json:{
+        access_token:'mock',refresh_token:'mock',expires_in:3600,user:{id:'tester',email:'demo@example.org'}
+      }});
+      if(req.method()!=='GET') row=req.postDataJSON();
+      return route.fulfill({json:row?[row]:[]});
+    }
+    if(url.origin!=='http://localhost:34861') return route.abort();
+    const file=path.basename(url.pathname)||'index.html';
+    if(file==='cloud-config.js') return route.fulfill({contentType:'text/javascript',
+      body:"window.LOCKEDIN_CONFIG={url:'https://test.supabase.co',key:'sb_publishable_fake'}"});
+    return route.fulfill({path:path.join(__dirname,'..',file)});
+  });
+  const click=name=>page.getByRole('button',{name,exact:true}).first().click();
+  const field=name=>page.locator('dialog [name="'+name+'"]');
+  const data=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lockedin-v1')));
+  const assertFit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Unexpected horizontal scroll');
+  await page.goto('http://localhost:34861/');
+  await page.locator('[name=email]').fill('demo@example.org');
+  await page.locator('[name=password]').fill('mock');
+  await click('Sign in');
+  await page.getByText('Ready to train?').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
+  // Preserve the original data shape for a pre-upgrade restore and sync check.
+  const legacy=structuredClone(row.data);
+  legacy.workouts.push({
+    id:'before',name:'Old lower day',date:'2025-01-02',started:100,duration:600,
+    items:[{id:'e7',note:'Original',sets:[{kg:'40',reps:'12',done:true}]}]
+  });
+  await page.evaluate(()=>{
+    window.alerts=[];
+    Object.defineProperty(navigator,'vibrate',{value:pattern=>window.alerts.push(pattern)});
+  });
+  await click('Settings');
+  await page.getByLabel('Search library').fill('seated rows');
+  await page.locator('.choices button:visible').click();
+  await field('increment').fill('1,25');
+  await field('sets').fill('2');
+  await field('rest').fill('5');
+  await click('Save exercise');
+  await click('+ Routine');
+  await field('name').fill('Upper A');
+  await page.getByLabel('Seated rows',{exact:true}).check();
+  await page.getByLabel('Lateral raises',{exact:true}).check();
+  await page.locator('.routine-order:has-text("Lateral raises") button').first().click();
+  await click('Save routine');
+  assert.deepEqual((await data()).routines.at(-1).ids,['e4','e1']);
+  await click('Statistics');
+  await click('+ Goal');
+  await field('exercise').selectOption('e1');
+  await field('kg').fill('7,5');
+  await field('reps').fill('9');
+  await click('Save goal');
+  await click('Body');
+  await page.locator('[name=weight]').fill('72,1');
+  await page.locator('[name=arm]').fill('32,5');
+  await click('Save measurements');
+  await page.locator('#app select').selectOption('arm');
+  assert.equal((await data()).measurements[0].v,32.5);
+  await click('Workout');
+  await page.locator('.routine:has-text("Upper A") button').click();
+  await click('Swap');
+  await page.getByLabel('Search exercises').fill('Pec fly');
+  await page.locator('dialog .list-item:visible').click();
+  assert.equal((await data()).active.items[0].id,'e3');
+  assert.equal((await data()).routines.at(-1).ids[0],'e4');
+  await page.locator('.card-title').last().click();
+  await click('+ Warm-up');
+  await page.getByLabel('Set 1 weight').fill('3,5');
+  await click('Complete set 1');
+  await page.evaluate(()=>{
+    db.timer.end=Date.now()-1;
+    updateTimer();
+    updateTimer();
+  });
+  assert.equal(await page.evaluate(()=>window.alerts.length),1);
+  await page.getByText('Rest complete').waitFor();
+  await page.getByLabel('Set 2 weight').fill('6,25');
+  await page.getByLabel('Increase weight by 1.25 kg').nth(1).click();
+  await click('Set 2 options');
+  await field('rir').selectOption('0');
+  await click('Apply');
+  await click('Complete set 2');
+  await click('Set 3 options');
+  await click('Remove set');
+  await click('Undo');
+  await page.getByLabel('Set 3 weight').fill('7.5');
+  await click('Notes');
+  await page.locator('textarea').fill('test note');
+  await page.locator('textarea').blur();
+  for(const width of [320,375,390,430]) {
+    await page.setViewportSize({width,height:812});
+    await assertFit();
+    if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'workout'+width+'.png'),fullPage:true});
+  }
+  await click('Complete set 3');
+  assert.match(await page.locator('.current .card-title').innerText(),/Pec fly/);
+  await click('+30s');
+  await click('Dismiss');
+  await click('Finish workout');
+  await page.getByText('Workout complete').waitFor();
+  assert.match(await page.locator('.summary').innerText(),/120 kg/);
+  const first=(await data()).workouts[0];
+  assert.equal(first.items[0].sets[1].rir,0);
+  assert.equal(first.items[0].sets[0].warmup,true);
+  await click('Done');
+  await click('Workout');
+  await page.locator('.routine:has-text("Upper A") button').click();
+  await page.locator('.card-title').last().click();
+  assert.equal(await page.getByLabel('Set 1 weight').inputValue(),'7.5');
+  await page.getByLabel('Set 1 reps').fill('9');
+  await click('Complete set 1');
+  await click('Complete set 2');
+  await click('Finish workout');
+  await page.getByText('+1 rep at the same weight').waitFor();
+  await page.getByText('Goals reached').waitFor();
+  await page.getByText(/personal records/).waitFor();
+  if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'summary.png'),fullPage:true});
+  await click('Statistics');
+  await click('Overview');
+  await page.getByText('Reached ✓').waitFor();
+  if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'overview.png'),fullPage:true});
+  await click('Exercise');
+  await page.locator('#app select').first().selectOption('e1');
+  await page.locator('#app select').last().selectOption('total');
+  await page.getByText(/Latest: 17 reps/).waitFor();
+  await assertFit();
+  await click('Settings');
+  if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'settings.png'),fullPage:true});
+  await page.locator('#sync-now').click();
+  await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
+  assert.equal(row.data.workouts.length,2);
+  assert.equal(row.data.measurements[0].v,32.5);
+  await page.reload();
+  await page.getByText('Ready to train?').waitFor();
+  await click('History');
+  await page.getByRole('button',{name:'Summary'}).first().click();
+  await page.getByText('+1 rep at the same weight').waitFor();
+  await click('Done');
+  await page.getByRole('button',{name:'Edit'}).first().click();
+  await click('Save edited workout');
+  assert.equal((await data()).workouts.length,2);
+  await click('Settings');
+  await page.getByLabel('Search library').fill('seated rows');
+  await page.locator('.choices button:visible').click();
+  await click('Delete exercise');
+  assert.deepEqual((await data()).routines.at(-1).ids,['e4']);
+  await click('History');
+  await page.getByRole('button',{name:'Summary'}).first().click();
+  await page.getByText('+1 rep at the same weight').waitFor();
+  await click('Settings');
+  const backup=await data();
+  await page.locator('[type=file]').setInputFiles({
+    name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))
+  });
+  await page.waitForFunction(()=>document.querySelector('[type=file]').files.length===0);
+  assert.deepEqual(await data(),backup);
+  await page.locator('[type=file]').setInputFiles({
+    name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))
+  });
+  await page.waitForFunction(()=>document.querySelector('[type=file]').files.length===0);
+  assert.deepEqual(await data(),legacy);
+  await click('Workout');
+  await page.locator('.routine:has-text("Lower body") button').click();
+  assert.equal(await page.getByLabel('Set 1 weight').inputValue(),'40');
+  await click('Complete set 1');
+  await page.reload();
+  await page.getByText('Session details').waitFor();
+  assert.equal(await page.getByLabel('Set 1 reps').inputValue(),'12');
+  await click('Discard workout');
+  await click('Settings');
+  await page.locator('#sync-now').click();
+  await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
+  row={data:{...legacy,body:[{date:'2025-01-03',v:75}]},updated_at:'2026-01-02T00:00:00Z'};
+  await page.locator('#sync-now').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lockedin-v1')).body.length===1);
+  assert.deepEqual(await data(),row.data);
+  assert.deepEqual(errors,[]);
+  console.log('Mobile workout, settings, statistics, backup, history and mock sync checks passed.');
+}
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome',headless:true});
+  try {await run(browser)} finally {await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

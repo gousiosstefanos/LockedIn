@@ -1,1 +1,36 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101114"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><link rel="stylesheet" href="style.css"><title>LockedIn</title></head><body class="cloud-locked"><header><strong>▣ Locked<span>In.</span></strong><small>PERSONAL TRAINING LOG</small></header><div id="cloud-panel"></div><main id="app"></main><aside id="timer" hidden></aside><nav id="nav"></nav><script src="cloud-config.js"></script><script src="app.js"></script><script src="cloud.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+  <title>LockedIn</title>
+</head>
+<body class="cloud-locked">
+  <header>
+    <strong>▣ Locked<span>In.</span></strong>
+    <button id="sync-status" class="plain compact" hidden onclick="changeTab('Settings')" aria-label="Cloud sync settings"></button>
+  </header>
+  <div id="cloud-panel"></div>
+  <main id="app"></main>
+  <aside id="toast" role="status" hidden></aside>
+  <aside id="timer" class="between" hidden>
+    <strong class="accent"></strong>
+    <button onclick="extendRest()">+30s</button>
+    <button onclick="db.timer=null;save();updateTimer()">Dismiss</button>
+  </aside>
+  <nav id="nav" aria-label="Main"></nav>
+  <dialog id="editor" aria-labelledby="editor-title"></dialog>
+  <script src="cloud-config.js"></script>
+  <script src="training.js"></script>
+  <script src="workout.js"></script>
+  <script src="stats.js"></script>
+  <script src="settings.js"></script>
+  <script src="app.js"></script>
+  <script src="cloud.js"></script>
+</body>
+</html>

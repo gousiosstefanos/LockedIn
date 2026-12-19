@@ -1,0 +1,158 @@
+'use strict';
+
+let libraryQuery='',libraryGroup='all';
+
+function settings() {
+  const routines=joinHTML(db.routines,(r,i)=>`<button class="list-item" onclick="routineEditor(${i})">
+    ${esc(r.name)}<small>${r.ids.length} exercises ›</small></button>`);
+  app.innerHTML=`<h1>Settings</h1>
+    <div id="account"></div>
+    <section><h2>Rest timer</h2>
+      <label class="check"><input type="checkbox" ${alertsEnabled()?'checked':''} onchange="setAlerts(this.checked)">Sound and vibration</label>
+      <small>Keep the app open for alerts. Support depends on your device and sound settings.</small>
+    </section>
+    <section><div class="between"><h2>Routines</h2><button class="compact" onclick="routineEditor()">+ Routine</button></div>
+      ${routines}</section>
+    <section><div class="between"><h2>Exercise library</h2><button class="compact" onclick="exerciseEditor()">+ Exercise</button></div>
+      <input type="search" aria-label="Search library" placeholder="Search name or muscle" value="${esc(libraryQuery)}"
+        oninput="libraryQuery=this.value;filterList(this,libraryGroup)">
+      <div class="tabs">${joinHTML(['all','upper','lower'],g=>`<button aria-pressed="${libraryGroup===g}"
+        onclick="libraryGroup='${g}';render()">${g[0].toUpperCase()+g.slice(1)}</button>`)}</div>
+      <div class="choices">${joinHTML(db.exercises,(e,i)=>e.deleted?'':`
+        <button class="list-item" data-category="${category(e)}" onclick="exerciseEditor(${i})">
+          ${esc(e.name)}<small>${esc(e.muscle)} ›</small></button>`)}
+        <p hidden class="muted">No matching exercises.</p></div>
+    </section>
+    <section><h2>Data and backups</h2>
+      <p class="muted">Data is stored on this device and synchronised when signed in and online. Export backups regularly.</p>
+      <button class="full" onclick="exportJSON()">Export full backup (JSON)</button>
+      <p><button class="full" onclick="exportCSV()">Export workouts (Excel-compatible CSV)</button></p>
+      <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
+    </section>`;
+  filterList(app.querySelector('input[type=search]'),libraryGroup);
+}
+function setAlerts(enabled) {
+  localStorage.setItem('lockedin-alerts',enabled?'on':'off');
+  if (enabled) prepareSound();
+}
+function filterList(input,group='all') {
+  const list=input.parentElement.querySelector('.choices');
+  let matches=0;
+  for (const button of list.querySelectorAll('.list-item')) {
+    button.hidden=!(group==='all'||[group,'both'].includes(button.dataset.category)) ||
+      !button.textContent.toLowerCase().includes(input.value.trim().toLowerCase());
+    if (!button.hidden) matches++;
+  }
+  list.querySelector('p').hidden=matches>0;
+}
+
+function routineEditor(i=-1) {
+  const r=db.routines[i] || {name:'',ids:[]};
+  const fixed=['upper','lower'].includes(r.id);
+  const items=[...r.ids.map(ex),...db.exercises.filter(e=>!r.ids.includes(e.id))]
+    .filter(e=>e && !e.deleted && allowed(e,r.id));
+  openEditor(i===-1?'Create routine':'Edit routine',`<form onsubmit="saveRoutine(event,${i})">
+    <label>Name<input name="name" required maxlength="80" placeholder="Upper A" value="${esc(r.name)}"></label>
+    <p class="muted">Check exercises to include. Use the arrows to set their order.</p>
+    <div class="routine-list">${joinHTML(items,e=>`<div class="between routine-order">
+      <label class="check"><input type="checkbox" name="exercise" value="${e.id}" ${r.ids.includes(e.id)?'checked':''}
+        onchange="selectRoutineItem(this)">${esc(e.name)}</label>
+      <div class="order-controls">
+        <button type="button" aria-label="Move up" onclick="reorderRoutine(this,-1)">↑</button>
+        <button type="button" aria-label="Move down" onclick="reorderRoutine(this,1)">↓</button>
+      </div></div>`)||'<p>Create an exercise in the library first.</p>'}
+    </div>
+    <div class="dialog-actions"><button class="primary full">Save routine</button>
+      ${i>=0 && !fixed?`<button type="button" class="danger plain full" onclick="deleteRoutine(${i})">Delete routine</button>`:''}
+    </div></form>`);
+}
+function selectRoutineItem(input) {
+  const row=input.closest('.routine-order'),list=row.parentElement;
+  const firstUnchecked=[...list.children].find(x=>x!==row && !x.querySelector('input').checked);
+  list.insertBefore(row,firstUnchecked||null);
+}
+function reorderRoutine(button,direction) {
+  const row=button.closest('.routine-order');
+  if (direction<0) row.previousElementSibling?.before(row);
+  else if (row.nextElementSibling?.querySelector('input').checked) row.nextElementSibling.after(row);
+  row.scrollIntoView({block:'nearest'});
+}
+function saveRoutine(event,i) {
+  event.preventDefault();
+  const data=new FormData(event.target),name=data.get('name').trim(),ids=data.getAll('exercise');
+  if (!name || !ids.length) return alert('Give the routine a name and choose at least one exercise.');
+  if (i===-1) db.routines.push({id:uid(),name,ids});
+  else Object.assign(db.routines[i],{name,ids});
+  dialog.close();
+  save();
+  render();
+}
+function deleteRoutine(i) {
+  if (!confirm('Delete this routine? Saved and active workouts will stay intact.')) return;
+  db.routines.splice(i,1);
+  dialog.close();
+  save();
+  render();
+}
+
+function exerciseEditor(i=-1) {
+  const e=db.exercises[i]||{name:'',muscle:'',kind:'weight',category:'both',sets:3,min:8,max:12,rest:120,increment:2.5};
+  openEditor(i===-1?'Create exercise':'Edit exercise',`<form onsubmit="saveExercise(event,${i})">
+    <label>Name<input name="name" value="${esc(e.name)}" required maxlength="100"></label>
+    <label>Primary muscle<input name="muscle" value="${esc(e.muscle)}" required maxlength="80" placeholder="Chest"></label>
+    ${i<0?`<label>Load type<select name="kind"><option value="weight">External weight</option>
+      <option value="bodyweight">Bodyweight + added kg</option></select></label>`:''}
+    <label>Workout category<select name="category" onchange="updateMemberships(this)">${categoryOptions(category(e))}</select></label>
+    <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
+      <label>Min reps<input name="min" type="number" min="1" required value="${e.min}"></label>
+      <label>Max reps<input name="max" type="number" min="1" required value="${e.max}"></label></div>
+    <div class="row"><label>Rest (seconds)<input name="rest" type="number" min="1" required value="${e.rest}"></label>
+      <label>Increment (kg)<input name="increment" inputmode="decimal" required value="${e.increment}"></label></div>
+    <p>Include in routines</p>
+    ${joinHTML(db.routines,r=>`<label class="check"><input type="checkbox" name="routine" value="${r.id}"
+      ${r.ids.includes(e.id)?'checked':''}>${esc(r.name)}</label>`)}
+    <div class="dialog-actions"><button class="primary full">${i<0?'Create':'Save'} exercise</button>
+      ${i<0?'':`<button type="button" class="danger full plain" onclick="deleteExercise(${i})">Delete exercise</button>`}</div>
+    </form>`);
+  updateMemberships(dialog.querySelector('[name=category]'));
+}
+function updateMemberships(select) {
+  for (const input of dialog.querySelectorAll('[name=routine]')) {
+    input.disabled=['upper','lower'].includes(input.value) && ![input.value,'both'].includes(select.value);
+  }
+}
+function saveExercise(event,i) {
+  event.preventDefault();
+  const f=new FormData(event.target);
+  const name=f.get('name').trim(),muscle=f.get('muscle').trim(),inc=normalizeWeight(f.get('increment'));
+  if (!name||!muscle) return alert('Enter a name and primary muscle.');
+  if (!isWeight(inc)||!Number.isFinite(+inc)||+inc<=0) return alert('Enter a positive increment.');
+  if (+f.get('min')>+f.get('max')) return alert('Minimum reps cannot exceed maximum reps.');
+  const e=db.exercises[i]||{id:uid(),kind:f.get('kind')};
+  Object.assign(e,{name,muscle,category:f.get('category'),increment:+inc,sets:+f.get('sets'),
+    min:+f.get('min'),max:+f.get('max'),rest:+f.get('rest')});
+  if (i<0) {
+    db.exercises.push(e);
+    libraryGroup='all';
+    libraryQuery='';
+  }
+  const include=f.getAll('routine');
+  for (const r of db.routines) {
+    if (!include.includes(r.id)) r.ids=r.ids.filter(id=>id!==e.id);
+    else if (!r.ids.includes(e.id)) r.ids.push(e.id);
+  }
+  dialog.close();
+  save();
+  render();
+}
+function deleteExercise(i){
+  const exercise=db.exercises[i];
+  if(!exercise||exercise.deleted)return;
+  if(!confirm('Delete '+exercise.name+' from the library and all routines? Past and current workouts will be kept.'))return;
+  // Workouts reference exercise IDs for names, load types and analytics.
+  dialog.close();
+  exercise.deleted=true;
+  for(const routine of db.routines)routine.ids=routine.ids.filter(id=>id!==exercise.id);
+  save();
+  render();
+}

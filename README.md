@@ -1,35 +1,42 @@
-# LockedIn v0.1
+# LockedIn
 
-A private, local-first gym log. No account or paid service is required for this build. No workout records are sent to any server. Automatic cloud sync is not implemented yet.
+A personal training log built with plain HTML, CSS and JavaScript. It stores a local copy of workouts, routines, goals and body measurements and syncs them to the configured Supabase account when online.
 
-## Run on Windows
-1. Extract the ZIP into a folder.
-2. Install Python 3 (if not already installed). Open the extracted LockedIn folder in VS Code, then Terminal > New Terminal.
-3. Run `python -m http.server 8000` (or `py -m http.server 8000`).
-4. Open http://localhost:8000 in your browser. Leave the terminal running while testing. Ctrl+C stops the server.
+## Run locally
 
-No npm install or build step is required. Use the same browser and address to keep the same local records.
+The app expects a configured Supabase project, a sign-in account and the existing per-user `gym_data` table. The browser uses the project URL and publishable key in `cloud-config.js`. No database changes are needed for goals, routines, RIR or measurements. They are stored in the same JSON record.
 
-## Install on iPhone
-The app needs an HTTPS host for its offline service worker on iPhone. A local Windows HTTP server is suitable for desktop testing, not the final offline iPhone installation. You can deploy this folder as a static site using a free-tier provider (e.g. GitHub Pages with a public source repository, or another static host). The hosted app shell may be public, but workout data is stored in each browser, not in the repository. Do not upload personal JSON or CSV backups to the host. A private-source hosting configuration is a separate step.
-Open the resulting HTTPS address in Safari, use Share > Add to Home Screen, and open the installed app online once before trying offline. Test airplane mode before relying on it. Export/import a JSON backup to transfer existing desktop records to iPhone. Host availability and terms may change.
+From this directory, run `python -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000`. Keep using the same address and browser to access that browser's saved data. No package installation or build is needed for the app.
 
-## How to use
-- Workout: choose Upper or Lower, or an empty session. Edit per-set weights and reps, tap the checkmark, and the rest timer begins. Add/remove exercises or sets on the fly. Finish saves completed sets only.
-- Pull ups: enter 0 kg for unweighted, or added weight for weighted pull ups. Bodyweight itself is excluded from external volume. Assisted pull ups are not supported.
-- Settings: change exercise defaults (sets, rep range, rest time, weight increment), create exercises, and assign them to routines. Your original prescribed reps are initially fixed targets (min=max), not invented ranges. Rest defaults to 120 seconds and increments to 2.5 kg; change them to suit your equipment.
-- Progress: choose an exercise, date window and metric. Percentage compares the earliest and latest logged sessions within the window; max weight/reps need not occur in the same set. Estimated 1RM is Epley (actual weight for 1 rep), omitted for bodyweight exercises. Chart dots have browser tooltips; detailed records appear below.
-- History: view sessions and calendar, edit/delete workouts or log a past workout by changing its date. Past workout duration defaults to time spent logging unless edited afterward.
-- Analytics: rolling 7-day totals, new estimated-strength PRs (or rep PRs for bodyweight exercises), primary muscle counts, weekly streak and bodyweight records. No secondary muscle double-counting.
-- Backups: JSON includes routines, exercises, workouts and bodyweight. CSV opens in Excel. Restore replaces local data. Keep backups private and export regularly; browser storage can be lost when data is cleared or evicted. No background rest notification or audio alarm is implemented.
+On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. Rest alerts use browser audio and vibration where available. Keep the app in the foreground for alerts. It does not schedule lock-screen or background notifications.
 
-## Source files
-- index.html: page skeleton.
-- style.css: responsive dark/neon lime interface.
-- app.js: state, routines, exercise editor, workout recording, localStorage persistence, timers, charts, analytics and export.
-- manifest.json: installable app name, icon and display mode.
-- sw.js: caches the app shell for offline use after HTTPS/localhost loading.
-- icon*.png: home-screen icons.
+## During a workout
 
-## Technical decision
-This initial build uses plain HTML, CSS and JavaScript rather than the proposed React/TypeScript stack, to make the first runnable version dependency-free and easier to inspect. localStorage is used instead of IndexedDB; it is sufficient for modest personal data, but has a quota and is not a permanent backup. Migration to IndexedDB and authenticated cloud sync should be planned before long-term reliance. Do not treat this build as fully tested production software.
+- Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
+- Enter a weight with a comma or a dot, or use the minus and plus buttons for the exercise's configured increment. For pull-ups, enter only added weight and use zero for unweighted sets.
+- Tap a set number to change its type, record optional reps in reserve (RIR) from 0 to 10, or remove it. Undo is available briefly after removal. Use **+ Warm-up** to insert a warm-up before the working sets.
+- **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. **More** moves or removes an exercise.
+- Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. To enter a past session, select **Log a past workout** in History and change its date.
+
+## Reading progress
+
+**Statistics → Overview** shows the last seven days, weekly streak, personal records, goals, possible plateaus and sets by primary muscle. **Exercise** includes charts and session records. **Body** tracks bodyweight in kilograms and arm, chest, waist and thigh measurements in centimetres.
+
+- Completed warm-ups appear in History and exports. Only working sets count toward progression, volume, goals and records. Older sets without a warm-up flag count as working sets.
+- Equal loads and set counts are compared using total reps. With equal reps, a consistent change in load is compared directly. Mixed changes are marked “Changed”. Session volume is compared with the last workout from the same routine with matching exercises and working-set counts.
+- Each exercise's first session establishes a baseline. Later sessions can set separate records for max weight, max reps in a set, external volume and estimated 1RM. Max weight and reps can come from different sets. Estimated 1RM uses Epley except for single reps and is omitted for bodyweight exercises.
+- A training goal requires both weight and reps in a single working set. Saved history counts. A possible plateau means the last four sessions used the same sequence of weights and none of the last three beat the first session's total reps.
+- In Settings, create routines, reorder exercises and search the exercise library by name or muscle. Deleting a library exercise removes it from routines but keeps its saved history and any active session.
+
+## Data and backups
+
+The sync indicator opens Settings. If the device and cloud have both changed, export both versions before choosing one. Conflict resolution replaces a full version. Sign-out leaves the device copy in browser storage.
+
+Export a private JSON backup regularly. Restoring replaces the local dataset, clears the rest timer and can sync to the cloud. CSV exports workout sets, including set type and RIR. The sound and vibration preference is local to the device.
+
+## Development checks
+
+- `node --test tests/training.test.cjs` runs the calculation tests with Node.js.
+- `node tests/browser.cjs` runs an optional mobile browser check with Playwright and installed Chrome. It uses a fresh browser context with simulated cloud responses and sample data. Set `CHANNEL=msedge` to use Edge instead.
+
+The app shell cache list is in `sw.js`. Include new client files there and change the cache version when shipping an update.

@@ -1,0 +1,67 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+
+const source=fs.readFileSync(path.join(__dirname,'..','training.js'),'utf8');
+const model=vm.runInNewContext(source+
+  '\n({rows,volume,count,compareSets,recordLog,goalMet,plateau,percentage,normalizeWeight,isWeight,suggestion})',
+  {ex:id=>({kind:id==='pullup'?'bodyweight':'weight'})});
+const set=(kg,reps,warmup=false)=>({kg,reps,warmup,done:true});
+const workout=(id,sets,exercise='row')=>({id,items:[{id:exercise,sets}]});
+const at60=(...values)=>values.map(n=>set(60,n));
+
+test('legacy sets count, warm-ups and incomplete sets stay out of working data',()=>{
+  const w=workout('1',[set(100,30,true),{kg:'7.5',reps:'8',done:true},{kg:25,reps:9,done:false}]);
+  assert.equal(model.volume(w),60);
+  assert.equal(model.count(w),1);
+  assert.equal(model.rows(w,'row').length,1);
+  assert.equal(model.goalMet({kg:80,reps:5},model.rows(w,'row')),false);
+  assert.equal(model.normalizeWeight('7,5'),'7.5');
+  for(const s of ['7,5,0','Infinity','-1','1e2']) assert.equal(model.isWeight(model.normalizeWeight(s)),false);
+});
+test('more total reps is progress even when max load, reps and strength are unchanged',()=>{
+  const old=at60(8,8,6),now=at60(8,8,8);
+  const a=workout('a',old),b=workout('b',now);
+  const changes=model.compareSets(now,old);
+  assert.equal(changes.status,'Improved');
+  assert.match(changes.text,/\+2 reps/);
+  assert.equal(model.percentage(model.volume(b),model.volume(a)),'+'+Number(9.09).toLocaleString()+'%');
+  const log=model.recordLog([a,b]);
+  assert.equal(log.get('a').length,0);
+  assert.equal(log.get('b').length,1);
+  assert.equal(log.get('b')[0].key,'volume');
+  assert.equal(model.compareSets(now,at60(8,8)).status,'Changed');
+  assert.equal(model.compareSets(old,now).status,'Decreased');
+  assert.equal(model.compareSets(now,now).status,'Maintained');
+  assert.equal(model.compareSets([set(62,8)],at60(8)).status,'Improved');
+  assert.equal(model.compareSets(now,[]).status,'New');
+});
+test('records use working sets and distinguish rep, weight, external volume and estimated strength',()=>{
+  const log=model.recordLog([workout(1,[set(20,6),set(100,12,true)]),workout(2,[set(22.5,8)]),
+    workout(3,[set(0,5)],'pullup'),workout(4,[set(0,6)],'pullup')]);
+  assert.deepEqual(Array.from(log.get(2),r=>r.key),['weight','reps','volume','strength']);
+  assert.deepEqual(Array.from(log.get(4),r=>r.key),['reps']);
+});
+test('both goal thresholds must be reached in the same working set',()=>{
+  const goal={kg:60,reps:8};
+  assert.equal(model.goalMet(goal,[set(62,7),set(55,9)]),false);
+  assert.equal(model.goalMet(goal,at60(8)),true);
+  assert.equal(model.goalMet({kg:0,reps:8},[set(0,9)]),true);
+});
+test('plateaus require four matched sessions without a new total-rep high',()=>{
+  const s=at60(8,7);
+  assert.equal(model.plateau([s,s,s]),false);
+  assert.equal(model.plateau([s,s,at60(7,7),s]),true);
+  assert.equal(model.plateau([s,s,s,at60(8,8)]),false);
+  assert.equal(model.plateau([s,s,at60(8),s]),false);
+  assert.equal(model.plateau([s,s,s,[set(65,7),set(65,7)]]),false);
+});
+test('progression prompts only appear when the full target has been met',()=>{
+  const e={max:8,increment:1.25,sets:3};
+  assert.equal(model.suggestion(e,at60(8,7,8)),'');
+  assert.equal(model.suggestion(e,at60(8,8)),'');
+  assert.match(model.suggestion(e,at60(8,8,8)),/61[.,]25 kg/);
+});

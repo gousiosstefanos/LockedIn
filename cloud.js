@@ -12,23 +12,72 @@
   const canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x);
   const equal=(a,b)=>canonical(a)===canonical(b);
   const meaningful=x=>!equal(x,initial());
-  const good=x=>x&&x.version===1&&Array.isArray(x.exercises)&&x.exercises.length&&Array.isArray(x.routines)&&Array.isArray(x.workouts)&&Array.isArray(x.body)&&('active' in x);
+  const good=validBackup;
   function backup(x){put('recovery', {date:new Date().toISOString(),data:x});}
   function updateMeta(base,stamp){meta={owner:session.user.id,base,stamp};put('meta',meta)}
-  function apply(x,stamp){if(!good(x))throw Error('Cloud data has an unexpected format. No data replaced.');backup(db);db=JSON.parse(JSON.stringify(x));localStorage.setItem(KEY,snapshot());editing=db.active?.editing?db.active.id:null;updateMeta(x,stamp);render()}
+  function apply(x,stamp){if(!good(x))throw Error('Cloud data has an unexpected format. No data replaced.');backup(db);db=JSON.parse(JSON.stringify(x));localStorage.setItem(KEY,snapshot());updateMeta(x,stamp);resetView()}
   function setSession(s){session={access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+s.expires_in,user:s.user||session?.user};if(!session.user?.id)throw Error('Missing account identifier');put('session',session)}
   async function request(path,method='GET',body,token,extra={}){const headers={apikey:key,'Content-Type':'application/json',...extra};if(token)headers.Authorization='Bearer '+token;const r=await fetch(root+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const raw=await r.text();let data;try{data=raw?JSON.parse(raw):null}catch{data=null}if(!r.ok){const e=Error(data?.msg||data?.message||data?.error_description||('Request failed ('+r.status+')'));e.status=r.status;throw e}return data}
   async function token(){if(!session)throw Error('Sign in first');if(session.expires_at>Date.now()/1000+60)return session.access_token;try{setSession(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token}));return session.access_token}catch(e){if([400,401,403].includes(e.status)){session=null;put('session',null);show()}throw e}}
   const path=()=>'/rest/v1/gym_data?user_id=eq.'+encodeURIComponent(session.user.id);
   async function read(t){const rows=await request(path()+'&select=data,updated_at','GET',undefined,t);return rows[0]||null}
   async function write(t,x,row){const stamp=new Date(Math.max(Date.now(),row?Date.parse(row.updated_at)+1:0)).toISOString();const value={user_id:session.user.id,data:x,updated_at:stamp};const result=await request(row?path()+'&updated_at=eq.'+encodeURIComponent(row.updated_at):'/rest/v1/gym_data',row?'PATCH':'POST',value,t,{Prefer:'return=representation'});if(!Array.isArray(result)||result.length!==1)throw Error('Cloud changed during sync. Retry to compare both versions.');updateMeta(x,result[0].updated_at)}
-  function show(){document.body.classList.toggle('cloud-locked',!session||!configured||stopped);if(!configured){panel.innerHTML='<section class="cloud-login"><h2>Connect LockedIn</h2><p>Enter your project URL and publishable key in cloud-config.js, then refresh.</p></section>';return}if(stopped){panel.innerHTML='<section><p>Another tab changed LockedIn. Reload this tab before continuing.</p><button onclick="location.reload()">Reload</button></section>';return}if(!session){panel.innerHTML=`<section class="cloud-login"><h1>Welcome back.</h1><p class="muted">Sign in to your private training log.</p><form id="cloud-login"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="primary full" ${busy?'disabled':''}>${busy?'Signing in…':'Sign in'}</button></form><p class="cloud-error">${esc(message)}</p></section>`;panel.querySelector('form').onsubmit=login;return}panel.innerHTML=`<section><div class="between"><strong class="accent">Cloud sync</strong><small>${esc(session.user.email||'Signed in')}</small></div><p class="cloud-status" role="status">${esc(message||'Ready')}</p>${conflict?'<p class="notice">Both versions differ. Export a backup before choosing. This replaces one entire version, not a merge.</p><div class="cloud-actions"><button id="keep-local">Keep this device</button><button id="keep-cloud">Use cloud version</button><button id="save-cloud">Export cloud backup</button><button id="save-local">Export local backup</button></div>':''}<div class="cloud-actions"><button id="sync-now" ${busy?'disabled':''}>Sync now</button><button id="sign-out" ${busy?'disabled':''}>Sign out</button><button id="recover">Export recovery copy</button></div></section>`;panel.querySelector('#sync-now').onclick=()=>sync();panel.querySelector('#sign-out').onclick=logout;panel.querySelector('#recover').onclick=()=>{const r=get('recovery');if(r)download('LockedIn-recovery.json',JSON.stringify(r.data,null,2),'application/json');else alert('No recovery copy yet.')};if(conflict){panel.querySelector('#keep-local').onclick=()=>resolve('local');panel.querySelector('#keep-cloud').onclick=()=>resolve('cloud');panel.querySelector('#save-local').onclick=exportJSON;panel.querySelector('#save-cloud').onclick=()=>download('LockedIn-cloud-backup.json',JSON.stringify(conflict.data,null,2),'application/json')}}
+  function show(){
+    const locked=!session||!configured||stopped;
+    const badge=document.querySelector('#sync-status');
+    document.body.classList.toggle('cloud-locked',locked);
+    badge.hidden=locked;
+    if(locked) {
+      dialog.close();
+      document.querySelector('#toast').hidden=true;
+      document.querySelector('#timer').hidden=true;
+    }
+    if(!configured){panel.innerHTML='<section class="cloud-login"><h2>Connect LockedIn</h2><p>Enter your project URL and publishable key in cloud-config.js, then refresh.</p></section>';return}if(stopped){panel.innerHTML='<section><p>Another tab changed LockedIn. Reload this tab before continuing.</p><button onclick="location.reload()">Reload</button></section>';return}if(!session){panel.innerHTML=`<section class="cloud-login"><h1>Welcome back.</h1><p class="muted">Sign in to your private training log.</p><form id="cloud-login"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="primary full" ${busy?'disabled':''}>${busy?'Signing in…':'Sign in'}</button></form><p class="cloud-error">${esc(message)}</p></section>`;panel.querySelector('form').onsubmit=login;return}
+    const status=navigator.onLine ? message||'Checking cloud…' : 'Offline · changes saved on this device';
+    const synced=navigator.onLine && !conflict && status.startsWith('Synced');
+    badge.textContent=conflict?'● Conflict':!navigator.onLine?'● Offline':busy?'● Syncing':synced?'● Synced':'● Pending';
+    badge.classList.toggle('accent',synced);
+    badge.title=status;
+    const notice=!busy && !synced && navigator.onLine && status!=='Changes pending' && status!=='Checking cloud…';
+    panel.innerHTML=conflict?`<section><h2>Sync conflict</h2>
+      <p class="notice">Both versions differ. Export a backup before choosing. This replaces one entire version.</p>
+      <p class="cloud-error">${esc(status)}</p>
+      <div class="cloud-actions"><button id="keep-local">Keep this device</button>
+        <button id="keep-cloud">Use cloud version</button><button id="save-cloud">Export cloud backup</button>
+        <button id="save-local">Export local backup</button></div></section>`
+      :notice?`<p role="status" class="notice">${esc(status)}</p>`:'';
+    if(conflict){
+      panel.querySelector('#keep-local').onclick=()=>resolve('local');
+      panel.querySelector('#keep-cloud').onclick=()=>resolve('cloud');
+      panel.querySelector('#save-local').onclick=exportJSON;
+      panel.querySelector('#save-cloud').onclick=()=>download('LockedIn-cloud-backup.json',JSON.stringify(conflict.data,null,2),'application/json');
+    }
+    const account=document.querySelector('#account');
+    if(!account)return;
+    account.innerHTML=`<section><div class="between"><strong>Cloud sync</strong>
+      <small>${esc(session.user.email||'Signed in')}</small></div>
+      <p class="cloud-status" role="status">${esc(status)}</p>
+      <div class="cloud-actions"><button id="sync-now" ${busy?'disabled':''}>Sync now</button>
+        <button id="sign-out" ${busy?'disabled':''}>Sign out</button>
+        <button id="recover">Export recovery copy</button></div></section>`;
+    account.querySelector('#sync-now').onclick=()=>sync();
+    account.querySelector('#sign-out').onclick=logout;
+    account.querySelector('#recover').onclick=()=>{
+      const r=get('recovery');
+      if(r)download('LockedIn-recovery.json',JSON.stringify(r.data,null,2),'application/json');
+      else alert('No recovery copy yet.');
+    };
+  }
   async function login(e){e.preventDefault();if(busy)return;const f=new FormData(e.target);busy=true;message='';show();try{const s=await request('/auth/v1/token?grant_type=password','POST',{email:f.get('email'),password:f.get('password')});if(meta&&meta.owner!==s.user.id)throw Error('This device is linked to a different account. Export its data before switching accounts.');setSession(s);message='Signed in. Checking cloud…'}catch(e){message=e.message}finally{busy=false;show()}if(session)sync()}
-  async function sync(){if(!configured||!session||busy||stopped||!navigator.onLine)return;if(conflict){message='Conflict: choose a version before syncing.';show();return}busy=true;message='Synchronising…';show();try{const t=await token(),row=await read(t);if(stopped)return;if(meta&&meta.owner!==session.user.id)throw Error('Local data belongs to a different account.');const local=JSON.parse(snapshot());if(!row){if(meta?.stamp){throw Error('Cloud row is missing. Local data preserved; contact support before restoring.')}await write(t,local,null)}else{if(!good(row.data))throw Error('Unexpected cloud format. Local data preserved.');if(equal(local,row.data)){updateMeta(local,row.updated_at)}else if(!meta?.stamp){if(!meaningful(local)){if(document.activeElement?.matches('#app input,#app textarea,#app select')){message='Cloud download deferred until you finish editing.';return}apply(row.data,row.updated_at)}else{conflict=row;message='Existing local and cloud data differ.';return}}else{const localChanged=!equal(local,meta.base),remoteChanged=row.updated_at!==meta.stamp;if(localChanged&&remoteChanged){conflict=row;message='Both devices changed since last sync.';return}if(remoteChanged){if(document.activeElement?.matches('#app input,#app textarea,#app select')){message='Cloud download deferred until you finish editing.';return}apply(row.data,row.updated_at)}else if(localChanged){await write(t,local,row)}}}message='Synced · '+new Date().toLocaleTimeString();}catch(e){message='Not synced: '+e.message+' — local data retained.'}finally{busy=false;show();if(session&&meta&&!equal(db,meta.base)&&!conflict&&message.startsWith('Synced'))schedule()}}
+  async function sync(){if(!configured||!session||busy||stopped||!navigator.onLine)return;if(conflict){message='Conflict: choose a version before syncing.';show();return}busy=true;message='Synchronising…';show();try{const t=await token(),row=await read(t);if(stopped)return;if(meta&&meta.owner!==session.user.id)throw Error('Local data belongs to a different account.');const local=JSON.parse(snapshot());if(!row){if(meta?.stamp){throw Error('Cloud row is missing. Local data preserved; contact support before restoring.')}await write(t,local,null)}else{if(!good(row.data))throw Error('Unexpected cloud format. Local data preserved.');if(equal(local,row.data)){updateMeta(local,row.updated_at)}else if(!meta?.stamp){if(!meaningful(local)){if(dialog.open||document.activeElement?.matches('#app input,#app textarea,#app select')){message='Cloud download deferred until you finish editing.';return}apply(row.data,row.updated_at)}else{conflict=row;message='Existing local and cloud data differ.';return}}else{const localChanged=!equal(local,meta.base),remoteChanged=row.updated_at!==meta.stamp;if(localChanged&&remoteChanged){conflict=row;message='Both devices changed since last sync.';return}if(remoteChanged){if(dialog.open||document.activeElement?.matches('#app input,#app textarea,#app select')){message='Cloud download deferred until you finish editing.';return}apply(row.data,row.updated_at)}else if(localChanged){await write(t,local,row)}}}message='Synced · '+new Date().toLocaleTimeString();}catch(e){message='Not synced: '+e.message+' — local data retained.'}finally{busy=false;show();if(session&&meta&&!equal(db,meta.base)&&!conflict&&message.startsWith('Synced'))schedule()}}
   async function resolve(choice){if(busy||!conflict||!session)return;if(!confirm(choice==='local'?'Replace cloud data with this device?':'Replace this device with cloud data?'))return;busy=true;const original=conflict;try{const t=await token(),row=await read(t);if(!row||row.updated_at!==original.updated_at){conflict=row;throw Error('Cloud changed again. Review the latest version.')}const local=JSON.parse(snapshot());backup(local);if(choice==='local'){download('LockedIn-cloud-before-replace.json',JSON.stringify(row.data,null,2),'application/json');await write(t,local,row)}else{download('LockedIn-local-before-replace.json',JSON.stringify(local,null,2),'application/json');apply(row.data,row.updated_at)}conflict=null;message='Conflict resolved.'}catch(e){message=e.message}finally{busy=false;show()}if(!conflict)sync()}
   async function logout(){if(busy)return;if(!confirm('Sign out? Local data stays on this device. Export a backup first if not synced.'))return;busy=true;try{if(navigator.onLine){const t=await token();await request('/auth/v1/logout?scope=local','POST',undefined,t)}}catch{}finally{session=null;put('session',null);conflict=null;busy=false;message='Signed out.';show()}}
   function schedule(){clearTimeout(changedTimer);changedTimer=setTimeout(()=>sync(),1800)}
-  window.lockedInCloud={changed(){if(session&&!stopped)schedule()}};
+  window.lockedInCloud={refresh:show,changed(){
+    if(!session||stopped)return;
+    if(!conflict && message.startsWith('Synced')){message='Changes pending';show()}
+    schedule();
+  }};
   window.addEventListener('online',()=>sync());window.addEventListener('offline',()=>{message='Offline · changes saved on this device';show()});window.addEventListener('focus',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});window.addEventListener('storage',e=>{if(e.key===KEY||e.key===prefix+'session'||e.key===prefix+'meta'){stopped=true;show()}});
   setInterval(()=>{if(!document.hidden)sync()},30000);show();if(session&&configured)sync();
 })();
