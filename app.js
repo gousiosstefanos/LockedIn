@@ -83,7 +83,7 @@ function showHistory() {
   const start=(new Date(yr,mo-1,1).getDay()+6)%7,days=new Date(yr,mo,0).getDate();
   const trained=new Set(db.workouts.map(w=>w.date));
   app.innerHTML=`<h1>History</h1>
-    <section><label>Calendar month<input type="month" value="${month}" onchange="month=this.value||month;render()"></label>
+    <section><label class="month-picker">Calendar month<input type="month" value="${month}" onchange="month=this.value||month;render()"></label>
     <div class="calendar">${joinHTML([...'MTWTFSS'],d=>`<small>${d}</small>`)}${'<span></span>'.repeat(start)}
     ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>`<span class="${trained.has(month+'-'+String(d).padStart(2,'0'))?'trained':''}">${d}</span>`)}</div></section>
     <button class="full" onclick="if(db.active)alert('Finish the active workout first.');else start('custom',true)">+ Log a past workout</button>
