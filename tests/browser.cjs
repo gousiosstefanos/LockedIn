@@ -74,6 +74,18 @@ async function run(browser) {
   assert.equal((await data()).measurements[0].v,32.5);
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") button').click();
+  await page.locator('#workout-info summary').click();
+  const date=page.getByLabel('Workout date');
+  for(const width of [320,375,390,430]) {
+    await page.setViewportSize({width,height:760});
+    const nameBox=await page.getByLabel('Workout name').boundingBox();
+    const dateBox=await date.boundingBox();
+    assert.equal(dateBox.x,nameBox.x);
+    assert.equal(dateBox.width,nameBox.width);
+    await assertFit();
+    assert.ok(await page.locator('#workout-info').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  }
+  await page.locator('#workout-info summary').click();
   await click('Swap');
   await page.getByLabel('Search exercises').fill('Pec fly');
   await page.locator('dialog .list-item:visible').click();

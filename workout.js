@@ -41,7 +41,7 @@ function workout() {
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
     <details id="workout-info" ${editing?'open':''}><summary>Session details <small>${w.date}</small></summary>
       <label>Workout name<input value="${esc(w.name)}" onchange="db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
-      <label>Workout date<input type="date" value="${w.date}" onchange="if(this.value){db.active.date=this.value;save();render()}"></label>
+      <label class="date-picker">Workout date<input type="date" value="${w.date}" onchange="if(this.value){db.active.date=this.value;save();render()}"></label>
       ${editing?`<label>Duration (minutes)<input type="number" min="0" value="${Math.round(w.duration/60)}" onchange="db.active.duration=Math.max(0,+this.value)*60;save()"></label>`:''}
     </details>
     ${joinHTML(w.items,exerciseCard)}

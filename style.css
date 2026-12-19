@@ -10,7 +10,8 @@
   font: 16px/1.4 system-ui, sans-serif;
   scroll-padding: 14px 0 calc(var(--nav) + 100px);
 }
-* {box-sizing:border-box; touch-action:pan-x pan-y}
+html {overflow-x:clip; overscroll-behavior-x:none}
+* {box-sizing:border-box; touch-action:pan-y}
 [hidden] {display:none!important}
 body {margin:0 auto; max-width:760px; overflow-wrap:anywhere}
 header, .between, .list-item, summary, .card-title, #toast {
@@ -127,8 +128,8 @@ section .tabs {background:#15161a}
 .metric {font-size:24px; font-weight:750; color:var(--lime); font-variant-numeric:tabular-nums}
 .bar {height:8px; background:var(--line); border-radius:8px; overflow:hidden}
 .bar i {display:block; height:100%; background:var(--lime)}
-.month-picker {display:grid; grid-template-columns:minmax(0,1fr)}
-.month-picker input {
+.date-picker {display:grid; grid-template-columns:minmax(0,1fr)}
+.date-picker input {
   -webkit-appearance:none;
   appearance:none;
   min-inline-size:0;
@@ -136,7 +137,7 @@ section .tabs {background:#15161a}
   min-height:44px;
   margin-inline:0;
 }
-.month-picker input::-webkit-date-and-time-value {min-width:0; text-align:left}
+.date-picker input::-webkit-date-and-time-value {min-width:0; text-align:left}
 .calendar {display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center}
 .calendar span {padding:8px 0; border-radius:6px}
 .calendar .trained {background:var(--lime); color:#101114}

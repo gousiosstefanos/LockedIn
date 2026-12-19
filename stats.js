@@ -183,7 +183,7 @@ function bodySeries(key) {
 function bodyProgress() {
   const series=bodySeries(bodyKey),suffix=bodyKey==='weight'?'kg':'cm';
   return `<section><h2>Log measurements</h2><form onsubmit="saveBody(event)">
-    <label>Date<input name="date" type="date" value="${day()}" required></label>
+    <label class="date-picker">Date<input name="date" type="date" value="${day()}" required></label>
     <div class="measurements">${joinHTML(Object.entries(bodyFields),([key,name])=>`<label>${name} (${key==='weight'?'kg':'cm'})
       <input inputmode="decimal" name="${key}" placeholder="—"></label>`)}</div>
     <p class="muted">Fill in any fields. Only those entries will be updated for that date.</p>
