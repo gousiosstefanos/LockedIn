@@ -1,4 +1,10 @@
 'use strict';
+// WebKit can allow pinch gestures despite the viewport scale limits.
+document.addEventListener('gesturestart', event => event.preventDefault(), {passive:false});
+document.addEventListener('touchmove', event => {
+  if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+}, {passive:false});
+
 // All persisted records live in one versioned object. IDs are stable across renames.
 const KEY='lockedin-v1';
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);

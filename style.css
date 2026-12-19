@@ -10,7 +10,7 @@
   font: 16px/1.4 system-ui, sans-serif;
   scroll-padding: 14px 0 calc(var(--nav) + 100px);
 }
-* {box-sizing:border-box}
+* {box-sizing:border-box; touch-action:pan-x pan-y}
 [hidden] {display:none!important}
 body {margin:0 auto; max-width:760px; overflow-wrap:anywhere}
 header, .between, .list-item, summary, .card-title, #toast {
@@ -44,7 +44,7 @@ button, input, select, textarea {
   color:inherit;
   background:#282930;
   min-width:0;
-  touch-action:manipulation;
+
 }
 button {cursor:pointer; min-height:44px; font-weight:550; line-height:1.2}
 button:active {filter:brightness(1.25)}
