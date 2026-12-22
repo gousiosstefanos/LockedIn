@@ -149,6 +149,15 @@ async function importJSON(input) {
     alert('Could not restore: invalid or unreadable backup.');
   }
 }
+// Reserve only the space occupied by the fixed controls, including safe-area padding.
+const bottomControls = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    document.documentElement.style.setProperty('--'+target.id, target.getBoundingClientRect().height+'px');
+  }
+});
+for (const control of document.querySelectorAll('#nav, #timer')) {
+  bottomControls.observe(control, {box:'border-box'});
+}
 render();
 setInterval(updateTimer,1000);
 if ('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('./sw.js').catch(console.warn);

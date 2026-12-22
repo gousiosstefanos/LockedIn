@@ -5,12 +5,13 @@
   --card: #1c1d22;
   --line: #34353d;
   --nav: calc(76px + env(safe-area-inset-bottom));
+  --bottom-space: calc(var(--nav) + var(--timer, 0px));
   background: #101114;
   color: #f5f5f7;
   font: 16px/1.4 system-ui, sans-serif;
-  scroll-padding: 14px 0 calc(var(--nav) + 100px);
+  scroll-padding: 14px 0 var(--bottom-space);
 }
-html {overflow-x:clip; overscroll-behavior-x:none; scrollbar-width:none}
+html {overflow-x:clip; overscroll-behavior:none; scrollbar-width:none}
 html::-webkit-scrollbar {display:none}
 * {box-sizing:border-box; touch-action:pan-y}
 [hidden] {display:none!important}
@@ -26,7 +27,8 @@ header strong {font-size:25px; letter-spacing:-1px}
 header span, .accent, .eyebrow {color:var(--lime)}
 small, .muted, #sync-status:not(.accent) {color:var(--muted); font-size:13px}
 #sync-status {font-size:13px; padding:4px}
-main {padding:0 16px calc(var(--nav) + 100px)}
+main {padding:0 16px var(--bottom-space)}
+main > :last-child {margin-bottom:0}
 h1 {font-size:28px; letter-spacing:-.7px; margin:14px 0 8px}
 h2 {font-size:18px; margin:0 0 10px}
 .between h2 {margin:0}
