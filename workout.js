@@ -87,7 +87,7 @@ function setRow(s,i,j,label,old,e) {
     <small>${old?`${esc(old.kg)} × ${esc(old.reps)}`:'—'}</small>
     <div class="stepper">
       <button aria-label="Decrease weight by ${e.increment} kg" onclick="stepWeight(${args},-1)">−</button>
-      <input aria-label="Set ${j+1} weight" type="text" inputmode="decimal" value="${esc(s.kg)}" oninput="editSet(${args},'kg',this.value)">
+      <input aria-label="Set ${j+1} weight" name="kg" type="text" inputmode="decimal" value="${esc(s.kg)}" oninput="editSet(${args},'kg',this.value)">
       <button aria-label="Increase weight by ${e.increment} kg" onclick="stepWeight(${args},1)">+</button>
     </div>
     <input aria-label="Set ${j+1} reps" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.reps)}" oninput="editSet(${args},'reps',this.value)">

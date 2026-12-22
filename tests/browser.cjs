@@ -102,7 +102,14 @@ async function run(browser) {
   });
   assert.equal(await page.evaluate(()=>window.alerts.length),1);
   await page.getByText('Rest complete').waitFor();
-  await page.getByLabel('Set 2 weight').fill('6,25');
+  const weight = page.getByLabel('Set 2 weight');
+  await weight.fill('6,25');
+  await weight.blur();
+  await weight.tap({position:{x:4,y:20}});
+  await page.waitForFunction(() => {
+    const input = document.activeElement;
+    return input.value === '6,25' && input.selectionStart === 4 && input.selectionEnd === 4;
+  });
   await page.getByLabel('Increase weight by 1.25 kg').nth(1).click();
   await click('Set 2 options');
   await field('rir').selectOption('0');

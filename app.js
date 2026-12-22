@@ -5,6 +5,16 @@ document.addEventListener('touchmove', event => {
   if (event.touches.length > 1 && event.cancelable) event.preventDefault();
 }, {passive:false});
 
+document.addEventListener('focusin', ({target}) => {
+  if (!target.matches('input:is([name="kg"], [name="weight"], [name="increment"])') || !target.value) return;
+  // Let the browser finish positioning the caret from the initial tap.
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target) return;
+    const end = target.value.length;
+    target.setSelectionRange(end, end);
+  });
+});
+
 // All persisted records live in one versioned object. IDs are stable across renames.
 const KEY='lockedin-v1';
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
