@@ -39,6 +39,7 @@ function workout() {
   if (expanded===null) expanded=(w.items.find(x=>!complete(x)) || w.items[0])?.id || '';
   app.innerHTML=`<div class="between"><h1>${esc(w.name)}</h1><strong class="accent" id="elapsed"></strong></div>
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
+    <progress id="workout-progress" aria-label="Working sets completed" value="0"></progress>
     <details id="workout-info" ${editing?'open':''}><summary>Session details <small>${w.date}</small></summary>
       <label>Workout name<input value="${esc(w.name)}" onchange="db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
       <label class="date-picker">Workout date<input type="date" value="${w.date}" onchange="if(this.value){db.active.date=this.value;save();render()}"></label>
@@ -54,8 +55,15 @@ function updateTotals() {
   const el=document.querySelector('#session-totals');
   if (!el) return;
   const items=db.active.items;
+  const completed=count(db.active);
+  const total=items.reduce((sum,item)=>sum+item.sets.filter(s=>!s.warmup).length,0);
+  const progress=document.querySelector('#workout-progress');
+  progress.hidden=total===0;
+  progress.max=total || 1;
+  progress.value=completed;
+  progress.setAttribute('aria-valuetext',`${completed} of ${total} working sets completed`);
   document.querySelector('#exercise-count').textContent=`${items.filter(complete).length}/${items.length} ${items.length===1?'exercise':'exercises'}`;
-  el.textContent=`${setCount(count(db.active),true)} · ${fmt(volume(db.active))} kg`;
+  el.textContent=`${setCount(completed,true)} · ${fmt(volume(db.active))} kg`;
 }
 function exerciseCard(item,i) {
   const w=db.active,e=ex(item.id),open=expanded===item.id;
