@@ -107,10 +107,12 @@ section .tabs {background:#15161a}
 #workout-progress::-webkit-progress-value {background:var(--lime)}
 #workout-progress::-moz-progress-bar {background:var(--lime)}
 .exercise {margin:8px 0; padding:0 12px}
-.current {border-color:#6b8040; padding-bottom:12px}
+.current {border-color:#6b8040}
+.exercise-body {overflow:hidden; margin-inline:-5px; padding-inline:5px}
+.exercise-body::after {content:""; display:block; height:12px}
 .card-title {text-align:left; width:100%; padding:16px 0; min-height:56px; line-height:1.35}
 .card-title>span {white-space:nowrap; color:var(--muted); font-size:14px}
-.card-title+p {margin-top:-6px}
+.exercise-body > p:first-child {margin-top:0}
 .exercise p {font-size:14px}
 .sets {
   display:grid;
@@ -121,7 +123,7 @@ section .tabs {background:#15161a}
   text-align:center;
 }
 /* Follow the first unchecked set, including warm-ups, without moving the inputs. */
-.current > :nth-child(1 of .sets:has(> button[aria-pressed="false"])) {
+.current .exercise-body > :nth-child(1 of .sets:has(> button[aria-pressed="false"])) {
   border-radius:10px;
   background:rgb(198 250 84 / 8%);
   box-shadow:0 0 0 3px rgb(198 250 84 / 8%), 0 0 0 4px rgb(198 250 84 / 45%);

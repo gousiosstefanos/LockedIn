@@ -74,7 +74,7 @@ function exerciseCard(item,i) {
   const p=previous(item.id,w),old=rows(p,item.id),hint=suggestion(e,old);
   const previousNote=p?.items.find(x=>x.id===item.id)?.note;
   let index=0;
-  return `<section class="exercise current">${heading}
+  return `<section class="exercise current">${heading}<div class="exercise-body">
     <p class="muted">${esc(e.muscle)} · ${e.min===e.max?e.min:e.min+'–'+e.max} reps · ${restLabel(restSeconds(e))} rest${e.kind==='bodyweight'?' · Added kg':''}</p>
     ${hint?`<p class="accent">${hint}</p>`:''}
     ${e.goal?`<p class="muted">Goal · ${goalLabel(e.goal)}</p>`:''}
@@ -85,7 +85,7 @@ function exerciseCard(item,i) {
       <button onclick="pickExercise(${i})">Swap</button><button onclick="exerciseTools(${i})">More ⋯</button></div>
     ${notesOpen.has(item.id)?`${previousNote?`<p class="muted">Last time · ${esc(previousNote)}</p>`:''}
       <label>Exercise notes<textarea rows="2" oninput="db.active.items[${i}].note=this.value;save()">${esc(item.note)}</textarea></label>`:''}
-    <small>Tap a set number for warm-up, RIR or removal.</small></section>`;
+    <small>Tap a set number for warm-up, RIR or removal.</small></div></section>`;
 }
 function setRow(s,i,j,label,old,e) {
   const args=`${i},${j}`;
@@ -106,8 +106,34 @@ function setRow(s,i,j,label,old,e) {
 function expandItem(i) {
   const id=db.active.items[i].id;
   expanded=expanded===id?'':id;
+  renderCardChange(()=>app.querySelector('.current')?.scrollIntoView({block:'nearest',behavior:cardScrollBehavior()}));
+}
+const cardScrollBehavior=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+function renderCardChange(after) {
+  const cards=[...app.querySelectorAll('.exercise')];
+  const previous=cards.findIndex(card=>card.classList.contains('current'));
+  const outgoing=cards[previous]?.querySelector('.exercise-body');
+  const height=outgoing?.getBoundingClientRect().height;
   render();
-  app.querySelector('.current')?.scrollIntoView({block:'nearest'});
+  const incoming=app.querySelector('.current .exercise-body');
+  if (cardScrollBehavior()==='instant') return after();
+  const timing={duration:200,easing:'ease-out'};
+  const closed={height:'0px',opacity:0};
+  // Keep the previous rows visible but non-interactive until the card closes.
+  if (outgoing) {
+    outgoing.inert=true;
+    app.querySelectorAll('.exercise')[previous].append(outgoing);
+    const collapse=outgoing.animate([{height:height+'px',opacity:1},closed],timing);
+    collapse.onfinish=()=>{
+      const current=outgoing.isConnected;
+      outgoing.remove();
+      if (current && !incoming) after();
+    };
+  }
+  if (incoming) {
+    const expand=incoming.animate([closed,{height:incoming.offsetHeight+'px',opacity:1}],timing);
+    expand.onfinish=()=>{if (incoming.isConnected) after()};
+  }
 }
 function toggleNotes(i) {
   const id=db.active.items[i].id;
@@ -159,10 +185,13 @@ function toggleSet(i,j) {
     }
   }
   save();
+  if (done) return renderCardChange(()=>{
+    if (!expanded) app.querySelector('#finish')?.scrollIntoView({block:'nearest',behavior:cardScrollBehavior()});
+    else if (editing) app.querySelector('.current')?.scrollIntoView({block:'nearest',behavior:cardScrollBehavior()});
+    else revealNextSet();
+  });
   render();
-  if (done && !expanded) app.querySelector('#finish')?.scrollIntoView({block:'nearest'});
-  else if (s.done && !editing) revealNextSet();
-  else if (done) app.querySelector('.current')?.scrollIntoView({block:'nearest'});
+  if (s.done && !editing) revealNextSet();
 }
 function revealNextSet() {
   const row=app.querySelector('.current .sets > button[aria-pressed="false"]')?.parentElement;
@@ -174,7 +203,7 @@ function revealNextSet() {
   if (top>=0 && bottom<=limit) return;
   window.scrollBy({
     top:top<0 ? top-12 : bottom-limit+12,
-    behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+    behavior:cardScrollBehavior()
   });
 }
 function addSet(i,warmup=false) {

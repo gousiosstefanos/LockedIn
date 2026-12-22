@@ -173,6 +173,8 @@ async function run(browser) {
   }
   await click('Complete set 3');
   assert.match(await page.locator('.current .card-title').innerText(),/Pec fly/);
+  await page.locator('.exercise-body[inert]').waitFor({state:'detached'});
+  assert.equal(await page.locator('.exercise-body').count(),1);
   await click('+30s');
   await click('Dismiss');
   await click('Finish workout');
@@ -185,6 +187,7 @@ async function run(browser) {
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") button').click();
   await page.locator('.card-title').last().click();
+  await page.locator('.exercise-body[inert]').waitFor({state:'detached'});
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(),'7.5');
   await page.getByLabel('Set 1 reps').fill('9');
   await click('Complete set 1');
