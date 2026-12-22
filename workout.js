@@ -151,7 +151,22 @@ function toggleSet(i,j) {
   }
   save();
   render();
-  if (done) app.querySelector('.current, #finish')?.scrollIntoView({block:'nearest'});
+  if (done && !expanded) app.querySelector('#finish')?.scrollIntoView({block:'nearest'});
+  else if (s.done && !editing) revealNextSet();
+  else if (done) app.querySelector('.current')?.scrollIntoView({block:'nearest'});
+}
+function revealNextSet() {
+  const row=app.querySelector('.current .sets > button[aria-pressed="false"]')?.parentElement;
+  if (!row) return;
+  // Measure the timer directly because it may have appeared during this render.
+  const controls=document.querySelector('#timer:not([hidden]), #nav');
+  const limit=controls.getBoundingClientRect().top;
+  const {top,bottom}=row.getBoundingClientRect();
+  if (top>=0 && bottom<=limit) return;
+  window.scrollBy({
+    top:top<0 ? top-12 : bottom-limit+12,
+    behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+  });
 }
 function addSet(i,warmup=false) {
   const item=db.active.items[i],sets=item.sets;
