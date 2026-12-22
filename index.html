@@ -27,6 +27,16 @@
   </aside>
   <nav id="nav" aria-label="Main"></nav>
   <dialog id="editor" aria-labelledby="editor-title"></dialog>
+  <dialog id="notice" role="alertdialog" aria-labelledby="notice-title" aria-describedby="notice-message">
+    <form method="dialog">
+      <h2 id="notice-title"></h2>
+      <p id="notice-message"></p>
+      <div class="notice-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="accept" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
   <script src="cloud-config.js"></script>
   <script src="training.js"></script>
   <script src="workout.js"></script>

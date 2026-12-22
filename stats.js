@@ -121,7 +121,7 @@ function overview() {
 function goalEditor(id) {
   const options=db.exercises.filter(e=>!e.deleted);
   const e=options.find(e=>e.id===id) || options.find(e=>!e.goal) || options[0];
-  if (!e) return alert('Create an exercise in Settings first.');
+  if (!e) return showNotice('No exercises yet','Create an exercise in Settings first.');
   openEditor('Training goal',`<form onsubmit="saveGoal(event)">
     <label>Exercise<select name="exercise" onchange="goalEditor(this.value)">
       ${joinHTML(options,x=>`<option value="${x.id}" ${x===e?'selected':''}>${esc(x.name)}</option>`)}</select></label>
@@ -136,7 +136,7 @@ function saveGoal(event) {
   event.preventDefault();
   const data=new FormData(event.target),e=ex(data.get('exercise'));
   const kg=normalizeWeight(data.get('kg')),reps=+data.get('reps');
-  if (!isWeight(kg) || !Number.isFinite(+kg) || (!+kg && e.kind!=='bodyweight')) return alert('Enter a valid target weight.');
+  if (!isWeight(kg) || !Number.isFinite(+kg) || (!+kg && e.kind!=='bodyweight')) return showNotice('Check target weight','Enter a valid target weight.');
   e.goal={kg:+kg,reps};
   dialog.close();
   save();
@@ -199,10 +199,10 @@ function saveBody(event) {
   event.preventDefault();
   const data=new FormData(event.target),date=data.get('date');
   const filled=Object.keys(bodyFields).filter(k=>data.get(k).trim());
-  if (!filled.length) return alert('Enter a weight or measurement.');
+  if (!filled.length) return showNotice('Check measurements','Enter a weight or measurement.');
   const values=filled.map(key=>({key,date,v:normalizeWeight(data.get(key))}));
   if (values.some(b=>!isWeight(b.v)||!Number.isFinite(+b.v)||+b.v<=0||(b.key==='weight'&&+b.v<1)))
-    return alert('Use positive measurements and a bodyweight of at least 1 kg.');
+    return showNotice('Check measurements','Use positive measurements and a bodyweight of at least 1 kg.');
   for (const {key,v} of values) {
     if (key==='weight') db.body=[...db.body.filter(b=>b.date!==date),{date,v:+v}];
     else db.measurements=[...(db.measurements||[]).filter(b=>b.date!==date||b.key!==key),{key,date,v:+v}];
@@ -212,8 +212,8 @@ function saveBody(event) {
   render();
   notify('Measurements saved');
 }
-function removeBody(date) {
-  if (!confirm('Remove this measurement?')) return;
+async function removeBody(date) {
+  if (!await showNotice('Remove measurement?',`This removes the ${bodyFields[bodyKey].toLowerCase()} entry for ${friendlyDate(date)}.`,'Remove',true)) return;
   if (bodyKey==='weight') db.body=db.body.filter(b=>b.date!==date);
   else db.measurements=db.measurements.filter(b=>b.date!==date||b.key!==bodyKey);
   save();

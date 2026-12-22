@@ -8,7 +8,7 @@ async function run(browser) {
   const page=await browser.newPage({viewport:{width:375,height:760},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
-  page.on('dialog',d=>{if(d.type()==='alert')errors.push(d.message);return d.accept()});
+  page.on('dialog',d=>{errors.push(d.message());return d.dismiss()});
   page.setDefaultTimeout(4000);
   let row=null;
   await page.route('**/*',async route=>{
@@ -27,6 +27,14 @@ async function run(browser) {
     return route.fulfill({path:path.join(__dirname,'..',file)});
   });
   const click=name=>page.getByRole('button',{name,exact:true}).first().click();
+  const respond=async name=>{
+    const notice=page.getByRole('alertdialog');
+    await notice.waitFor();
+    await Promise.all([
+      notice.evaluate(el=>new Promise(resolve=>el.addEventListener('close',()=>resolve(),{once:true}))),
+      notice.getByRole('button',{name,exact:true}).click()
+    ]);
+  };
   const field=name=>page.locator('dialog [name="'+name+'"]');
   const data=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lockedin-v1')));
   const assertFit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Unexpected horizontal scroll');
@@ -84,6 +92,9 @@ async function run(browser) {
   await click('Save exercise');
   await click('+ Routine');
   await field('name').fill('Upper A');
+  await click('Save routine');
+  await respond('OK');
+  assert.equal(await field('name').inputValue(),'Upper A');
   await page.getByLabel('Seated rows',{exact:true}).check();
   await page.getByLabel('Lateral raises',{exact:true}).check();
   await page.locator('.routine-order:has-text("Lateral raises") button').first().click();
@@ -188,6 +199,7 @@ async function run(browser) {
   await click('+30s');
   await click('Dismiss');
   await click('Finish workout');
+  await respond('Save workout');
   await page.getByText('Workout complete').waitFor();
   assert.match(await page.locator('.summary').innerText(),/120 kg/);
   const first=(await data()).workouts[0];
@@ -203,6 +215,7 @@ async function run(browser) {
   await click('Complete set 1');
   await click('Complete set 2');
   await click('Finish workout');
+  await respond('Save workout');
   await page.getByText('+1 rep at the same weight').waitFor();
   await page.getByText('Goals reached').waitFor();
   await page.getByText(/personal records/).waitFor();
@@ -235,6 +248,10 @@ async function run(browser) {
   await page.getByLabel('Search library').fill('seated rows');
   await page.locator('.choices button:visible').click();
   await click('Delete exercise');
+  await respond('Cancel');
+  assert.equal(await field('name').inputValue(),'Seated rows');
+  await click('Delete exercise');
+  await respond('Delete exercise');
   assert.deepEqual((await data()).routines.at(-1).ids,['e4']);
   await click('History');
   await page.getByRole('button',{name:'Summary'}).first().click();
@@ -244,11 +261,13 @@ async function run(browser) {
   await page.locator('[type=file]').setInputFiles({
     name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))
   });
+  await respond('Restore backup');
   await page.waitForFunction(()=>document.querySelector('[type=file]').files.length===0);
   assert.deepEqual(await data(),backup);
   await page.locator('[type=file]').setInputFiles({
     name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))
   });
+  await respond('Restore backup');
   await page.waitForFunction(()=>document.querySelector('[type=file]').files.length===0);
   assert.deepEqual(await data(),legacy);
   await click('Workout');
@@ -259,6 +278,12 @@ async function run(browser) {
   await page.getByText('Session details').waitFor();
   assert.equal(await page.getByLabel('Set 1 reps').inputValue(),'12');
   await click('Discard workout');
+  await page.getByRole('alertdialog').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('alertdialog').waitFor({state:'hidden'});
+  assert.ok((await data()).active);
+  await click('Discard workout');
+  await respond('Discard workout');
   await click('Settings');
   await page.locator('#sync-now').click();
   await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));

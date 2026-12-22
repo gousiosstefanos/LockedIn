@@ -167,7 +167,7 @@ function toggleSet(i,j) {
   s.done=!s.done;
   if (s.done && !valid(s)) {
     s.done=false;
-    return alert('Enter valid weight and positive whole-number reps.');
+    return showNotice('Check this set','Enter a weight of zero or more and a positive whole number of reps.');
   }
   if (s.done && !editing) {
     prepareSound();
@@ -259,8 +259,8 @@ function moveItem(i,d) {
   dialog.close();
   move(db.active.items,i,d);
 }
-function removeItem(i) {
-  if (!confirm('Remove this exercise and its sets from this workout?')) return;
+async function removeItem(i) {
+  if (!await showNotice('Remove exercise?','This removes the exercise and all its sets from this workout.','Remove exercise',true)) return;
   db.active.items.splice(i,1);
   expanded=null;
   dialog.close();
@@ -275,14 +275,14 @@ function pickExercise(i=-1) {
       ${esc(e.name)}<small>${esc(e.muscle)}</small></button>`)}
       <p class="muted" ${items.length?'hidden':''}>No matching exercises.</p></div>`);
 }
-function chooseExercise(id,i) {
+async function chooseExercise(id,i) {
   const w=db.active;
   if (!available(w).some(e=>e.id===id)) return;
   const item=newItem(id,w);
   if (i<0) w.items.push(item);
   else {
     const old=w.items[i];
-    if ((old.sets.some(valid)||old.note) && !confirm('Swapping will remove this exercise’s sets and notes from this session. Continue?')) return;
+    if ((old.sets.some(valid)||old.note) && !await showNotice('Swap exercise?','This removes the current exercise’s sets and notes from this session.','Swap exercise',true)) return;
     w.items[i]=item;
   }
   expanded=id;
@@ -291,10 +291,10 @@ function chooseExercise(id,i) {
   render();
   app.querySelector('.current')?.scrollIntoView({block:'nearest'});
 }
-function finish() {
+async function finish() {
   const w=db.active;
-  if (!w.items.some(x=>x.sets.some(valid))) return alert('Complete at least one set.');
-  if (w.items.some(x=>x.sets.some(s=>!valid(s))) && !confirm('Save only completed sets?')) return;
+  if (!w.items.some(x=>x.sets.some(valid))) return showNotice('No completed sets','Complete at least one set before saving your workout.');
+  if (w.items.some(x=>x.sets.some(s=>!valid(s))) && !await showNotice('Save completed sets?','Unfinished sets will be left out of this workout.','Save workout')) return;
   w.items=w.items.map(x=>({...x,sets:x.sets.filter(valid)})).filter(x=>x.sets.length);
   if (!editing) w.duration=Math.round((Date.now()-w.started)/1000);
   db.workouts=db.workouts.filter(x=>x.id!==w.id);
@@ -306,7 +306,16 @@ function finish() {
   save();
   openSummary(w.id);
 }
-function cancelWorkout(){if(confirm('Discard unsaved session changes?')){db.active=null;db.timer=null;editing=null;save();render()}}
+async function cancelWorkout() {
+  const action=editing?'Discard changes':'Discard workout';
+  const message=editing?'Your saved workout will stay unchanged.':'All progress in this workout will be lost.';
+  if (!await showNotice(action+'?',message,action,true)) return;
+  db.active=null;
+  db.timer=null;
+  editing=null;
+  save();
+  render();
+}
 
 let audioContext;
 const alertsEnabled=()=>localStorage.getItem('lockedin-alerts')!=='off';

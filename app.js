@@ -27,7 +27,7 @@ let editing=db.active?.editing ? db.active.id : null;
 const app=document.querySelector('#app');
 const dialog=document.querySelector('#editor');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));window.lockedInCloud?.changed()}catch(e){alert('Could not save your data. Export a backup immediately.')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));window.lockedInCloud?.changed()}catch(e){showNotice('Could not save data','Export a backup immediately to keep your changes.')}}
 const ex=id=>db.exercises.find(e=>e.id===id);
 const setCount=(n,working=false)=>`${n} ${working?'working ':''}set${n===1?'':'s'}`;
 const joinHTML=(list,fn)=>list.map(fn).join('');
@@ -68,6 +68,22 @@ function notify(text,undo) {
   if (undo) box.querySelector('button').onclick=()=>{box.hidden=true;undo()};
   toastTimer=setTimeout(()=>box.hidden=true,undo ? 7000 : 4000);
 }
+// A separate dialog keeps the editor and its unsaved fields intact underneath.
+const notice=document.querySelector('#notice');
+function showNotice(title,message,action,destructive=false) {
+  if (notice.open) return Promise.resolve(false);
+  notice.querySelector('h2').textContent=title;
+  notice.querySelector('p').textContent=message;
+  const [cancel,accept]=notice.querySelectorAll('button');
+  cancel.hidden=!action;
+  accept.textContent=action||'OK';
+  accept.className=destructive?'destructive':'primary';
+  notice.returnValue='';
+  notice.showModal();
+  return new Promise(resolve=>{
+    notice.addEventListener('close',()=>resolve(notice.returnValue==='accept'),{once:true});
+  });
+}
 function openEditor(title,content) {
   dialog.innerHTML=`<div class="between"><h2 id="editor-title">${esc(title)}</h2>
     <button class="compact" aria-label="Close" onclick="dialog.close()">✕</button></div>${content}`;
@@ -106,7 +122,7 @@ function showHistory() {
     <section><label class="date-picker">Calendar month<input type="month" value="${month}" onchange="month=this.value||month;render()"></label>
     <div class="calendar">${joinHTML([...'MTWTFSS'],d=>`<small>${d}</small>`)}${'<span></span>'.repeat(start)}
     ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>`<span class="${trained.has(month+'-'+String(d).padStart(2,'0'))?'trained':''}">${d}</span>`)}</div></section>
-    <button class="full" onclick="if(db.active)alert('Finish the active workout first.');else start('custom',true)">+ Log a past workout</button>
+    <button class="full" onclick="if(db.active)showNotice('Workout in progress','Finish the active workout first.');else start('custom',true)">+ Log a past workout</button>
     ${joinHTML(ordered().reverse(),w=>`<section>
       <div class="between"><h2>${esc(w.name)}</h2><small>${friendlyDate(w.date)}</small></div>
       <p class="muted">${setCount(count(w),true)} · ${fmt(volume(w))} kg · ${Math.round(w.duration/60)} min</p>
@@ -117,7 +133,7 @@ function showHistory() {
     </section>`)||'<p class="muted">Your completed workouts will appear here.</p>'}`;
 }
 function editWorkout(id) {
-  if (db.active) return alert('Finish the active workout first.');
+  if (db.active) return showNotice('Workout in progress','Finish the active workout first.');
   db.active=structuredClone(db.workouts.find(w=>w.id===id));
   db.active.editing=true;
   editing=id;
@@ -125,7 +141,12 @@ function editWorkout(id) {
   save();
   changeTab('Workout');
 }
-function deleteWorkout(id){if(confirm('Permanently delete this workout?')){db.workouts=db.workouts.filter(w=>w.id!==id);save();render()}}
+async function deleteWorkout(id) {
+  if (!await showNotice('Delete workout?','This permanently removes the workout from your history.','Delete workout',true)) return;
+  db.workouts=db.workouts.filter(w=>w.id!==id);
+  save();
+  render();
+}
 function download(name,data,type){const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}
 function exportJSON(){download('LockedIn-'+day()+'.json',JSON.stringify(db,null,2),'application/json')}
 function exportCSV() {
@@ -162,13 +183,13 @@ async function importJSON(input) {
   try {
     const d=JSON.parse(await input.files[0].text());
     if (!validBackup(d)) throw Error('Invalid backup');
-    if (!confirm('Replace all local LockedIn data with this backup?')) return;
+    if (!await showNotice('Restore backup?','This replaces all LockedIn data on this device with the selected backup.','Restore backup',true)) return;
     db=d;
     db.timer=null;
     save();
     resetView();
   } catch {
-    alert('Could not restore: invalid or unreadable backup.');
+    showNotice('Could not restore backup','Choose a valid LockedIn JSON backup file.');
   }
 }
 // Reserve only the space occupied by the fixed controls, including safe-area padding.

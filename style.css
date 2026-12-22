@@ -230,6 +230,17 @@ dialog {
   overscroll-behavior:contain;
 }
 dialog::backdrop {background:#000a}
+#notice {width:min(90%,380px); padding:22px; box-shadow:0 12px 48px #0006}
+#notice h2 {font-size:20px}
+#notice-message {margin:8px 0 22px; color:#cacbd3; font-size:15px; line-height:1.5}
+.notice-actions {display:flex; gap:10px}
+.notice-actions button {flex:1; padding:10px 6px; min-height:48px; font-size:15px}
+.notice-actions button:last-child {flex:1.6}
+.notice-actions .destructive {background:#ff8585; border-color:transparent; color:#290909; font-weight:750}
+@media (prefers-reduced-motion:no-preference) {
+  #notice[open] {animation:notice-in 160ms ease-out}
+  @keyframes notice-in {from {opacity:0; transform:translateY(8px) scale(.98)}}
+}
 body:has(dialog[open]) {overflow:hidden}
 dialog>.between {margin-bottom:14px}
 .dialog-actions {position:sticky; bottom:-16px; background:var(--card); padding:10px 0}

@@ -29,6 +29,7 @@
     badge.hidden=locked;
     if(locked) {
       dialog.close();
+      if (notice.open) notice.close('cancel');
       document.querySelector('#toast').hidden=true;
       document.querySelector('#timer').hidden=true;
     }
@@ -38,14 +39,14 @@
     badge.textContent=conflict?'● Conflict':!navigator.onLine?'● Offline':busy?'● Syncing':synced?'● Synced':'● Pending';
     badge.classList.toggle('accent',synced);
     badge.title=status;
-    const notice=!busy && !synced && navigator.onLine && status!=='Changes pending' && status!=='Checking cloud…';
+    const showStatus=!busy && !synced && navigator.onLine && status!=='Changes pending' && status!=='Checking cloud…';
     panel.innerHTML=conflict?`<section><h2>Sync conflict</h2>
       <p class="notice">Both versions differ. Export a backup before choosing. This replaces one entire version.</p>
       <p class="cloud-error">${esc(status)}</p>
       <div class="cloud-actions"><button id="keep-local">Keep this device</button>
         <button id="keep-cloud">Use cloud version</button><button id="save-cloud">Export cloud backup</button>
         <button id="save-local">Export local backup</button></div></section>`
-      :notice?`<p role="status" class="notice">${esc(status)}</p>`:'';
+      :showStatus?`<p role="status" class="notice">${esc(status)}</p>`:'';
     if(conflict){
       panel.querySelector('#keep-local').onclick=()=>resolve('local');
       panel.querySelector('#keep-cloud').onclick=()=>resolve('cloud');
@@ -65,13 +66,20 @@
     account.querySelector('#recover').onclick=()=>{
       const r=get('recovery');
       if(r)download('LockedIn-recovery.json',JSON.stringify(r.data,null,2),'application/json');
-      else alert('No recovery copy yet.');
+      else showNotice('No recovery copy','There’s no recovery copy available to export yet.');
     };
   }
   async function login(e){e.preventDefault();if(busy)return;const f=new FormData(e.target);busy=true;message='';show();try{const s=await request('/auth/v1/token?grant_type=password','POST',{email:f.get('email'),password:f.get('password')});if(meta&&meta.owner!==s.user.id)throw Error('This device is linked to a different account. Export its data before switching accounts.');setSession(s);message='Signed in. Checking cloud…'}catch(e){message=e.message}finally{busy=false;show()}if(session)sync()}
-  async function sync(){if(!configured||!session||busy||stopped||!navigator.onLine)return;if(conflict){message='Conflict: choose a version before syncing.';show();return}busy=true;message='Synchronising…';show();try{const t=await token(),row=await read(t);if(stopped)return;if(meta&&meta.owner!==session.user.id)throw Error('Local data belongs to a different account.');const local=JSON.parse(snapshot());if(!row){if(meta?.stamp){throw Error('Cloud row is missing. Local data preserved; contact support before restoring.')}await write(t,local,null)}else{if(!good(row.data))throw Error('Unexpected cloud format. Local data preserved.');if(equal(local,row.data)){updateMeta(local,row.updated_at)}else if(!meta?.stamp){if(!meaningful(local)){if(dialog.open||document.activeElement?.matches('#app input,#app textarea,#app select')){message='Cloud download deferred until you finish editing.';return}apply(row.data,row.updated_at)}else{conflict=row;message='Existing local and cloud data differ.';return}}else{const localChanged=!equal(local,meta.base),remoteChanged=row.updated_at!==meta.stamp;if(localChanged&&remoteChanged){conflict=row;message='Both devices changed since last sync.';return}if(remoteChanged){if(dialog.open||document.activeElement?.matches('#app input,#app textarea,#app select')){message='Cloud download deferred until you finish editing.';return}apply(row.data,row.updated_at)}else if(localChanged){await write(t,local,row)}}}message='Synced · '+new Date().toLocaleTimeString();}catch(e){message='Not synced: '+e.message+' — local data retained.'}finally{busy=false;show();if(session&&meta&&!equal(db,meta.base)&&!conflict&&message.startsWith('Synced'))schedule()}}
-  async function resolve(choice){if(busy||!conflict||!session)return;if(!confirm(choice==='local'?'Replace cloud data with this device?':'Replace this device with cloud data?'))return;busy=true;const original=conflict;try{const t=await token(),row=await read(t);if(!row||row.updated_at!==original.updated_at){conflict=row;throw Error('Cloud changed again. Review the latest version.')}const local=JSON.parse(snapshot());backup(local);if(choice==='local'){download('LockedIn-cloud-before-replace.json',JSON.stringify(row.data,null,2),'application/json');await write(t,local,row)}else{download('LockedIn-local-before-replace.json',JSON.stringify(local,null,2),'application/json');apply(row.data,row.updated_at)}conflict=null;message='Conflict resolved.'}catch(e){message=e.message}finally{busy=false;show()}if(!conflict)sync()}
-  async function logout(){if(busy)return;if(!confirm('Sign out? Local data stays on this device. Export a backup first if not synced.'))return;busy=true;try{if(navigator.onLine){const t=await token();await request('/auth/v1/logout?scope=local','POST',undefined,t)}}catch{}finally{session=null;put('session',null);conflict=null;busy=false;message='Signed out.';show()}}
+  async function sync(){if(!configured||!session||busy||stopped||!navigator.onLine)return;if(conflict){message='Conflict: choose a version before syncing.';show();return}busy=true;message='Synchronising…';show();try{const t=await token(),row=await read(t);if(stopped)return;if(meta&&meta.owner!==session.user.id)throw Error('Local data belongs to a different account.');const local=JSON.parse(snapshot());if(!row){if(meta?.stamp){throw Error('Cloud row is missing. Local data preserved; contact support before restoring.')}await write(t,local,null)}else{if(!good(row.data))throw Error('Unexpected cloud format. Local data preserved.');if(equal(local,row.data)){updateMeta(local,row.updated_at)}else if(!meta?.stamp){if(!meaningful(local)){if(dialog.open||notice.open||document.activeElement?.matches('#app input,#app textarea,#app select')){message='Cloud download deferred until you finish editing.';return}apply(row.data,row.updated_at)}else{conflict=row;message='Existing local and cloud data differ.';return}}else{const localChanged=!equal(local,meta.base),remoteChanged=row.updated_at!==meta.stamp;if(localChanged&&remoteChanged){conflict=row;message='Both devices changed since last sync.';return}if(remoteChanged){if(dialog.open||notice.open||document.activeElement?.matches('#app input,#app textarea,#app select')){message='Cloud download deferred until you finish editing.';return}apply(row.data,row.updated_at)}else if(localChanged){await write(t,local,row)}}}message='Synced · '+new Date().toLocaleTimeString();}catch(e){message='Not synced: '+e.message+' — local data retained.'}finally{busy=false;show();if(session&&meta&&!equal(db,meta.base)&&!conflict&&message.startsWith('Synced'))schedule()}}
+  async function resolve(choice){if(busy||!conflict||!session)return;const localWins=choice==='local';
+    const target=localWins?'cloud data':'local data';
+    const source=localWins?'this device':'the cloud';
+    if(!await showNotice('Replace '+target+'?','Use the version from '+source+' instead. A backup of the current version will be downloaded.','Replace data',true))return;
+    if(stopped||busy||!conflict||!session)return;
+    busy=true;const original=conflict;try{const t=await token(),row=await read(t);if(!row||row.updated_at!==original.updated_at){conflict=row;throw Error('Cloud changed again. Review the latest version.')}const local=JSON.parse(snapshot());backup(local);if(choice==='local'){download('LockedIn-cloud-before-replace.json',JSON.stringify(row.data,null,2),'application/json');await write(t,local,row)}else{download('LockedIn-local-before-replace.json',JSON.stringify(local,null,2),'application/json');apply(row.data,row.updated_at)}conflict=null;message='Conflict resolved.'}catch(e){message=e.message}finally{busy=false;show()}if(!conflict)sync()}
+  async function logout(){if(busy)return;if(!await showNotice('Sign out?','Your data stays on this device. If changes haven’t synced, export a backup before signing out.','Sign out'))return;
+    if(stopped||busy||!session)return;
+    busy=true;try{if(navigator.onLine){const t=await token();await request('/auth/v1/logout?scope=local','POST',undefined,t)}}catch{}finally{session=null;put('session',null);conflict=null;busy=false;message='Signed out.';show()}}
   function schedule(){clearTimeout(changedTimer);changedTimer=setTimeout(()=>sync(),1800)}
   window.lockedInCloud={refresh:show,changed(){
     if(!session||stopped)return;

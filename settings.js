@@ -103,15 +103,15 @@ function reorderRoutine(button,direction) {
 function saveRoutine(event,i) {
   event.preventDefault();
   const data=new FormData(event.target),name=data.get('name').trim(),ids=data.getAll('exercise');
-  if (!name || !ids.length) return alert('Give the routine a name and choose at least one exercise.');
+  if (!name || !ids.length) return showNotice('Check your routine','Give the routine a name and choose at least one exercise.');
   if (i===-1) db.routines.push({id:uid(),name,ids});
   else Object.assign(db.routines[i],{name,ids});
   dialog.close();
   save();
   render();
 }
-function deleteRoutine(i) {
-  if (!confirm('Delete this routine? Saved and active workouts will stay intact.')) return;
+async function deleteRoutine(i) {
+  if (!await showNotice('Delete routine?','Saved workouts and your current session will stay intact.','Delete routine',true)) return;
   db.routines.splice(i,1);
   dialog.close();
   save();
@@ -153,9 +153,9 @@ function saveExercise(event,i) {
   event.preventDefault();
   const f=new FormData(event.target);
   const name=f.get('name').trim(),muscle=f.get('muscle').trim(),inc=normalizeWeight(f.get('increment'));
-  if (!name||!muscle) return alert('Enter a name and primary muscle.');
-  if (!isWeight(inc)||!Number.isFinite(+inc)||+inc<=0) return alert('Enter a positive increment.');
-  if (+f.get('min')>+f.get('max')) return alert('Minimum reps cannot exceed maximum reps.');
+  if (!name||!muscle) return showNotice('Check exercise details','Enter a name and primary muscle.');
+  if (!isWeight(inc)||!Number.isFinite(+inc)||+inc<=0) return showNotice('Check exercise details','Enter a positive increment.');
+  if (+f.get('min')>+f.get('max')) return showNotice('Check exercise details','Minimum reps cannot exceed maximum reps.');
   const e=db.exercises[i]||{id:uid(),kind:f.get('kind')};
   Object.assign(e,{name,muscle,category:f.get('category'),increment:+inc,sets:+f.get('sets'),
     min:+f.get('min'),max:+f.get('max'),customRest:f.get('restMode')==='custom',rest:f.has('rest')?+f.get('rest'):defaultRest()});
@@ -173,10 +173,10 @@ function saveExercise(event,i) {
   save();
   render();
 }
-function deleteExercise(i){
+async function deleteExercise(i){
   const exercise=db.exercises[i];
   if(!exercise||exercise.deleted)return;
-  if(!confirm('Delete '+exercise.name+' from the library and all routines? Past and current workouts will be kept.'))return;
+  if(!await showNotice('Delete exercise?',`Remove ${exercise.name} from the library and all routines? Past and current workouts will be kept.`,'Delete exercise',true))return;
   // Workouts reference exercise IDs for names, load types and analytics.
   dialog.close();
   exercise.deleted=true;
