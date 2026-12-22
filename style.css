@@ -193,6 +193,15 @@ nav b {font-size:20px}
   gap:5px;
   font-size:14px;
 }
+#rest-progress {
+  position:absolute;
+  inset:auto 14px 2px;
+  height:3px;
+  border-radius:3px;
+  background:var(--lime);
+  transform-origin:left;
+  transform:scaleX(0);
+}
 #timer strong {flex:1; padding-left:6px; font-variant-numeric:tabular-nums}
 #toast {
   top:max(12px,env(safe-area-inset-top));

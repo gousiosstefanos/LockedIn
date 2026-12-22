@@ -145,7 +145,8 @@ function toggleSet(i,j) {
   }
   if (s.done && !editing) {
     prepareSound();
-    db.timer={end:Date.now()+ex(item.id).rest*1000};
+    const started=Date.now();
+    db.timer={started,end:started+ex(item.id).rest*1000};
   }
   const done=complete(item);
   if (done) {
@@ -304,7 +305,7 @@ function restAlert() {
     tone.stop(t+offset+0.19);
   }
 }
-let lastAlert=null;
+let lastAlert=null, animatedEnd=null;
 function updateTimer() {
   const el=document.querySelector('#elapsed');
   if (el && db.active) {
@@ -315,6 +316,15 @@ function updateTimer() {
   t.hidden=!db.timer || document.body.classList.contains('cloud-locked');
   if (t.hidden) return;
   const left=db.timer.end-Date.now(),s=Math.ceil(left/1000);
+  if (animatedEnd!==db.timer.end) {
+    const bar=t.querySelector('#rest-progress');
+    bar.getAnimations().forEach(animation=>animation.cancel());
+    if (left>0) {
+      const duration=Math.max(left,db.timer.end-(db.timer.started??Date.now()));
+      bar.animate([{transform:`scaleX(${left/duration})`},{transform:'scaleX(0)'}],left);
+    }
+    animatedEnd=db.timer.end;
+  }
   t.querySelector('strong').textContent=s>0?`Rest ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Rest complete';
   if (left<=0 && lastAlert!==db.timer.end) {
     lastAlert=db.timer.end;
@@ -322,7 +332,9 @@ function updateTimer() {
   }
 }
 function extendRest() {
-  db.timer.end=Math.max(Date.now(),db.timer.end)+30000;
+  const now=Date.now();
+  if (db.timer.end<=now || !db.timer.started) db.timer.started=now;
+  db.timer.end=Math.max(now,db.timer.end)+30000;
   prepareSound();
   save();
   updateTimer();
