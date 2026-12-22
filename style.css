@@ -193,6 +193,8 @@ nav b {font-size:20px}
   gap:5px;
   font-size:14px;
 }
+#timer.extra {background:#30271c; border-color:#ffc873}
+#timer.extra strong {color:#ffc873}
 #rest-progress {
   position:absolute;
   inset:auto 14px 2px;

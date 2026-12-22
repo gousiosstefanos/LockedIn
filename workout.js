@@ -316,7 +316,10 @@ function updateTimer() {
   t.hidden=!db.timer || document.body.classList.contains('cloud-locked');
   if (t.hidden) return;
   const left=db.timer.end-Date.now(),s=Math.ceil(left/1000);
-  t.querySelector('#shorten-rest').disabled=left<=0;
+  const extra=left<=0;
+  t.classList.toggle('extra',extra);
+  t.querySelector('#shorten-rest').hidden=extra;
+  t.querySelector('#rest-progress').hidden=extra;
   if (animatedEnd!==db.timer.end) {
     const bar=t.querySelector('#rest-progress');
     bar.getAnimations().forEach(animation=>animation.cancel());
@@ -326,8 +329,8 @@ function updateTimer() {
     }
     animatedEnd=db.timer.end;
   }
-  t.querySelector('strong').textContent=s>0?`Rest ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Rest complete';
-  if (left<=0 && lastAlert!==db.timer.end) {
+  t.querySelector('strong').textContent=extra ? `Extra rest +${restLabel(-s)}` : `Rest ${restLabel(s)}`;
+  if (extra && lastAlert!==db.timer.end) {
     lastAlert=db.timer.end;
     if (left>-30000) restAlert();
   }
