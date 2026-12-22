@@ -5,7 +5,7 @@
   --card: #1c1d22;
   --line: #34353d;
   --nav: calc(76px + env(safe-area-inset-bottom));
-  --bottom-space: calc(var(--nav) + var(--timer, 0px));
+  --bottom-space: calc(var(--nav) + var(--timer, 0px) + 12px);
   background: #101114;
   color: #f5f5f7;
   font: 16px/1.4 system-ui, sans-serif;
