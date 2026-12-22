@@ -75,7 +75,7 @@ function exerciseCard(item,i) {
   const previousNote=p?.items.find(x=>x.id===item.id)?.note;
   let index=0;
   return `<section class="exercise current">${heading}<div class="exercise-body">
-    <p class="muted">${esc(e.muscle)} · ${e.min===e.max?e.min:e.min+'–'+e.max} reps · ${restLabel(restSeconds(e))} rest${e.kind==='bodyweight'?' · Added kg':''}</p>
+    <p class="muted">${esc(e.muscle)} · ${e.min===e.max?e.min:e.min+'–'+e.max} reps${restTimerEnabled()?' · '+restLabel(restSeconds(e))+' rest':''}${e.kind==='bodyweight'?' · Added kg':''}</p>
     ${hint?`<p class="accent">${hint}</p>`:''}
     ${e.goal?`<p class="muted">Goal · ${goalLabel(e.goal)}</p>`:''}
     <div class="sets captions"><span>Set</span><span>Last</span><span>kg</span><span>Reps</span><span>Done</span></div>
@@ -169,8 +169,8 @@ function toggleSet(i,j) {
     s.done=false;
     return showNotice('Check this set','Enter a weight of zero or more and a positive whole number of reps.');
   }
-  if (s.done && !editing) {
-    prepareSound();
+  if (s.done && !editing && restTimerEnabled()) {
+    if (alertsEnabled()) prepareSound();
     const started=Date.now();
     db.timer={started,end:started+restSeconds(ex(item.id))*1000};
   }
@@ -185,6 +185,7 @@ function toggleSet(i,j) {
     }
   }
   save();
+  if (done && !editing && w.date===day()) playCompletionSound();
   if (done) return renderCardChange(()=>{
     if (!expanded) app.querySelector('#finish')?.scrollIntoView({block:'nearest',behavior:cardScrollBehavior()});
     else if (editing) app.querySelector('.current')?.scrollIntoView({block:'nearest',behavior:cardScrollBehavior()});
@@ -300,11 +301,13 @@ async function finish() {
   db.workouts=db.workouts.filter(x=>x.id!==w.id);
   delete w.editing;
   db.workouts.push(w);
+  const celebrate=!editing && w.date===day();
   editing=null;
   db.active=null;
   db.timer=null;
   save();
   openSummary(w.id);
+  if (celebrate) playCompletionSound(true);
 }
 async function cancelWorkout() {
   const action=editing?'Discard changes':'Discard workout';
@@ -319,14 +322,33 @@ async function cancelWorkout() {
 
 let audioContext;
 const alertsEnabled=()=>localStorage.getItem('lockedin-alerts')!=='off';
+const workoutSoundsEnabled=()=>localStorage.getItem('lockedin-workout-sounds')!=='off';
 function prepareSound() {
-  if (!alertsEnabled()) return;
   try {
     const Audio=window.AudioContext||window.webkitAudioContext;
     if (!Audio) return;
     audioContext??=new Audio();
     if (audioContext.state==='suspended') audioContext.resume().catch(()=>{});
-  } catch { /* The visual timer remains available. */ }
+    return audioContext;
+  } catch { /* Audio is optional. */ }
+}
+function playCompletionSound(workout=false) {
+  if (!workoutSoundsEnabled() || document.hidden) return;
+  const ctx=prepareSound();
+  if (!ctx) return;
+  const start=ctx.currentTime;
+  const notes=workout ? [523.25,783.99] : [659.25];
+  notes.forEach((frequency,i)=>{
+    const at=start+i*0.13;
+    const tone=ctx.createOscillator(),gain=ctx.createGain();
+    tone.frequency.value=frequency;
+    gain.gain.setValueAtTime(0,at);
+    gain.gain.linearRampToValueAtTime(0.035,at+0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001,at+0.24);
+    tone.connect(gain).connect(ctx.destination);
+    tone.start(at);
+    tone.stop(at+0.25);
+  });
 }
 function restAlert() {
   if (!alertsEnabled()) return;
@@ -351,7 +373,7 @@ function updateTimer() {
     el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
   }
   const t=document.querySelector('#timer');
-  t.hidden=!db.timer || document.body.classList.contains('cloud-locked');
+  t.hidden=!restTimerEnabled() || !db.timer || document.body.classList.contains('cloud-locked');
   if (t.hidden) return;
   const left=db.timer.end-Date.now(),s=Math.ceil(left/1000);
   const extra=left<=0;
@@ -379,7 +401,7 @@ function adjustRest(seconds) {
   if (db.timer.end<=now || !db.timer.started) db.timer.started=now;
   const remaining=Math.max(0,db.timer.end-now);
   db.timer.end=now+Math.max(0,remaining+seconds*1000);
-  prepareSound();
+  if (alertsEnabled()) prepareSound();
   save();
   updateTimer();
 }

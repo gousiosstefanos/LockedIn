@@ -60,6 +60,12 @@ async function run(browser) {
   });
   await page.evaluate(()=>{
     window.alerts=[];
+    window.tones=[];
+    const start=OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start=function(...args){
+      window.tones.push(Math.round(this.frequency.value));
+      return start.apply(this,args);
+    };
     Object.defineProperty(navigator,'vibrate',{value:pattern=>window.alerts.push(pattern)});
   });
   await click('Settings');
@@ -192,7 +198,10 @@ async function run(browser) {
     await assertFit();
     if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'workout'+width+'.png'),fullPage:true});
   }
+  const completionNotes=()=>page.evaluate(()=>window.tones.filter(hz=>hz!==880));
+  assert.deepEqual(await completionNotes(),[]);
   await click('Complete set 3');
+  assert.deepEqual(await completionNotes(),[659]);
   assert.match(await page.locator('.current .card-title').innerText(),/Pec fly/);
   await page.locator('.exercise-body[inert]').waitFor({state:'detached'});
   assert.equal(await page.locator('.exercise-body').count(),1);
@@ -201,11 +210,14 @@ async function run(browser) {
   await click('Finish workout');
   await respond('Save workout');
   await page.getByText('Workout complete').waitFor();
+  assert.deepEqual(await completionNotes(),[659,523,784]);
   assert.match(await page.locator('.summary').innerText(),/120 kg/);
   const first=(await data()).workouts[0];
   assert.equal(first.items[0].sets[1].rir,0);
   assert.equal(first.items[0].sets[0].warmup,true);
   await click('Done');
+  await click('Settings');
+  await page.getByLabel('Completion sounds').uncheck();
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") button').click();
   await page.locator('.card-title').last().click();
@@ -218,6 +230,7 @@ async function run(browser) {
   await respond('Save workout');
   await page.getByText('+1 rep at the same weight').waitFor();
   await page.getByText('Goals reached').waitFor();
+  assert.deepEqual(await completionNotes(),[659,523,784]);
   await page.getByText(/personal records/).waitFor();
   if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'summary.png'),fullPage:true});
   await click('Statistics');
@@ -274,9 +287,36 @@ async function run(browser) {
   await page.locator('.routine:has-text("Lower body") button').click();
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(),'40');
   await click('Complete set 1');
+  assert.ok(await page.locator('#timer').isVisible());
+  await click('Settings');
+  const timerToggle=page.getByLabel('Enable rest timer');
+  assert.equal(await page.getByLabel('Completion sounds').isChecked(),false);
+  const sound=page.getByLabel('Sound and vibration');
+  await sound.check();
+  assert.ok((await sound.boundingBox()).x>(await timerToggle.boundingBox()).x);
+  await timerToggle.uncheck();
+  assert.ok(await page.getByLabel('Completion sounds').isEnabled());
+  assert.ok(await sound.isVisible() && await sound.isDisabled());
+  assert.equal(await sound.isChecked(),false);
+  assert.ok(await page.locator('#timer').isHidden());
+  assert.ok(await defaultRest.isVisible() && await defaultRest.isDisabled());
+  assert.equal((await data()).timer,null);
   await page.reload();
   await page.getByText('Session details').waitFor();
   assert.equal(await page.getByLabel('Set 1 reps').inputValue(),'12');
+  await click('Complete set 1');
+  await click('Complete set 1');
+  assert.equal((await data()).timer,null);
+  assert.doesNotMatch(await page.locator('.current').innerText(),/\d:\d\d rest/);
+  await click('Settings');
+  await timerToggle.check();
+  assert.ok(await sound.isEnabled() && await sound.isChecked());
+  assert.ok(await defaultRest.isEnabled());
+  assert.ok(await page.locator('#timer').isHidden());
+  await click('Workout');
+  await click('Complete set 1');
+  await click('Complete set 1');
+  assert.ok(await page.locator('#timer').isVisible());
   await click('Discard workout');
   await page.getByRole('alertdialog').waitFor();
   await page.keyboard.press('Escape');

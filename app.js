@@ -161,6 +161,7 @@ function validBackup(d) {
   const positive=x=>Number.isFinite(x) && x>0;
   if (d?.version!==1 || !Array.isArray(d.exercises) || !d.exercises.length) return false;
   if (d.defaultRest!=null && (!Number.isSafeInteger(d.defaultRest) || d.defaultRest<1)) return false;
+  if (d.restTimerEnabled!=null && typeof d.restTimerEnabled!=='boolean') return false;
   const ids=new Set(d.exercises.map(e=>e.id));
   const validSet=s=>s && typeof s.done==='boolean' && ['number','string'].includes(typeof s.kg) &&
     ['number','string'].includes(typeof s.reps) && (s.warmup==null || typeof s.warmup==='boolean') &&

@@ -1,6 +1,13 @@
 'use strict';
 
 let libraryQuery='',libraryGroup='all';
+const restTimerEnabled=()=>db.restTimerEnabled!==false;
+function setRestTimerEnabled(enabled) {
+  db.restTimerEnabled=enabled;
+  if (!enabled) db.timer=null;
+  save();
+  render();
+}
 const defaultRest=()=>db.defaultRest??120;
 const restSeconds=e=>e.customRest ? e.rest : defaultRest();
 const restLabel=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
@@ -26,13 +33,20 @@ function settings() {
   app.innerHTML=`<h1>Settings</h1>
     <div id="account"></div>
     <section><h2>Rest timer</h2>
-      <label>Default rest duration<select onchange="changeDefaultRest(this)">
-        ${joinHTML(durations,s=>`<option value="${s}" ${s===defaultRest()?'selected':''}>${restLabel(s)}</option>`)}
-        <option value="custom">Custom…</option>
-      </select></label>
-      <small>Applies to all exercises unless you choose a custom duration in the exercise library.</small>
-      <label class="check"><input type="checkbox" ${alertsEnabled()?'checked':''} onchange="setAlerts(this.checked)">Sound and vibration</label>
-      <small>Keep the app open for alerts. Support depends on your device and sound settings.</small>
+      <label class="check"><input type="checkbox" aria-controls="rest-options" ${restTimerEnabled()?'checked':''} onchange="setRestTimerEnabled(this.checked)"><strong>Enable rest timer</strong></label>
+      <fieldset id="rest-options" aria-label="Rest timer options" ${restTimerEnabled()?'':'disabled'}>
+        <label class="check"><input type="checkbox" ${restTimerEnabled() && alertsEnabled()?'checked':''} onchange="setAlerts(this.checked)">Sound and vibration</label>
+        <small>Keep the app open for alerts. Support depends on your device and sound settings.</small>
+        <label>Default rest duration<select onchange="changeDefaultRest(this)">
+          ${joinHTML(durations,s=>`<option value="${s}" ${s===defaultRest()?'selected':''}>${restLabel(s)}</option>`)}
+          <option value="custom">Custom…</option>
+        </select></label>
+        <small>Applies to all exercises unless you choose a custom duration in the exercise library.</small>
+      </fieldset>
+    </section>
+    <section><h2>Workout sounds</h2>
+      <label class="check"><input type="checkbox" ${workoutSoundsEnabled()?'checked':''} onchange="setWorkoutSounds(this.checked)">Completion sounds</label>
+      <small>Play a soft chime when you finish an exercise or workout.</small>
     </section>
     <section><div class="between"><h2>Routines</h2><button class="compact" onclick="routineEditor()">+ Routine</button></div>
       ${routines}</section>
@@ -53,6 +67,10 @@ function settings() {
       <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
     </section>`;
   filterList(app.querySelector('input[type=search]'),libraryGroup);
+}
+function setWorkoutSounds(enabled) {
+  localStorage.setItem('lockedin-workout-sounds',enabled?'on':'off');
+  if (enabled) playCompletionSound();
 }
 function setAlerts(enabled) {
   localStorage.setItem('lockedin-alerts',enabled?'on':'off');
@@ -129,12 +147,14 @@ function exerciseEditor(i=-1) {
     <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
       <label>Min reps<input name="min" type="number" min="1" required value="${e.min}"></label>
       <label>Max reps<input name="max" type="number" min="1" required value="${e.max}"></label></div>
+    <div ${restTimerEnabled()?'':'hidden'}>
     <label>Rest duration<select name="restMode" onchange="this.form.elements.rest.disabled=this.form.elements.rest.parentElement.hidden=this.value==='default'">
       <option value="default">Use global default (${restLabel(defaultRest())})</option>
       <option value="custom" ${e.customRest?'selected':''}>Custom</option>
     </select></label>
     <label ${e.customRest?'':'hidden'}>Rest (seconds)<input name="rest" type="number" inputmode="numeric" min="1" required
       ${e.customRest?'':'disabled'} value="${restSeconds(e)}"></label>
+    </div>
     <label>Increment (kg)<input name="increment" inputmode="decimal" required value="${e.increment}"></label>
     <p>Include in routines</p>
     ${joinHTML(db.routines,r=>`<label class="check"><input type="checkbox" name="routine" value="${r.id}"
