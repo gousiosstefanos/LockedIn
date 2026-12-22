@@ -47,8 +47,29 @@ async function run(browser) {
     Object.defineProperty(navigator,'vibrate',{value:pattern=>window.alerts.push(pattern)});
   });
   await click('Settings');
+  const defaultRest=page.getByRole('combobox',{name:'Default rest duration'});
+  assert.equal(await defaultRest.inputValue(),'120');
+  await defaultRest.selectOption('custom');
+  await field('seconds').fill('75');
+  await click('Save duration');
+  assert.equal(await defaultRest.inputValue(),'75');
+  await defaultRest.selectOption('120');
+  await click('+ Exercise');
+  assert.equal(await field('restMode').inputValue(),'default');
+  await click('Close');
   await page.getByLabel('Search library').fill('seated rows');
   await page.locator('.choices button:visible').click();
+  assert.equal(await field('restMode').inputValue(),'default');
+  await field('restMode').selectOption('custom');
+  await click('Save exercise');
+  await defaultRest.selectOption('180');
+  assert.deepEqual(await page.evaluate(()=>[restSeconds(ex('e0')),restSeconds(ex('e1'))]),[180,120]);
+  await page.locator('.choices button:visible').click();
+  await field('restMode').selectOption('default');
+  await click('Save exercise');
+  assert.equal(await page.evaluate(()=>restSeconds(ex('e1'))),180);
+  await page.locator('.choices button:visible').click();
+  await field('restMode').selectOption('custom');
   await field('increment').fill('1,25');
   await field('sets').fill('2');
   await field('rest').fill('5');
@@ -95,6 +116,8 @@ async function run(browser) {
   await click('+ Warm-up');
   await page.getByLabel('Set 1 weight').fill('3,5');
   await click('Complete set 1');
+  const timer=(await data()).timer;
+  assert.equal(timer.end-timer.started,5000);
   await page.evaluate(()=>{
     db.timer.end=Date.now()-1;
     updateTimer();

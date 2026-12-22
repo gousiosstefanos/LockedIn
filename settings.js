@@ -1,13 +1,36 @@
 'use strict';
 
 let libraryQuery='',libraryGroup='all';
+const defaultRest=()=>db.defaultRest??120;
+const restSeconds=e=>e.customRest ? e.rest : defaultRest();
+const restLabel=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+
+function changeDefaultRest(select) {
+  if (select.value==='custom') {
+    select.value=String(defaultRest());
+    openEditor('Default rest duration',`<form onsubmit="event.preventDefault();saveDefaultRest(this.elements.seconds.valueAsNumber);dialog.close()">
+      <label>Rest (seconds)<input name="seconds" type="number" inputmode="numeric" min="1" required value="${defaultRest()}"></label>
+      <button class="primary full">Save duration</button></form>`);
+  } else saveDefaultRest(+select.value);
+}
+function saveDefaultRest(seconds) {
+  db.defaultRest=seconds;
+  save();
+  render();
+}
 
 function settings() {
+  const durations=[...new Set([60,90,120,150,180,defaultRest()])].sort((a,b)=>a-b);
   const routines=joinHTML(db.routines,(r,i)=>`<button class="list-item" onclick="routineEditor(${i})">
     ${esc(r.name)}<small>${r.ids.length} exercises ›</small></button>`);
   app.innerHTML=`<h1>Settings</h1>
     <div id="account"></div>
     <section><h2>Rest timer</h2>
+      <label>Default rest duration<select onchange="changeDefaultRest(this)">
+        ${joinHTML(durations,s=>`<option value="${s}" ${s===defaultRest()?'selected':''}>${restLabel(s)}</option>`)}
+        <option value="custom">Custom…</option>
+      </select></label>
+      <small>Applies to all exercises unless you choose a custom duration in the exercise library.</small>
       <label class="check"><input type="checkbox" ${alertsEnabled()?'checked':''} onchange="setAlerts(this.checked)">Sound and vibration</label>
       <small>Keep the app open for alerts. Support depends on your device and sound settings.</small>
     </section>
@@ -106,8 +129,13 @@ function exerciseEditor(i=-1) {
     <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
       <label>Min reps<input name="min" type="number" min="1" required value="${e.min}"></label>
       <label>Max reps<input name="max" type="number" min="1" required value="${e.max}"></label></div>
-    <div class="row"><label>Rest (seconds)<input name="rest" type="number" min="1" required value="${e.rest}"></label>
-      <label>Increment (kg)<input name="increment" inputmode="decimal" required value="${e.increment}"></label></div>
+    <label>Rest duration<select name="restMode" onchange="this.form.elements.rest.disabled=this.form.elements.rest.parentElement.hidden=this.value==='default'">
+      <option value="default">Use global default (${restLabel(defaultRest())})</option>
+      <option value="custom" ${e.customRest?'selected':''}>Custom</option>
+    </select></label>
+    <label ${e.customRest?'':'hidden'}>Rest (seconds)<input name="rest" type="number" inputmode="numeric" min="1" required
+      ${e.customRest?'':'disabled'} value="${restSeconds(e)}"></label>
+    <label>Increment (kg)<input name="increment" inputmode="decimal" required value="${e.increment}"></label>
     <p>Include in routines</p>
     ${joinHTML(db.routines,r=>`<label class="check"><input type="checkbox" name="routine" value="${r.id}"
       ${r.ids.includes(e.id)?'checked':''}>${esc(r.name)}</label>`)}
@@ -130,7 +158,7 @@ function saveExercise(event,i) {
   if (+f.get('min')>+f.get('max')) return alert('Minimum reps cannot exceed maximum reps.');
   const e=db.exercises[i]||{id:uid(),kind:f.get('kind')};
   Object.assign(e,{name,muscle,category:f.get('category'),increment:+inc,sets:+f.get('sets'),
-    min:+f.get('min'),max:+f.get('max'),rest:+f.get('rest')});
+    min:+f.get('min'),max:+f.get('max'),customRest:f.get('restMode')==='custom',rest:f.has('rest')?+f.get('rest'):defaultRest()});
   if (i<0) {
     db.exercises.push(e);
     libraryGroup='all';

@@ -129,6 +129,7 @@ function validBackup(d) {
   const date=x=>typeof x==='string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
   const positive=x=>Number.isFinite(x) && x>0;
   if (d?.version!==1 || !Array.isArray(d.exercises) || !d.exercises.length) return false;
+  if (d.defaultRest!=null && (!Number.isSafeInteger(d.defaultRest) || d.defaultRest<1)) return false;
   const ids=new Set(d.exercises.map(e=>e.id));
   const validSet=s=>s && typeof s.done==='boolean' && ['number','string'].includes(typeof s.kg) &&
     ['number','string'].includes(typeof s.reps) && (s.warmup==null || typeof s.warmup==='boolean') &&
@@ -137,6 +138,7 @@ function validBackup(d) {
     w.items.every(x=>ids.has(x.id) && Array.isArray(x.sets) && x.sets.every(validSet));
   return ids.size===d.exercises.length && d.exercises.every(e=>safeId(e.id) && typeof e.name==='string' &&
     typeof e.muscle==='string' && Number.isInteger(e.sets) && e.sets>0 && e.sets<=30 &&
+    (e.customRest==null || typeof e.customRest==='boolean') &&
     [e.min,e.max,e.rest,e.increment].every(positive) && (!e.goal ||
       (Number.isFinite(e.goal.kg) && e.goal.kg>=0 && Number.isInteger(e.goal.reps) && e.goal.reps>0))) &&
     Array.isArray(d.routines) && d.routines.every(r=>safeId(r.id) && typeof r.name==='string' &&

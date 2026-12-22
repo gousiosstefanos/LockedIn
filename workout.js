@@ -75,7 +75,7 @@ function exerciseCard(item,i) {
   const previousNote=p?.items.find(x=>x.id===item.id)?.note;
   let index=0;
   return `<section class="exercise current">${heading}
-    <p class="muted">${esc(e.muscle)} · ${e.min===e.max?e.min:e.min+'–'+e.max} reps · ${e.rest}s rest${e.kind==='bodyweight'?' · Added kg':''}</p>
+    <p class="muted">${esc(e.muscle)} · ${e.min===e.max?e.min:e.min+'–'+e.max} reps · ${restLabel(restSeconds(e))} rest${e.kind==='bodyweight'?' · Added kg':''}</p>
     ${hint?`<p class="accent">${hint}</p>`:''}
     ${e.goal?`<p class="muted">Goal · ${goalLabel(e.goal)}</p>`:''}
     <div class="sets captions"><span>Set</span><span>Last</span><span>kg</span><span>Reps</span><span>Done</span></div>
@@ -146,7 +146,7 @@ function toggleSet(i,j) {
   if (s.done && !editing) {
     prepareSound();
     const started=Date.now();
-    db.timer={started,end:started+ex(item.id).rest*1000};
+    db.timer={started,end:started+restSeconds(ex(item.id))*1000};
   }
   const done=complete(item);
   if (done) {
