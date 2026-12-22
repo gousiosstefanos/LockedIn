@@ -11,9 +11,22 @@ async function run(browser) {
   page.on('dialog',d=>{errors.push(d.message());return d.dismiss()});
   page.setDefaultTimeout(4000);
   let row=null;
+  const linkRequests=[];
+  const verifications=[];
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.hostname==='test.supabase.co') {
+      if(url.pathname==='/auth/v1/verify') {
+        verifications.push(req.postDataJSON());
+        if (verifications.length>1) return route.fulfill({status:403,json:{msg:'Expired'}});
+        return route.fulfill({json:{access_token:'mock-link',user:{id:'guest',email:'guest@example.org'}}});
+      }
+      if(url.pathname==='/auth/v1/user') {
+        linkRequests.push(req.method());
+        if(req.headers().authorization!=='Bearer mock-link') return route.fulfill({status:401,json:{msg:'Expired'}});
+        if(req.method()==='PUT' && req.postDataJSON().password!=='demo-password') return route.fulfill({status:422,json:{msg:'Choose another password'}});
+        return route.fulfill({json:{id:'guest',email:'guest@example.org'}});
+      }
       if(url.pathname.startsWith('/auth/')) return route.fulfill({json:{
         access_token:'mock',refresh_token:'mock',expires_in:3600,user:{id:'tester',email:'demo@example.org'}
       }});
@@ -38,7 +51,37 @@ async function run(browser) {
   const field=name=>page.locator('dialog [name="'+name+'"]');
   const data=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lockedin-v1')));
   const assertFit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Unexpected horizontal scroll');
-  await page.goto('http://localhost:34861/');
+  const site='http://localhost:34861/';
+  await page.goto(site+'#error=access_denied&error_code=otp_expired');
+  await page.getByText('Link unavailable').waitFor();
+  assert.equal(page.url(),site);
+  await page.goto(site+'?test=expired#type=invite&access_token=expired');
+  await page.getByText('Could not verify this link').waitFor();
+  await page.goto(site+'#invite=mock-hash');
+  await page.getByText('You’re invited.').waitFor();
+  assert.equal(page.url(),site);
+  assert.deepEqual(verifications,[]);
+  await click('Continue');
+  await page.getByText('Welcome to LockedIn').waitFor();
+  assert.deepEqual(verifications,[{type:'invite',token_hash:'mock-hash'}]);
+  await page.getByText('guest@example.org').waitFor();
+  assert.equal(page.url(),site);
+  assert.ok(await page.locator('#app').isHidden());
+  await page.getByLabel('New password').fill('demo-password');
+  await page.getByLabel('Confirm password').fill('another-password');
+  await click('Set password');
+  await page.getByText(/Passwords don’t match/).waitFor();
+  assert.deepEqual(linkRequests,['GET']);
+  await page.getByLabel('Confirm password').fill('demo-password');
+  await click('Set password');
+  await page.getByText('Password saved').waitFor();
+  assert.deepEqual(linkRequests,['GET','PUT']);
+  assert.equal(row,null);
+  assert.equal(await page.evaluate(()=>localStorage.length),0);
+  await page.goto(site+'?test=reuse#invite=mock-hash');
+  await click('Continue');
+  await page.getByText('Invitation unavailable').waitFor();
+  await click('Return to LockedIn');
   await page.locator('[name=email]').fill('demo@example.org');
   await page.locator('[name=password]').fill('mock');
   await click('Sign in');
@@ -357,6 +400,13 @@ async function run(browser) {
   await page.locator('#sync-now').click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lockedin-v1')).body.length===1);
   assert.deepEqual(await data(),row.data);
+  const saved=await page.evaluate(()=>JSON.stringify(localStorage));
+  await page.goto(site+'?test=other#type=invite&access_token=mock-link');
+  await page.getByLabel('New password').fill('demo-password');
+  await page.getByLabel('Confirm password').fill('demo-password');
+  await click('Set password');
+  await page.getByText(/linked to another account/).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage)),saved);
   assert.deepEqual(errors,[]);
   console.log('Mobile workout, settings, statistics, backup, history and mock sync checks passed.');
 }

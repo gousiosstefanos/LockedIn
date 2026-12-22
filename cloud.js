@@ -7,6 +7,113 @@
   const put=(k,v)=>localStorage.setItem(prefix+k,JSON.stringify(v));
   let session=get('session'), meta=get('meta'), busy=false, pending=null, conflict=null, changedTimer, message='', stopped=false;
   const configured=/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(root)&&key.startsWith('sb_publishable_')&&!key.includes('REPLACE_ME');
+  // Email links never sign a different user into this browser's local log.
+  if (configured && handleEmailLink()) return;
+
+  function handleEmailLink() {
+    const params=new URLSearchParams(location.hash.slice(1));
+    const type=params.get('type');
+    const access=params.get('access_token');
+    const supported=type==='invite'||type==='recovery';
+    if (!access && !params.has('error') && !supported && !params.has('invite')) return false;
+    history.replaceState(null,'',location.pathname+location.search);
+    if (params.get('invite')) {
+      manualInvite(params.get('invite'));
+      return true;
+    }
+    if (!access || !supported || params.has('error')) {
+      linkMessage('Link unavailable','This link is invalid or has expired. Ask for a new link.');
+    } else setupPassword(access,type);
+    return true;
+  }
+  function manualInvite(tokenHash) {
+    panel.innerHTML=`<section class="cloud-login"><h1>You’re invited.</h1>
+      <p>Continue to confirm your LockedIn invitation and choose a password.</p>
+      <p class="cloud-error" role="alert"></p>
+      <button class="primary full">Continue</button>
+      <button class="plain full">Cancel</button></section>`;
+    const [accept,cancel]=panel.querySelectorAll('button');
+    cancel.onclick=()=>location.reload();
+    accept.onclick=async()=>{
+      if (accept.disabled) return;
+      accept.disabled=cancel.disabled=true;
+      accept.textContent='Checking invitation…';
+      try {
+        const result=await request('/auth/v1/verify','POST',{type:'invite',token_hash:tokenHash});
+        if (!result?.access_token || !result.user?.email || !result.user.id) throw Error();
+        setupPassword(result.access_token,'invite',result.user);
+      } catch (e) {
+        if ([400,401,403,422].includes(e.status)) {
+          linkMessage('Invitation unavailable','This link has expired or was already used. Ask for a new invitation.');
+          return;
+        }
+        panel.querySelector('[role=alert]').textContent='Could not check the invitation. Please try again.';
+        accept.textContent='Continue';
+        accept.disabled=cancel.disabled=false;
+      }
+    };
+  }
+  function linkMessage(title,detail) {
+    panel.innerHTML=`<section class="cloud-login"><h1>${esc(title)}</h1>
+      <p role="status">${esc(detail)}</p>
+      <button class="full">Return to LockedIn</button></section>`;
+    panel.querySelector('button').onclick=()=>location.reload();
+  }
+  async function setupPassword(access,type,verifiedUser) {
+    panel.innerHTML='<p role="status">Checking your link…</p>';
+    let user;
+    try {
+      user=verifiedUser || await request('/auth/v1/user','GET',undefined,access);
+      if (!user?.id || !user.email) throw Error();
+    } catch (error) {
+      linkMessage('Could not verify this link',error.status
+        ? 'Ask for a new link if this one has expired.'
+        : 'Check your connection and open the email link again.');
+      return;
+    }
+    panel.innerHTML=`<section class="cloud-login">
+      <h1>${type==='invite'?'Welcome to LockedIn':'Reset your password'}</h1>
+      <p>Set a password for <strong>${esc(user.email)}</strong>.</p>
+      <form method="post">
+        <label>New password<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+        <small>Use at least 8 characters.</small>
+        <label>Confirm password<input type="password" name="confirmation" autocomplete="new-password" required></label>
+        <p class="cloud-error" role="alert"></p>
+        <button class="primary full">Set password</button>
+      </form>
+      <button class="plain full" type="button">Cancel</button>
+    </section>`;
+    const form=panel.querySelector('form');
+    const error=form.querySelector('[role=alert]');
+    const submit=form.querySelector('button');
+    const cancel=panel.querySelector('.plain');
+    cancel.onclick=()=>location.reload();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if (submit.disabled) return;
+      const password=form.elements.password.value;
+      if (password!==form.elements.confirmation.value) {
+        error.textContent='Passwords don’t match. Please try again.';
+        return;
+      }
+      error.textContent='';
+      submit.disabled=cancel.disabled=true;
+      submit.textContent='Saving…';
+      try {
+        await request('/auth/v1/user','PUT',{password},access);
+      } catch (e) {
+        error.textContent=e.status===401 || e.status===403 ? 'This link has expired. Request a new one.' :
+          e.status ? e.message : 'Check your connection and try again.';
+        submit.disabled=cancel.disabled=false;
+        submit.textContent='Set password';
+        return;
+      }
+      const owner=meta?.owner||session?.user?.id;
+      linkMessage('Password saved',owner && owner!==user.id
+        ? 'This browser is linked to another account. Sign in on your own device with your email and new password.'
+        : 'You can now sign in with your email and new password.');
+    };
+  }
   const snapshot=()=>JSON.stringify(db);
   // Canonical comparisons survive PostgreSQL JSONB key reordering.
   const canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x);

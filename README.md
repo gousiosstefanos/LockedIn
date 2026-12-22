@@ -10,6 +10,27 @@ From this directory, run `python -m http.server 8000 --bind 127.0.0.1` and open 
 
 On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. Rest alerts use browser audio and vibration where available. Keep the app in the foreground for alerts. It does not schedule lock-screen or background notifications.
 
+## Invite-only access
+
+Manage accounts in the Supabase dashboard. LockedIn uses the publishable key only. Never put an admin key in the app.
+
+Before the first invitation, verify these settings in the production project.
+
+- Keep public signup and anonymous sign-ins disabled. Leave email and password sign-in enabled.
+- Set the Auth Site URL to `https://lockedin-two-xi.vercel.app/`. Manual links require no email service.
+- Verify row-level security on `public.gym_data`. Authenticated users should only read, insert and update rows with `user_id = auth.uid()`. Check both existing and proposed rows on updates. Check for additional permissive policies and verify that anonymous users have no access.
+- Deploy the password setup screen before sending links. The LAN preview deliberately omits cloud authentication.
+
+### Invite a friend from the owner's computer
+
+1. Double-click **Invite friend.cmd** on Windows or run `node tools/invite.cjs` in a private terminal with Node 22 or newer.
+2. Enter the friend's email and check it before confirming. This creates a Supabase invitation for that account.
+3. Paste your project's `sb_secret_` key from Supabase Settings → API Keys into the hidden prompt. Keep it private. Never put it in a command, source file, chat or the app. Clear it from your clipboard afterward.
+4. Send only the printed link directly to the intended person over a trusted private channel. Anyone holding it can claim the account. Close the terminal afterward.
+5. The recipient opens the link on their own device and taps **Continue** to redeem it. They should check the displayed email and finish setting their password in that tab. Then they return to LockedIn and sign in.
+
+Use a separate browser profile for each person. Signing out leaves a cached copy of the training log on the device. For expired or interrupted invitations, check the account in Supabase Authentication → Users before retrying. The tool never resets an existing account's password.
+
 ## During a workout
 
 - Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
