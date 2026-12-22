@@ -28,7 +28,7 @@ function workout() {
       ${joinHTML(db.routines,r=>{
         const items=r.ids.map(ex).filter(e=>e && !e.deleted && allowed(e,r.id));
         const last=ordered().reverse().find(x=>x.routineId===r.id);
-        return `<section class="routine"><div class="between"><h2>${esc(r.name)}</h2>${last?`<small>Last · ${last.date}</small>`:''}</div>
+        return `<section class="routine"><div class="between"><h2>${esc(r.name)}</h2>${last?`<small>Last · ${friendlyDate(last.date)}</small>`:''}</div>
           <p>${items.length} exercises · ${setCount(items.reduce((n,e)=>n+e.sets,0),true)}</p>
           <button class="primary full" onclick="start('${r.id}')">Start workout</button></section>`;
       })}
@@ -40,7 +40,7 @@ function workout() {
   app.innerHTML=`<div class="between"><h1>${esc(w.name)}</h1><strong class="accent" id="elapsed"></strong></div>
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
     <progress id="workout-progress" aria-label="Working sets completed" value="0"></progress>
-    <details id="workout-info" ${editing?'open':''}><summary>Session details <small>${w.date}</small></summary>
+    <details id="workout-info" ${editing?'open':''}><summary>Session details <small>${friendlyDate(w.date)}</small></summary>
       <label>Workout name<input value="${esc(w.name)}" onchange="db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
       <label class="date-picker">Workout date<input type="date" value="${w.date}" onchange="if(this.value){db.active.date=this.value;save();render()}"></label>
       ${editing?`<label>Duration (minutes)<input type="number" min="0" value="${Math.round(w.duration/60)}" onchange="db.active.duration=Math.max(0,+this.value)*60;save()"></label>`:''}

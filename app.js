@@ -32,6 +32,16 @@ const ex=id=>db.exercises.find(e=>e.id===id);
 const setCount=(n,working=false)=>`${n} ${working?'working ':''}set${n===1?'':'s'}`;
 const joinHTML=(list,fn)=>list.map(fn).join('');
 const labelSets=sets=>joinHTML(sets,s=>`<div class="logged-set">${s.warmup ? '<small>Warm-up</small> ' : ''}${esc(s.kg)} kg × ${esc(s.reps)}${s.rir != null && s.rir !== '' ? ' · '+esc(s.rir)+' RIR':''}</div>`);
+// Compare date-only values so daylight saving changes never shorten a calendar day.
+function friendlyDate(date,today=day()) {
+  const days=(Date.parse(today)-Date.parse(date))/86400000;
+  if (days===0) return 'Today';
+  if (days===1) return 'Yesterday';
+  if (days>1 && days<7) return days+' days ago';
+  const [year,month,dayOfMonth]=date.split('-');
+  const name=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+month-1];
+  return +dayOfMonth+' '+name+(year===today.slice(0,4)?'':' '+year);
+}
 const ordered=()=>[...db.workouts].sort((a,b)=>a.date.localeCompare(b.date)||a.started-b.started);
 const previous=(id,w)=>ordered().reverse().find(x=>before(x,w) && rows(x,id).length);
 // Categories are independent of muscle labels and can be overridden in Settings.
@@ -98,7 +108,7 @@ function showHistory() {
     ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>`<span class="${trained.has(month+'-'+String(d).padStart(2,'0'))?'trained':''}">${d}</span>`)}</div></section>
     <button class="full" onclick="if(db.active)alert('Finish the active workout first.');else start('custom',true)">+ Log a past workout</button>
     ${joinHTML(ordered().reverse(),w=>`<section>
-      <div class="between"><h2>${esc(w.name)}</h2><small>${esc(w.date)}</small></div>
+      <div class="between"><h2>${esc(w.name)}</h2><small>${friendlyDate(w.date)}</small></div>
       <p class="muted">${setCount(count(w),true)} · ${fmt(volume(w))} kg · ${Math.round(w.duration/60)} min</p>
       ${joinHTML(w.items,x=>`<details><summary>${esc(ex(x.id)?.name)}<small>${setCount(x.sets.length)}</small></summary>
         ${labelSets(x.sets)}<p class="muted">${esc(x.note)}</p></details>`)}

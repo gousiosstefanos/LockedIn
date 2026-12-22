@@ -5,7 +5,7 @@ const bodyFields={weight:'Bodyweight',arm:'Arm',chest:'Chest',waist:'Waist',thig
 function graph(points,suffix='') {
   if (!points.length) return '<p class="muted">No data for this period yet.</p>';
   const last=points.at(-1),first=points[0];
-  const caption=`<p class="muted">${last.d} · Latest: ${fmt(last.v)} ${suffix}</p>`;
+  const caption=`<p class="muted">${friendlyDate(last.d)} · Latest: ${fmt(last.v)} ${suffix}</p>`;
   if (points.length===1) return caption+'<small>Add another entry to see a trend.</small>';
   const values=points.map(p=>p.v),lo=Math.min(...values),hi=Math.max(...values);
   const start=Date.parse(first.d),end=Date.parse(last.d);
@@ -16,9 +16,9 @@ function graph(points,suffix='') {
     ${joinHTML(lines,v=>`<path d="M55 ${y({v})} H305" stroke="#444"/>
       <text x="0" y="${y({v})+3}" fill="#aaa" font-size="10">${fmt(v)}</text>`)}
     <polyline fill="none" stroke="#c6fa54" stroke-width="2.5" points="${joinHTML(points,(p,i)=>`${x(p,i)},${y(p)} `)}"/>
-    ${joinHTML(points,(p,i)=>`<circle cx="${x(p,i)}" cy="${y(p)}" r="4" fill="#c6fa54"><title>${p.d} · ${fmt(p.v)} ${suffix}</title></circle>`)}
-    <text x="55" y="148" fill="#aaa" font-size="10">${first.d}</text>
-    ${first.d===last.d?'':`<text x="305" y="148" text-anchor="end" fill="#aaa" font-size="10">${last.d}</text>`}
+    ${joinHTML(points,(p,i)=>`<circle cx="${x(p,i)}" cy="${y(p)}" r="4" fill="#c6fa54"><title>${friendlyDate(p.d)} · ${fmt(p.v)} ${suffix}</title></circle>`)}
+    <text x="55" y="148" fill="#aaa" font-size="10">${friendlyDate(first.d)}</text>
+    ${first.d===last.d?'':`<text x="305" y="148" text-anchor="end" fill="#aaa" font-size="10">${friendlyDate(last.d)}</text>`}
   </svg>${caption}`;
 }
 
@@ -46,9 +46,9 @@ function summary() {
   const statuses=['Improved','Maintained','Decreased','Changed','New'];
   app.innerHTML=`<section class="summary">
     <strong class="eyebrow">Workout complete</strong><h1>${esc(w.name)}</h1>
-    <p>${w.date} · ${Math.round(w.duration/60)} min · ${setCount(count(w),true)}</p>
+    <p>${friendlyDate(w.date)} · ${Math.round(w.duration/60)} min · ${setCount(count(w),true)}</p>
     <div class="metric">${fmt(volume(w))} kg</div><small>External volume</small>
-    ${prior && volume(prior)>0?`<p>${percentage(volume(w),volume(prior))} vs matching session · ${prior.date}</p>`:''}
+    ${prior && volume(prior)>0?`<p>${percentage(volume(w),volume(prior))} vs matching session · ${friendlyDate(prior.date)}</p>`:''}
     <div class="badges">${joinHTML(statuses,status=>{
       const n=comparisons.filter(x=>x.status===status).length;
       return n?`<span>${n} ${status.toLowerCase()}</span>`:'';
@@ -60,7 +60,7 @@ function summary() {
     ${joinHTML(comparisons,({e,sets,p,old,status,text})=>`<section>
       <div class="between"><strong>${esc(e.name)}</strong><small class="${status==='Improved'?'accent':''}">${status}</small></div>
       <p>${text}</p>
-      <small>${totalReps(sets)} total reps${p?' · vs '+p.date:''}${totalLoad(old)>0?' · Volume '+percentage(totalLoad(sets),totalLoad(old)):''}</small>
+      <small>${totalReps(sets)} total reps${p?' · vs '+friendlyDate(p.date):''}${totalLoad(old)>0?' · Volume '+percentage(totalLoad(sets),totalLoad(old)):''}</small>
       <details><summary>Sets</summary>${labelSets(sets)}${old.length?'<p class="muted">Previous</p>'+labelSets(old):''}</details>
     </section>`)||'<p class="muted">Warm-ups saved. No working sets to compare.</p>'}
     <button class="primary full" onclick="changeTab('History')">Done</button>`;
@@ -172,7 +172,7 @@ function exerciseProgress() {
     </div>
     <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley. Bodyweight exercises use added kg.</p>
     <h2>Session records</h2>${joinHTML(recent.reverse(),w=>`<section>
-      <div class="between"><strong>${w.date}</strong><small>${esc(w.name)}</small></div>
+      <div class="between"><strong>${friendlyDate(w.date)}</strong><small>${esc(w.name)}</small></div>
       ${labelSets(rows(w,e.id))}<small>${esc(w.items.find(x=>x.id===e.id).note)}</small></section>`)}`;
 }
 
@@ -192,7 +192,7 @@ function bodyProgress() {
       ${joinHTML(Object.entries(bodyFields),([key,name])=>`<option value="${key}" ${key===bodyKey?'selected':''}>${name}</option>`)}</select></label>
       <div class="metric">${series.length?fmt(series.at(-1).v)+' '+suffix:'—'}</div>
       ${graph(series.map(b=>({d:b.date,v:b.v})),suffix)}
-      ${joinHTML(series.reverse(),b=>`<p class="between">${b.date} · ${fmt(b.v)} ${suffix}
+      ${joinHTML(series.reverse(),b=>`<p class="between">${friendlyDate(b.date)} · ${fmt(b.v)} ${suffix}
         <button class="compact danger" onclick="removeBody('${b.date}')">Remove</button></p>`)}</section>`;
 }
 function saveBody(event) {

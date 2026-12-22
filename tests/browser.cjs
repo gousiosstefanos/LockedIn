@@ -35,6 +35,14 @@ async function run(browser) {
   await page.locator('[name=password]').fill('mock');
   await click('Sign in');
   await page.getByText('Ready to train?').waitFor();
+  assert.deepEqual(await page.evaluate(()=>[
+    friendlyDate('2026-01-01','2026-01-01'),
+    friendlyDate('2025-12-31','2026-01-01'),
+    friendlyDate('2026-03-27','2026-03-30'),
+    friendlyDate('2026-12-16','2026-12-22'),
+    friendlyDate('2026-12-15','2026-12-22'),
+    friendlyDate('2025-11-15','2026-12-22')
+  ]),['Today','Yesterday','3 days ago','6 days ago','15 Dec','15 Nov 2025']);
   await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
   // Preserve the original data shape for a pre-upgrade restore and sync check.
   const legacy=structuredClone(row.data);
@@ -97,6 +105,8 @@ async function run(browser) {
   await page.locator('.routine:has-text("Upper A") button').click();
   await page.locator('#workout-info summary').click();
   const date=page.getByLabel('Workout date');
+  assert.equal(await page.locator('#workout-info summary small').innerText(),'Today');
+  assert.equal(await date.inputValue(),await page.evaluate(()=>day()));
   for(const width of [320,375,390,430]) {
     await page.setViewportSize({width,height:760});
     const nameBox=await page.getByLabel('Workout name').boundingBox();
