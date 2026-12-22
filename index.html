@@ -21,7 +21,8 @@
   <aside id="timer" class="between" hidden>
     <span id="rest-progress" aria-hidden="true"></span>
     <strong class="accent"></strong>
-    <button onclick="extendRest()">+30s</button>
+    <button id="shorten-rest" onclick="adjustRest(-15)">−15s</button>
+    <button onclick="adjustRest(30)">+30s</button>
     <button onclick="db.timer=null;save();updateTimer()">Dismiss</button>
   </aside>
   <nav id="nav" aria-label="Main"></nav>

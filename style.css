@@ -247,4 +247,5 @@ dialog>.between {margin-bottom:14px}
   .sets small {font-size:10px}
   .row button {padding-inline:5px}
   #timer {font-size:13px}
+  #timer button {padding-inline:6px; min-width:44px}
 }

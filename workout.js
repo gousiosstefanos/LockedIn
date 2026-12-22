@@ -316,6 +316,7 @@ function updateTimer() {
   t.hidden=!db.timer || document.body.classList.contains('cloud-locked');
   if (t.hidden) return;
   const left=db.timer.end-Date.now(),s=Math.ceil(left/1000);
+  t.querySelector('#shorten-rest').disabled=left<=0;
   if (animatedEnd!==db.timer.end) {
     const bar=t.querySelector('#rest-progress');
     bar.getAnimations().forEach(animation=>animation.cancel());
@@ -331,10 +332,12 @@ function updateTimer() {
     if (left>-30000) restAlert();
   }
 }
-function extendRest() {
+function adjustRest(seconds) {
   const now=Date.now();
+  if (!db.timer || (seconds<0 && db.timer.end<=now)) return;
   if (db.timer.end<=now || !db.timer.started) db.timer.started=now;
-  db.timer.end=Math.max(now,db.timer.end)+30000;
+  const remaining=Math.max(0,db.timer.end-now);
+  db.timer.end=now+Math.max(0,remaining+seconds*1000);
   prepareSound();
   save();
   updateTimer();

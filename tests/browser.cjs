@@ -118,13 +118,25 @@ async function run(browser) {
   await click('Complete set 1');
   const timer=(await data()).timer;
   assert.equal(timer.end-timer.started,5000);
+  await click('+30s');
+  await click('−15s');
+  assert.equal((await data()).timer.end,timer.end+15000);
+  await click('−15s');
+  await click('−15s');
+  assert.ok(await page.getByRole('button',{name:'−15s'}).isDisabled());
+  assert.equal(await page.locator('#rest-progress').evaluate(el=>el.getBoundingClientRect().width),0);
   await page.evaluate(()=>{
-    db.timer.end=Date.now()-1;
     updateTimer();
     updateTimer();
   });
   assert.equal(await page.evaluate(()=>window.alerts.length),1);
   await page.getByText('Rest complete').waitFor();
+  await page.setViewportSize({width:320,height:760});
+  await assertFit();
+  assert.ok(await page.locator('#timer').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await click('+30s');
+  assert.ok(await page.getByRole('button',{name:'−15s'}).isEnabled());
+  await page.setViewportSize({width:430,height:760});
   const weight = page.getByLabel('Set 2 weight');
   await weight.fill('6,25');
   await weight.blur();
