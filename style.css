@@ -106,6 +106,12 @@ section .tabs {background:#15161a}
   margin:8px 0;
   text-align:center;
 }
+/* Follow the first unchecked set, including warm-ups, without moving the inputs. */
+.current > :nth-child(1 of .sets:has(> button[aria-pressed="false"])) {
+  border-radius:10px;
+  background:rgb(198 250 84 / 8%);
+  box-shadow:0 0 0 3px rgb(198 250 84 / 8%), 0 0 0 4px rgb(198 250 84 / 45%);
+}
 .sets small {font-size:11px}
 .captions {font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px}
 .sets button, .sets input {padding:0; min-height:46px; text-align:center; font-variant-numeric:tabular-nums}
