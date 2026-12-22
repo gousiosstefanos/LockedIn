@@ -32,7 +32,12 @@ main > :last-child {margin-bottom:0}
 h1 {font-size:28px; letter-spacing:-.7px; margin:14px 0 8px}
 h2 {font-size:18px; margin:0 0 10px}
 .between h2 {margin:0}
-.between + input[type="search"] {margin-top:12px}
+.settings-group {padding-block:0}
+.settings-group details {margin:0}
+.settings-group summary {min-height:56px; gap:12px}
+.settings-group h2 {margin:0}
+.settings-group details[open] {padding-bottom:15px}
+.settings-group button.full {margin-bottom:12px}
 p {margin:12px 0}
 section {
   background:var(--card);

@@ -76,6 +76,11 @@ async function run(browser) {
   await click('Save duration');
   assert.equal(await defaultRest.inputValue(),'75');
   await defaultRest.selectOption('120');
+  const library=page.locator('#settings-library summary');
+  const routines=page.locator('#settings-routines summary');
+  assert.ok(await page.getByLabel('Search library').isHidden());
+  assert.ok(await page.getByText('+ Routine',{exact:true}).isHidden());
+  await library.click();
   await click('+ Exercise');
   assert.equal(await field('restMode').inputValue(),'default');
   await click('Close');
@@ -92,10 +97,17 @@ async function run(browser) {
   assert.equal(await page.evaluate(()=>restSeconds(ex('e1'))),180);
   await page.locator('.choices button:visible').click();
   await field('restMode').selectOption('custom');
+  // Let the weight field finish positioning its caret before replacing the value.
+  await field('increment').focus();
+  await field('increment').evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
   await field('increment').fill('1,25');
   await field('sets').fill('2');
   await field('rest').fill('5');
   await click('Save exercise');
+  await routines.click();
+  assert.ok(await page.getByLabel('Search library').isVisible());
+  await library.click();
+  assert.ok(await page.getByLabel('Search library').isHidden());
   await click('+ Routine');
   await field('name').fill('Upper A');
   await click('Save routine');
@@ -258,6 +270,7 @@ async function run(browser) {
   await click('Save edited workout');
   assert.equal((await data()).workouts.length,2);
   await click('Settings');
+  await library.click();
   await page.getByLabel('Search library').fill('seated rows');
   await page.locator('.choices button:visible').click();
   await click('Delete exercise');
@@ -271,6 +284,16 @@ async function run(browser) {
   await page.getByText('+1 rep at the same weight').waitFor();
   await click('Settings');
   const backup=await data();
+  const backups=page.locator('#settings-backups summary');
+  assert.ok(await page.locator('[type=file]').isHidden());
+  await backups.click();
+  for (const label of ['Export full backup (JSON)','Export workouts (Excel-compatible CSV)']) {
+    const [download]=await Promise.all([page.waitForEvent('download'),click(label)]);
+    assert.equal(await download.failure(),null);
+  }
+  await backups.click();
+  assert.ok(await page.locator('[type=file]').isHidden());
+  await backups.click();
   await page.locator('[type=file]').setInputFiles({
     name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))
   });

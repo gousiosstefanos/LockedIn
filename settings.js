@@ -27,6 +27,7 @@ function saveDefaultRest(seconds) {
 }
 
 function settings() {
+  const keepOpen=id=>app.querySelector('#'+id)?.open?'open':'';
   const durations=[...new Set([60,90,120,150,180,defaultRest()])].sort((a,b)=>a-b);
   const routines=joinHTML(db.routines,(r,i)=>`<button class="list-item" onclick="routineEditor(${i})">
     ${esc(r.name)}<small>${r.ids.length} exercises ›</small></button>`);
@@ -48,9 +49,14 @@ function settings() {
       <label class="check"><input type="checkbox" ${workoutSoundsEnabled()?'checked':''} onchange="setWorkoutSounds(this.checked)">Completion sounds</label>
       <small>Play a soft chime when you finish an exercise or workout.</small>
     </section>
-    <section><div class="between"><h2>Routines</h2><button class="compact" onclick="routineEditor()">+ Routine</button></div>
-      ${routines}</section>
-    <section><div class="between"><h2>Exercise library</h2><button class="compact" onclick="exerciseEditor()">+ Exercise</button></div>
+    <section class="settings-group"><details id="settings-routines" ${keepOpen('settings-routines')}>
+      <summary><h2>Routines</h2><small>${db.routines.length}</small></summary>
+      <button class="full" onclick="routineEditor()">+ Routine</button>
+      ${routines}
+    </details></section>
+    <section class="settings-group"><details id="settings-library" ${keepOpen('settings-library')}>
+      <summary><h2>Exercise library</h2><small>${db.exercises.filter(e=>!e.deleted).length}</small></summary>
+      <button class="full" onclick="exerciseEditor()">+ Exercise</button>
       <input type="search" aria-label="Search library" placeholder="Search name or muscle" value="${esc(libraryQuery)}"
         oninput="libraryQuery=this.value;filterList(this,libraryGroup)">
       <div class="tabs">${joinHTML(['all','upper','lower'],g=>`<button aria-pressed="${libraryGroup===g}"
@@ -59,13 +65,14 @@ function settings() {
         <button class="list-item" data-category="${category(e)}" onclick="exerciseEditor(${i})">
           ${esc(e.name)}<small>${esc(e.muscle)} ›</small></button>`)}
         <p hidden class="muted">No matching exercises.</p></div>
-    </section>
-    <section><h2>Data and backups</h2>
+    </details></section>
+    <section class="settings-group"><details id="settings-backups" ${keepOpen('settings-backups')}>
+      <summary><h2>Data and backups</h2></summary>
       <p class="muted">Data is stored on this device and synchronised when signed in and online. Export backups regularly.</p>
       <button class="full" onclick="exportJSON()">Export full backup (JSON)</button>
-      <p><button class="full" onclick="exportCSV()">Export workouts (Excel-compatible CSV)</button></p>
+      <button class="full" onclick="exportCSV()">Export workouts (Excel-compatible CSV)</button>
       <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
-    </section>`;
+    </details></section>`;
   filterList(app.querySelector('input[type=search]'),libraryGroup);
 }
 function setWorkoutSounds(enabled) {
