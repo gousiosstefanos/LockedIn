@@ -94,6 +94,8 @@ details {margin:6px 0}
   border-left:2px solid #6b8040;
 }
 #rest-options:disabled {border-color:var(--line); opacity:.6}
+#rest-options > label:first-child {margin:4px 0 6px; color:inherit}
+#rest-options > .check {margin-top:14px; padding-top:6px; border-top:1px solid var(--line); min-height:48px}
 .tabs {background:var(--card); padding:4px; border-radius:13px; margin:12px 0; gap:3px}
 section .tabs {background:#15161a}
 .tabs button {border:none; background:none; color:var(--muted); font-size:14px; padding:7px; min-height:40px}

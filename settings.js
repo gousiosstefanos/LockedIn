@@ -35,13 +35,13 @@ function settings() {
     <section><h2>Rest timer</h2>
       <label class="check"><input type="checkbox" aria-controls="rest-options" ${restTimerEnabled()?'checked':''} onchange="setRestTimerEnabled(this.checked)"><strong>Enable rest timer</strong></label>
       <fieldset id="rest-options" aria-label="Rest timer options" ${restTimerEnabled()?'':'disabled'}>
-        <label class="check"><input type="checkbox" ${restTimerEnabled() && alertsEnabled()?'checked':''} onchange="setAlerts(this.checked)">Sound and vibration</label>
-        <small>Keep the app open for alerts. Support depends on your device and sound settings.</small>
         <label>Default rest duration<select onchange="changeDefaultRest(this)">
           ${joinHTML(durations,s=>`<option value="${s}" ${s===defaultRest()?'selected':''}>${restLabel(s)}</option>`)}
           <option value="custom">Custom…</option>
         </select></label>
         <small>Applies to all exercises unless you choose a custom duration in the exercise library.</small>
+        <label class="check"><input type="checkbox" ${restTimerEnabled() && alertsEnabled()?'checked':''} onchange="setAlerts(this.checked)">Rest completion alert</label>
+        <small>Play a sound and vibrate when your rest ends.</small>
       </fieldset>
     </section>
     <section><h2>Workout sounds</h2>

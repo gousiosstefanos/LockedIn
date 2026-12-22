@@ -291,7 +291,10 @@ async function run(browser) {
   await click('Settings');
   const timerToggle=page.getByLabel('Enable rest timer');
   assert.equal(await page.getByLabel('Completion sounds').isChecked(),false);
-  const sound=page.getByLabel('Sound and vibration');
+  const sound=page.getByLabel('Rest completion alert');
+  await sound.uncheck();
+  assert.ok(await defaultRest.isVisible() && await defaultRest.isEnabled());
+  assert.ok((await defaultRest.boundingBox()).y<(await sound.boundingBox()).y);
   await sound.check();
   assert.ok((await sound.boundingBox()).x>(await timerToggle.boundingBox()).x);
   await timerToggle.uncheck();
