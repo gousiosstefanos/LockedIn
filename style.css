@@ -10,7 +10,8 @@
   font: 16px/1.4 system-ui, sans-serif;
   scroll-padding: 14px 0 calc(var(--nav) + 100px);
 }
-html {overflow-x:clip; overscroll-behavior-x:none}
+html {overflow-x:clip; overscroll-behavior-x:none; scrollbar-width:none}
+html::-webkit-scrollbar {display:none}
 * {box-sizing:border-box; touch-action:pan-y}
 [hidden] {display:none!important}
 body {margin:0 auto; max-width:760px; overflow-wrap:anywhere}
