@@ -183,6 +183,15 @@ section .tabs {background:#15161a}
 .calendar {display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center}
 .calendar span {padding:8px 0; border-radius:6px}
 .calendar .trained {background:var(--lime); color:#101114}
+.history-card {padding-block:0}
+.history-card > details {margin:0}
+.history-card > details[open] {padding-bottom:15px}
+.history-card > details > summary {padding-block:14px; gap:12px}
+.history-card > details[open] > summary {border-bottom:1px solid var(--line)}
+.history-overview {flex:1; min-width:0}
+.history-overview strong {font-size:18px}
+.history-overview .between small {flex-shrink:0}
+.history-overview > small {display:block; margin-top:4px}
 svg {width:100%; height:auto}
 nav, #timer, #toast {
   position:fixed;

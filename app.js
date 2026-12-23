@@ -114,6 +114,7 @@ function resetView() {
   render();
 }
 
+const openWorkouts=new Set();
 function showHistory() {
   const [yr,mo]=month.split('-').map(Number);
   const start=(new Date(yr,mo-1,1).getDay()+6)%7,days=new Date(yr,mo,0).getDate();
@@ -123,13 +124,19 @@ function showHistory() {
     <div class="calendar">${joinHTML([...'MTWTFSS'],d=>`<small>${d}</small>`)}${'<span></span>'.repeat(start)}
     ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>`<span class="${trained.has(month+'-'+String(d).padStart(2,'0'))?'trained':''}">${d}</span>`)}</div></section>
     <button class="full" onclick="if(db.active)showNotice('Workout in progress','Finish the active workout first.');else start('custom',true)">+ Log a past workout</button>
-    ${joinHTML(ordered().reverse(),w=>`<section>
-      <div class="between"><h2>${esc(w.name)}</h2><small>${friendlyDate(w.date)}</small></div>
-      <p class="muted">${setCount(count(w),true)} · ${fmt(volume(w))} kg · ${Math.round(w.duration/60)} min</p>
+    ${joinHTML(ordered().reverse(),w=>`<section class="history-card">
+      <details ${openWorkouts.has(w.id)?'open':''} ontoggle="this.open?openWorkouts.add('${w.id}'):openWorkouts.delete('${w.id}')">
+      <summary>
+        <span class="history-overview">
+          <span class="between"><strong>${esc(w.name)}</strong><small>${friendlyDate(w.date)}</small></span>
+          <small>${setCount(count(w),true)} · ${fmt(volume(w))} kg · ${Math.round(w.duration/60)} min</small>
+        </span>
+      </summary>
       ${joinHTML(w.items,x=>`<details><summary>${esc(ex(x.id)?.name)}<small>${setCount(x.sets.length)}</small></summary>
         ${labelSets(x.sets)}<p class="muted">${esc(x.note)}</p></details>`)}
       <div class="row"><button onclick="openSummary('${w.id}')">Summary</button>
       <button onclick="editWorkout('${w.id}')">Edit</button><button class="danger" onclick="deleteWorkout('${w.id}')">Delete</button></div>
+      </details>
     </section>`)||'<p class="muted">Your completed workouts will appear here.</p>'}`;
 }
 function editWorkout(id) {
@@ -144,6 +151,7 @@ function editWorkout(id) {
 async function deleteWorkout(id) {
   if (!await showNotice('Delete workout?','This permanently removes the workout from your history.','Delete workout',true)) return;
   db.workouts=db.workouts.filter(w=>w.id!==id);
+  openWorkouts.delete(id);
   save();
   render();
 }
