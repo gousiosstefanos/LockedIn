@@ -26,8 +26,9 @@ header {padding:max(18px,env(safe-area-inset-top)) 16px 8px}
 header strong {display:flex; align-items:center; font-size:25px; letter-spacing:-1px}
 header strong img {margin:0 2px 0 -4px}
 header span, .accent, .eyebrow {color:var(--lime)}
-small, .muted, #sync-status:not(.accent) {color:var(--muted); font-size:13px}
-#sync-status {font-size:13px; padding:4px}
+small, .muted {color:var(--muted); font-size:13px}
+#sync-status {font-size:13px; padding:4px; color:#ff9b9b}
+#sync-status.offline {color:#ffbc74}
 main {padding:0 16px var(--bottom-space)}
 main > :last-child {margin-bottom:0}
 h1 {font-size:28px; letter-spacing:-.7px; margin:14px 0 8px}

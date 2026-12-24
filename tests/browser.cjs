@@ -10,7 +10,7 @@ async function run(browser) {
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
   page.on('dialog',d=>{errors.push(d.message());return d.dismiss()});
   page.setDefaultTimeout(4000);
-  let row=null;
+  let row=null,failSync=false;
   const linkRequests=[];
   const verifications=[];
   await page.route('**/*',async route=>{
@@ -30,6 +30,7 @@ async function run(browser) {
       if(url.pathname.startsWith('/auth/')) return route.fulfill({json:{
         access_token:'mock',refresh_token:'mock',expires_in:3600,user:{id:'tester',email:'demo@example.org'}
       }});
+      if(failSync) return route.fulfill({status:503,json:{message:'Unavailable'}});
       if(req.method()!=='GET') row=req.postDataJSON();
       return route.fulfill({json:row?[row]:[]});
     }
@@ -316,12 +317,22 @@ async function run(browser) {
   await click('Settings');
   if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'settings.png'),fullPage:true});
   assert.ok(await page.locator('#sync-now').isHidden());
-  await page.locator('#sync-status').click();
+  const badge=page.locator('#sync-status');
+  assert.ok(await badge.isHidden());
+  await page.context().setOffline(true);
+  await badge.filter({hasText:'Offline'}).click();
+  assert.ok(await page.locator('#sync-now').isDisabled());
+  failSync=true;
+  await page.context().setOffline(false);
+  await badge.filter({hasText:'Not synced'}).click();
+  failSync=false;
   await page.getByText(/Your changes sync automatically/).waitFor();
   await assertFit();
   await page.locator('#sync-now').click();
   await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
   assert.ok(await page.locator('#sync-now').isVisible());
+  assert.ok(await badge.isHidden());
+  assert.match(await page.locator('.cloud-status').innerText(),/Synced/);
   assert.equal(row.data.workouts.length,2);
   assert.equal(row.data.measurements[0].v,32.5);
   await page.reload();
@@ -428,13 +439,22 @@ async function run(browser) {
   await click('Discard workout');
   await respond('Discard workout');
   await click('Settings');
-  await page.locator('#settings-account summary').click();
+  if(await page.locator('#sync-now').isHidden()) await page.locator('#settings-account summary').click();
   await page.locator('#sync-now').click();
   await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
   row={data:{...legacy,body:[{date:'2025-01-03',v:75}]},updated_at:'2026-01-02T00:00:00Z'};
   await page.locator('#sync-now').click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lockedin-v1')).body.length===1);
   assert.deepEqual(await data(),row.data);
+  await click('Settings');
+  if(await page.locator('#sync-now').isHidden()) await page.locator('#settings-account summary').click();
+  row={data:{...legacy,body:[{date:'2025-01-03',v:76}]},updated_at:'2026-01-03T00:00:00Z'};
+  await page.evaluate(()=>{db.body[0].v=77;save()});
+  assert.ok(await badge.isHidden());
+  await page.locator('#sync-now').click();
+  await badge.filter({hasText:'Conflict'}).click();
+  await page.getByText('Sync conflict',{exact:true}).waitFor();
+  assert.ok(await page.locator('#sync-now').isDisabled());
   const saved=await page.evaluate(()=>JSON.stringify(localStorage));
   await page.goto(site+'?test=other#type=invite&access_token=mock-link');
   await page.getByLabel('New password').fill('demo-password');

@@ -133,8 +133,8 @@
     const locked=!session||!configured||stopped;
     const badge=document.querySelector('#sync-status');
     document.body.classList.toggle('cloud-locked',locked);
-    badge.hidden=locked;
     if(locked) {
+      badge.hidden=true;
       dialog.close();
       if (notice.open) notice.close('cancel');
       document.querySelector('#toast').hidden=true;
@@ -146,7 +146,8 @@
     const state=conflict?'Conflict':!navigator.onLine?'Offline':busy?'Syncing':synced?'Synced':status.startsWith('Not synced')?'Not synced':'Pending';
     badge.textContent='● '+state;
     badge.setAttribute('aria-label',state+' · Open account and sync');
-    badge.classList.toggle('accent',synced);
+    badge.hidden=!['Offline','Not synced','Conflict'].includes(state);
+    badge.classList.toggle('offline',state==='Offline');
     badge.title=status;
     const showStatus=!busy && !synced && navigator.onLine && status!=='Changes pending' && status!=='Checking cloud…';
     panel.innerHTML=conflict?`<section><h2>Sync conflict</h2>
@@ -171,8 +172,7 @@
         <button id="sign-out">Sign out</button>
         <button id="recover">Export recovery copy</button></div>`;
     const detail=account.querySelector('.cloud-status');
-    detail.hidden=!!conflict || showStatus;
-    detail.textContent=status;
+    detail.textContent=conflict?'Sync conflict. Choose which version to keep above.':status;
     account.querySelector('#sync-now').disabled=busy || !navigator.onLine || !!conflict;
     account.querySelector('#sign-out').disabled=busy;
     account.querySelector('#sync-now').onclick=()=>sync();
