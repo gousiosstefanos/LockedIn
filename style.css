@@ -292,7 +292,12 @@ dialog>.between {margin-bottom:14px}
 #cloud-panel {margin:0 16px}
 #cloud-panel:empty {display:none}
 #cloud-panel section {margin:0 0 12px}
-.cloud-status {font-size:13px; color:var(--muted)}
+.cloud-status {display:flex; gap:8px; align-items:baseline; font-size:13px; color:var(--muted)}
+.cloud-status::before {content:""; flex:none; width:9px; height:9px; border-radius:50%; background:#ffbc74}
+.cloud-status[data-state="Synced"]::before {background:var(--lime)}
+.cloud-status[data-state="Syncing"]::before {background:#80bdff}
+.cloud-status[data-state="Not synced"]::before,
+.cloud-status[data-state="Conflict"]::before {background:#ff9b9b}
 .cloud-actions {flex-wrap:wrap}
 .cloud-login {max-width:420px; margin:40px auto}
 .notice {color:#ffcc86; font-size:14px}

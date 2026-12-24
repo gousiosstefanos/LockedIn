@@ -318,13 +318,16 @@ async function run(browser) {
   if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'settings.png'),fullPage:true});
   assert.ok(await page.locator('#sync-now').isHidden());
   const badge=page.locator('#sync-status');
+  const statusColor=()=>page.locator('.cloud-status').evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
   assert.ok(await badge.isHidden());
   await page.context().setOffline(true);
   await badge.filter({hasText:'Offline'}).click();
+  assert.equal(await statusColor(),'rgb(255, 188, 116)');
   assert.ok(await page.locator('#sync-now').isDisabled());
   failSync=true;
   await page.context().setOffline(false);
   await badge.filter({hasText:'Not synced'}).click();
+  assert.equal(await statusColor(),'rgb(255, 155, 155)');
   failSync=false;
   await page.getByText(/Your changes sync automatically/).waitFor();
   await assertFit();
@@ -333,6 +336,7 @@ async function run(browser) {
   assert.ok(await page.locator('#sync-now').isVisible());
   assert.ok(await badge.isHidden());
   assert.match(await page.locator('.cloud-status').innerText(),/Synced/);
+  assert.equal(await statusColor(),'rgb(198, 250, 84)');
   assert.equal(row.data.workouts.length,2);
   assert.equal(row.data.measurements[0].v,32.5);
   await page.reload();
@@ -453,6 +457,7 @@ async function run(browser) {
   assert.ok(await badge.isHidden());
   await page.locator('#sync-now').click();
   await badge.filter({hasText:'Conflict'}).click();
+  assert.equal(await statusColor(),'rgb(255, 155, 155)');
   await page.getByText('Sync conflict',{exact:true}).waitFor();
   assert.ok(await page.locator('#sync-now').isDisabled());
   const saved=await page.evaluate(()=>JSON.stringify(localStorage));

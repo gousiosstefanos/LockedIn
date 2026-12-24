@@ -172,6 +172,7 @@
         <button id="sign-out">Sign out</button>
         <button id="recover">Export recovery copy</button></div>`;
     const detail=account.querySelector('.cloud-status');
+    detail.dataset.state=state;
     detail.textContent=conflict?'Sync conflict. Choose which version to keep above.':status;
     account.querySelector('#sync-now').disabled=busy || !navigator.onLine || !!conflict;
     account.querySelector('#sign-out').disabled=busy;
