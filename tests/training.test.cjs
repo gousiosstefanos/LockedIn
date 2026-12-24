@@ -7,7 +7,7 @@ const vm=require('node:vm');
 
 const source=fs.readFileSync(path.join(__dirname,'..','training.js'),'utf8');
 const model=vm.runInNewContext(source+
-  '\n({rows,volumeTotals,volumeLabel,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
+  '\n({rows,volumeTotals,volumeLabel,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,goalProgress,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
   {db:{body:[{date:'2026-03-01',v:90},{date:'2026-01-01',v:80}]},ex:id=>({kind:id==='pullup'?'bodyweight':'weight'})});
 const set=(kg,reps,warmup=false)=>({kg,reps,warmup,done:true});
 const workout=(id,sets,exercise='row')=>({id,items:[{id:exercise,sets}]});
@@ -67,6 +67,18 @@ test('records use working sets and distinguish rep, weight, volume and estimated
     workout(3,[set(0,5)],'pullup'),workout(4,[set(0,6)],'pullup')]);
   assert.deepEqual(Array.from(log.get(2),r=>r.key),['weight','reps','volume','strength']);
   assert.deepEqual(Array.from(log.get(4),r=>r.key),['reps']);
+});
+test('goal progress keeps qualifying reps and weight separate',()=>{
+  const goal={kg:100,reps:5};
+  const sets=model.rows(workout(1,[set(95,8),set(100,4),set(110,6,true),set(105,2),set(80,10)]),'row');
+  const progress=model.goalProgress(goal,sets);
+  assert.equal(progress.reps,4);
+  assert.equal(progress.kg,95);
+  assert.equal(progress.reached,false);
+  assert.equal(model.goalProgress(goal,[...sets,set(100,5)]).reached,true);
+  assert.equal(model.goalProgress({kg:0,reps:10},[set(0,7)]).reps,7);
+  assert.equal(model.goalProgress({kg:5,reps:5},[set(0,7)]).kg,0);
+  assert.ok(Number.isNaN(model.goalProgress(goal,[]).reps));
 });
 test('both goal thresholds must be reached in the same working set',()=>{
   const goal={kg:60,reps:8};

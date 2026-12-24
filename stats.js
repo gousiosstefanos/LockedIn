@@ -97,6 +97,33 @@ function personalBests(highs,since) {
     })||'<p class="muted">Complete a working set to see your first personal best.</p>'}
   </section>`;
 }
+function goalCard(e,sets,showName=false) {
+  const goal=e.goal,body=e.kind==='bodyweight';
+  const {reps,kg,reached}=goalProgress(goal,sets);
+  const weight=n=>n===0?'Bodyweight':fmt(n)+(body?' kg added':' kg');
+  const repText=n=>n+(n===1?' rep':' reps');
+  const bar=(label,value,target,unit)=>`<span class="goal-line">
+    <span class="between"><small>${label}</small><strong>${fmt(value)} / ${fmt(target)} ${unit}</strong></span>
+    <span class="bar" aria-hidden="true"><i style="width:${100*value/target}%"></i></span></span>`;
+  let detail='';
+  if (!reached) {
+    if (Number.isFinite(reps)) {
+      detail+=bar(goal.kg?weight(goal.kg)+' or more':'Bodyweight or heavier',reps,goal.reps,'reps');
+    }
+    if (Number.isFinite(kg) && goal.kg>0) {
+      detail+=bar(repText(goal.reps)+' or more',kg,goal.kg,body?'kg added':'kg');
+    }
+    if (!detail && sets.length) {
+      const top=sets.reduce((a,b)=>+b.kg>+a.kg || (+b.kg===+a.kg && +b.reps>+a.reps)?b:a);
+      detail=`<small>Heaviest set · ${weight(+top.kg)} × ${repText(+top.reps)}</small>`;
+    }
+    if (!detail) detail='<small>Log a working set to see your progress.</small>';
+  }
+  return `<button class="list-item goal-card" onclick="goalEditor('${e.id}')">
+    <span class="between"><span>${showName?esc(e.name):'Training goal'}</span>
+      <small class="${reached?'accent':''}">${reached?'Reached ✓':'Edit ›'}</small></span>
+    <span class="goal-target">${weight(goal.kg)} × ${repText(goal.reps)}</span>${detail}</button>`;
+}
 function overview() {
   const all=ordered().filter(w=>w.date<=day());
   const since=cutoff(7),week=all.filter(w=>w.date>=since);
@@ -133,9 +160,7 @@ function overview() {
     ${weekly.incomplete?volumeNotice:''}
     ${personalBests(highs,since)}
     <section><div class="between"><h2>Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
-      ${joinHTML(goals,e=>`<button class="list-item" onclick="goalEditor('${e.id}')">
-        <span>${esc(e.name)}<small>${goalLabel(e.goal)}</small></span>
-        ${all.some(w=>goalMet(e.goal,rows(w,e.id)))?'<small class="accent">Reached ✓</small>':'<small>In progress ›</small>'}</button>`)
+      ${joinHTML(goals,e=>goalCard(e,all.flatMap(w=>rows(w,e.id)),true))
         ||'<p class="muted">Pick a weight and reps to hit in one working set.</p>'}
     </section>
     ${stalled.length?`<section><h2>Possible plateaus</h2>
@@ -192,8 +217,7 @@ function exerciseProgress() {
       <label>Period<select onchange="period=this.value;render()">${options([['30','30 days'],['90','90 days'],['180','6 months'],['365','1 year'],['all','All time']],period)}</select></label>
       <label>Metric<select onchange="metric=this.value;render()">${options(Object.entries(labels),metric)}</select></label>
     </div>
-    ${e.deleted?'':`<button class="list-item" onclick="goalEditor('${e.id}')">${e.goal?'Goal · '+goalLabel(e.goal):'+ Set training goal'}
-      <small>${goalMet(e.goal,allSets)?'Reached ✓':'›'}</small></button>`}
+    ${e.deleted?'':e.goal?goalCard(e,allSets):`<button class="list-item" onclick="goalEditor('${e.id}')">+ Set training goal<small>›</small></button>`}
     ${plateau(all.map(w=>rows(w,e.id)))?'<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>':''}
     ${body && available.length<all.length?`<p class="notice"><strong>Some workouts are missing your bodyweight.</strong> They don’t count toward volume or 1RM charts and records.<br>${bodyweightHint}</p>`:''}
     <section><small>Change from first to latest available session in period</small><div class="metric">${change}</div>${graph(points,unit(metric))}</section>

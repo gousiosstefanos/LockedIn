@@ -167,6 +167,7 @@ async function run(browser) {
   await field('kg').fill('7,5');
   await field('reps').fill('9');
   await click('Save goal');
+  await page.getByText('Log a working set to see your progress.').waitFor();
   await click('Body');
   await page.locator('[name=weight]').fill('72,1');
   await page.locator('[name=arm]').fill('32,5');
@@ -271,6 +272,14 @@ async function run(browser) {
   assert.equal(first.items[0].sets[1].rir,0);
   assert.equal(first.items[0].sets[0].warmup,true);
   await click('Done');
+  await click('Statistics');
+  await click('Overview');
+  const goalLine=page.locator('.goal-line');
+  assert.match(await goalLine.innerText(),/8 \/ 9 reps/);
+  await click('Exercise');
+  await page.locator('#app select').first().selectOption('e1');
+  assert.match(await goalLine.innerText(),/8 \/ 9 reps/);
+  await assertFit();
   await click('Settings');
   await page.getByLabel('Completion sounds').uncheck();
   await click('Workout');

@@ -61,6 +61,12 @@ const fmt = n => Number.isFinite(n) ? Number(n.toFixed(2)).toLocaleString() : '�
 const signed = n => (n > 0 ? '+' : '') + fmt(n);
 const percentage = (n,base) => base > 0 ? signed(100*(n-base)/base)+'%' : '—';
 const goalMet = (goal,sets) => !!goal && sets.some(s => +s.kg >= goal.kg && +s.reps >= goal.reps);
+// Each comparison holds one target fixed. Never combine separate sets into a lift.
+function goalProgress(goal,sets) {
+  const reps=measures.reps(sets.filter(s=>+s.kg>=goal.kg));
+  const kg=measures.weight(sets.filter(s=>+s.reps>=goal.reps));
+  return {reps,kg,reached:goalMet(goal,sets)};
+}
 const goalLabel = goal => `${goal.kg ? fmt(goal.kg)+' kg' : 'Bodyweight'} × ${goal.reps}`;
 
 function before(w,current) {
