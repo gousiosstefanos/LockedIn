@@ -120,18 +120,38 @@ async function run(browser) {
   await click('Save duration');
   assert.equal(await defaultRest.inputValue(),'75');
   await defaultRest.selectOption('120');
+  async function checkEditorSpacing() {
+    for(const [width,height] of [[320,568],[390,844],[375,760]]) {
+      await page.setViewportSize({width,height});
+      const gaps=await page.locator('#editor').evaluate(editor=>{
+        const actions=editor.querySelector('.dialog-actions');
+        const save=actions.firstElementChild;
+        const initial=save.getBoundingClientRect().bottom;
+        editor.scrollTop=editor.scrollHeight;
+        const last=actions.previousElementSibling.getBoundingClientRect();
+        const button=save.getBoundingClientRect();
+        const bottom=editor.getBoundingClientRect().bottom-editor.clientTop;
+        editor.scrollTop=0;
+        return [button.top-last.bottom,bottom-actions.lastElementChild.getBoundingClientRect().bottom,button.bottom-initial];
+      });
+      assert.ok(Math.abs(gaps[0]-12)<=1 && Math.abs(gaps[1]-12)<=1 && Math.abs(gaps[2])<=1,
+        'Editor footer gaps and movement at '+width+'px: '+gaps);
+    }
+  }
   const library=page.locator('#settings-library summary');
   const routines=page.locator('#settings-routines summary');
   assert.ok(await page.getByLabel('Search library').isHidden());
   assert.ok(await page.getByText('+ Routine',{exact:true}).isHidden());
   await library.click();
   await click('+ Exercise');
+  await checkEditorSpacing();
   assert.equal(await field('restMode').inputValue(),'default');
   await click('Close');
   await page.getByLabel('Search library').fill('seated rows');
   await page.locator('.choices button:visible').click();
   assert.equal(await field('restMode').inputValue(),'default');
   await field('restMode').selectOption('custom');
+  await checkEditorSpacing();
   await click('Save exercise');
   await defaultRest.selectOption('180');
   assert.deepEqual(await page.evaluate(()=>[restSeconds(ex('e0')),restSeconds(ex('e1'))]),[180,120]);
@@ -153,6 +173,7 @@ async function run(browser) {
   await library.click();
   assert.ok(await page.getByLabel('Search library').isHidden());
   await click('+ Routine');
+  await checkEditorSpacing();
   await field('name').fill('Upper A');
   await click('Save routine');
   await respond('OK');
@@ -162,6 +183,9 @@ async function run(browser) {
   await page.locator('.routine-order:has-text("Lateral raises") button').first().click();
   await click('Save routine');
   assert.deepEqual((await data()).routines.at(-1).ids,['e4','e1']);
+  await page.locator('#settings-routines .list-item').filter({hasText:'Upper A'}).click();
+  await checkEditorSpacing();
+  await click('Close');
   await click('Statistics');
   await click('+ Goal');
   await field('exercise').selectOption('e1');
