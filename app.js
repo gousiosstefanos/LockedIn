@@ -115,12 +115,44 @@ function resetView() {
 }
 
 const openWorkouts=new Set();
+const calendarMonths=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function pickHistoryMonth() {
+  const [year,current]=month.split('-').map(Number);
+  openEditor('Calendar month',`<form id="month-picker">
+    <div class="between">
+      <button type="button" aria-label="Previous year" onclick="this.form.elements.year.stepDown()">‹</button>
+      <input aria-label="Year" name="year" type="number" inputmode="numeric" min="1" max="9999" required value="${year}">
+      <button type="button" aria-label="Next year" onclick="this.form.elements.year.stepUp()">›</button>
+    </div>
+    <div class="tabs month-grid">${joinHTML(calendarMonths,(name,i)=>`<button type="button"
+      aria-label="${name}" aria-pressed="${current===i+1}" value="${i+1}">${name.slice(0,3)}</button>`)}</div>
+    <div class="row"><button type="button" onclick="dialog.close()">Cancel</button>
+      <button class="primary" type="submit">✓ Apply</button></div>
+  </form>`);
+  const form=dialog.querySelector('#month-picker');
+  const months=form.querySelectorAll('.month-grid button');
+  for (const button of months) button.onclick=()=>{
+    for (const option of months) option.setAttribute('aria-pressed',String(option===button));
+  };
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const selectedMonth=form.querySelector('[aria-pressed="true"]').value;
+    month=String(form.elements.year.valueAsNumber).padStart(4,'0')+'-'+selectedMonth.padStart(2,'0');
+    dialog.close();
+    showHistory();
+    document.querySelector('#history-month').focus({preventScroll:true});
+  };
+}
 function showHistory() {
   const [yr,mo]=month.split('-').map(Number);
-  const start=(new Date(yr,mo-1,1).getDay()+6)%7,days=new Date(yr,mo,0).getDate();
+  const first=new Date(month+'-01T00:00:00Z');
+  const start=(first.getUTCDay()+6)%7;
+  first.setUTCMonth(mo,0);
+  const days=first.getUTCDate();
   const trained=new Set(db.workouts.map(w=>w.date));
   app.innerHTML=`<h1>History</h1>
-    <section><label class="date-picker">Calendar month<input type="month" value="${month}" onchange="month=this.value||month;render()"></label>
+    <section><button id="history-month" class="between full" aria-haspopup="dialog" onclick="pickHistoryMonth()">
+      <small>Calendar month</small><span>${calendarMonths[mo-1]} ${yr} ⌄</span></button>
     <div class="calendar">${joinHTML([...'MTWTFSS'],d=>`<small>${d}</small>`)}${'<span></span>'.repeat(start)}
     ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>`<span class="${trained.has(month+'-'+String(d).padStart(2,'0'))?'trained':''}">${d}</span>`)}</div></section>
     <button class="full" onclick="if(db.active)showNotice('Workout in progress','Finish the active workout first.');else start('custom',true)">+ Log a past workout</button>
