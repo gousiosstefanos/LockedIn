@@ -143,13 +143,13 @@ function pickHistoryMonth() {
     document.querySelector('#history-month').focus({preventScroll:true});
   };
 }
-function logPastWorkout(date) {
+function logPastWorkout() {
   if(db.active) return showNotice('Workout in progress','Finish the active workout first.');
-  start('custom',true,date);
+  start('custom',true);
 }
 function openHistoryDay(date) {
   const cards=app.querySelectorAll(`.history-card[data-date="${date}"] > details`);
-  if(!cards.length) return logPastWorkout(date);
+  if(!cards.length) return;
   for(const card of cards) card.open=true;
   cards[0].querySelector('summary').focus({preventScroll:true});
   cards[0].scrollIntoView({block:'start'});
@@ -188,10 +188,10 @@ function showHistory() {
     <div class="calendar">${joinHTML([...'MTWTFSS'],d=>`<small>${d}</small>`)}${'<span></span>'.repeat(start)}
     ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>{
       const date=month+'-'+String(d).padStart(2,'0'),logged=trained.has(date);
-      const action=logged?'View workouts':date<=today?'Log workout':'Future date';
-      return `<button class="${logged?'trained':''}" aria-label="${action}, ${d} ${calendarMonths[mo-1]} ${yr}"
-        ${date===today?'aria-current="date"':''} ${!logged && date>today?'disabled':''}
-        onclick="openHistoryDay('${date}')">${d}</button>`;
+      const currentDay=date===today?'aria-current="date"':'';
+      if(!logged) return `<span class="day${date>today?' future':''}" ${currentDay}>${d}</span>`;
+      return `<button class="day trained" aria-label="View workouts, ${d} ${calendarMonths[mo-1]} ${yr}"
+        ${currentDay} onclick="openHistoryDay('${date}')">${d}</button>`;
     })}</div>
     <div class="between month-total"><strong>${workouts.length} workout${workouts.length===1?'':'s'}</strong>
       ${month!==current?`<button class="plain compact accent" onclick="month=day().slice(0,7);showHistory()">This month</button>`:''}</div></section>

@@ -8,16 +8,16 @@ function resetWorkoutView() {
   notesOpen.clear();
 }
 function newItem(id,w){const e=ex(id),p=previous(id,w),old=p?rows(p,id):[];return{id,note:'',sets:Array.from({length:e.sets},(_,i)=>({kg:old[i]?.kg??(e.kind==='bodyweight'?'0':''),reps:old[i]?.reps??String(e.min),done:false}))}}
-function start(id,past=false,date=day()) {
+function start(id,past=false) {
   if (db.active) return;
   const r=db.routines.find(r=>r.id===id);
-  const w={id:uid(),name:r?.name||'Custom workout',routineId:r?.id||'custom',date,started:Date.now(),duration:0,items:[]};
+  const w={id:uid(),name:r?.name||'Custom workout',routineId:r?.id||'custom',date:day(),started:Date.now(),duration:0,items:[]};
   w.items=(r?.ids||[]).filter(id=>allowed(ex(id),w.routineId) && !ex(id).deleted).map(id=>newItem(id,w));
+  if (past) w.past=true;
   db.active=w;
   resetWorkoutView();
   save();
   changeTab('Workout');
-  if (past) app.querySelector('#workout-info').open=true;
 }
 
 function workout() {
@@ -37,13 +37,13 @@ function workout() {
     return;
   }
   if (expanded===null) expanded=(w.items.find(x=>!complete(x)) || w.items[0])?.id || '';
-  app.innerHTML=`<div class="between"><h1>${esc(w.name)}</h1><strong class="accent" id="elapsed"></strong></div>
+  app.innerHTML=`<div class="between"><h1>${esc(w.name)}</h1>${w.past?'':'<strong class="accent" id="elapsed"></strong>'}</div>
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
     <progress id="workout-progress" aria-label="Working sets completed" value="0"></progress>
-    <details id="workout-info" ${editing?'open':''}><summary>Session details <small>${friendlyDate(w.date)}</small></summary>
+    <details id="workout-info" ${editing || w.past?'open':''}><summary>Session details <small>${friendlyDate(w.date)}</small></summary>
       <label>Workout name<input value="${esc(w.name)}" onchange="db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
       <label class="date-picker">Workout date<input type="date" value="${w.date}" onchange="if(this.value){db.active.date=this.value;save();render()}"></label>
-      ${editing?`<label>Duration (minutes)<input type="number" min="0" value="${Math.round(w.duration/60)}" onchange="db.active.duration=Math.max(0,+this.value)*60;save()"></label>`:''}
+      ${editing || w.past?`<label>Duration (minutes)<input type="number" min="0" value="${Math.round(w.duration/60)}" onchange="db.active.duration=Math.max(0,+this.value)*60;save()"></label>`:''}
     </details>
     ${joinHTML(w.items,exerciseCard)}
     <button class="full" onclick="pickExercise()">+ Add exercise</button>
@@ -169,7 +169,7 @@ function toggleSet(i,j) {
     s.done=false;
     return showNotice('Check this set','Enter a weight of zero or more and a positive whole number of reps.');
   }
-  if (s.done && !editing && restTimerEnabled()) {
+  if (s.done && !editing && !w.past && restTimerEnabled()) {
     if (alertsEnabled()) prepareSound();
     const started=Date.now();
     db.timer={started,end:started+restSeconds(ex(item.id))*1000};
@@ -297,9 +297,10 @@ async function finish() {
   if (!w.items.some(x=>x.sets.some(valid))) return showNotice('No completed sets','Complete at least one set before saving your workout.');
   if (w.items.some(x=>x.sets.some(s=>!valid(s))) && !await showNotice('Save completed sets?','Unfinished sets will be left out of this workout.','Save workout')) return;
   w.items=w.items.map(x=>({...x,sets:x.sets.filter(valid)})).filter(x=>x.sets.length);
-  if (!editing) w.duration=Math.round((Date.now()-w.started)/1000);
+  if (!editing && !w.past) w.duration=Math.round((Date.now()-w.started)/1000);
   db.workouts=db.workouts.filter(x=>x.id!==w.id);
   delete w.editing;
+  delete w.past;
   db.workouts.push(w);
   month=w.date.slice(0,7);
   const celebrate=!editing && w.date===day();
