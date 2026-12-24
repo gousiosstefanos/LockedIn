@@ -55,7 +55,7 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 ## Data and backups
 
-The sync indicator opens Settings. If the device and cloud have both changed, export both versions before choosing one. Conflict resolution replaces a full version. Sign-out leaves the device copy in browser storage.
+Sync runs automatically when signed in and online. Tap the sync indicator to open **Settings → Account and sync** for manual sync, sign-out and recovery export. If the device and cloud have both changed, export both versions before choosing one. Conflict resolution replaces a full version. Sign-out leaves the device copy in browser storage.
 
 Export a private JSON backup regularly. Restoring replaces the local dataset, clears the rest timer and can sync to the cloud. CSV exports workout sets, including set type and RIR. The sound and vibration preference is local to the device.
 

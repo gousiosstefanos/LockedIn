@@ -32,7 +32,12 @@ function settings() {
   const routines=joinHTML(db.routines,(r,i)=>`<button class="list-item" onclick="routineEditor(${i})">
     ${esc(r.name)}<small>${r.ids.length} exercises ›</small></button>`);
   app.innerHTML=`<h1>Settings</h1>
-    <div id="account"></div>
+    ${window.lockedInCloud?`<section class="settings-group">
+      <details id="settings-account" ${keepOpen('settings-account')}>
+        <summary><h2>Account and sync</h2></summary>
+        <div id="account"></div>
+      </details>
+    </section>`:''}
     <section><h2>Rest timer</h2>
       <label class="check"><input type="checkbox" aria-controls="rest-options" ${restTimerEnabled()?'checked':''} onchange="setRestTimerEnabled(this.checked)"><strong>Enable rest timer</strong></label>
       <fieldset id="rest-options" aria-label="Rest timer options" ${restTimerEnabled()?'':'disabled'}>

@@ -315,8 +315,13 @@ async function run(browser) {
   await assertFit();
   await click('Settings');
   if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'settings.png'),fullPage:true});
+  assert.ok(await page.locator('#sync-now').isHidden());
+  await page.locator('#sync-status').click();
+  await page.getByText(/Your changes sync automatically/).waitFor();
+  await assertFit();
   await page.locator('#sync-now').click();
   await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
+  assert.ok(await page.locator('#sync-now').isVisible());
   assert.equal(row.data.workouts.length,2);
   assert.equal(row.data.measurements[0].v,32.5);
   await page.reload();
@@ -423,6 +428,7 @@ async function run(browser) {
   await click('Discard workout');
   await respond('Discard workout');
   await click('Settings');
+  await page.locator('#settings-account summary').click();
   await page.locator('#sync-now').click();
   await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
   row={data:{...legacy,body:[{date:'2025-01-03',v:75}]},updated_at:'2026-01-02T00:00:00Z'};

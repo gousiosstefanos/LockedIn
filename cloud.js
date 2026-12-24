@@ -143,7 +143,9 @@
     if(!configured){panel.innerHTML='<section class="cloud-login"><h2>Connect LockedIn</h2><p>Enter your project URL and publishable key in cloud-config.js, then refresh.</p></section>';return}if(stopped){panel.innerHTML='<section><p>Another tab changed LockedIn. Reload this tab before continuing.</p><button onclick="location.reload()">Reload</button></section>';return}if(!session){panel.innerHTML=`<section class="cloud-login"><h1>Welcome back.</h1><p class="muted">Sign in to your private training log.</p><form id="cloud-login"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="primary full" ${busy?'disabled':''}>${busy?'Signing in…':'Sign in'}</button></form><p class="cloud-error">${esc(message)}</p></section>`;panel.querySelector('form').onsubmit=login;return}
     const status=navigator.onLine ? message||'Checking cloud…' : 'Offline · changes saved on this device';
     const synced=navigator.onLine && !conflict && status.startsWith('Synced');
-    badge.textContent=conflict?'● Conflict':!navigator.onLine?'● Offline':busy?'● Syncing':synced?'● Synced':'● Pending';
+    const state=conflict?'Conflict':!navigator.onLine?'Offline':busy?'Syncing':synced?'Synced':status.startsWith('Not synced')?'Not synced':'Pending';
+    badge.textContent='● '+state;
+    badge.setAttribute('aria-label',state+' · Open account and sync');
     badge.classList.toggle('accent',synced);
     badge.title=status;
     const showStatus=!busy && !synced && navigator.onLine && status!=='Changes pending' && status!=='Checking cloud…';
@@ -162,12 +164,17 @@
     }
     const account=document.querySelector('#account');
     if(!account)return;
-    account.innerHTML=`<section><div class="between"><strong>Cloud sync</strong>
-      <small>${esc(session.user.email||'Signed in')}</small></div>
-      <p class="cloud-status" role="status">${esc(status)}</p>
-      <div class="cloud-actions"><button id="sync-now" ${busy?'disabled':''}>Sync now</button>
-        <button id="sign-out" ${busy?'disabled':''}>Sign out</button>
-        <button id="recover">Export recovery copy</button></div></section>`;
+    if(!account.hasChildNodes()) account.innerHTML=`<strong>${esc(session.user.email||'Signed in')}</strong>
+      <p class="muted">Your changes sync automatically across devices when you’re online.</p>
+      <p class="cloud-status" role="status"></p>
+      <div class="cloud-actions"><button id="sync-now">Sync now</button>
+        <button id="sign-out">Sign out</button>
+        <button id="recover">Export recovery copy</button></div>`;
+    const detail=account.querySelector('.cloud-status');
+    detail.hidden=!!conflict || showStatus;
+    detail.textContent=status;
+    account.querySelector('#sync-now').disabled=busy || !navigator.onLine || !!conflict;
+    account.querySelector('#sign-out').disabled=busy;
     account.querySelector('#sync-now').onclick=()=>sync();
     account.querySelector('#sign-out').onclick=logout;
     account.querySelector('#recover').onclick=()=>{
