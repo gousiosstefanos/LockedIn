@@ -148,8 +148,11 @@ function exerciseEditor(i=-1) {
   openEditor(i===-1?'Create exercise':'Edit exercise',`<form onsubmit="saveExercise(event,${i})">
     <label>Name<input name="name" value="${esc(e.name)}" required maxlength="100"></label>
     <label>Primary muscle<input name="muscle" value="${esc(e.muscle)}" required maxlength="80" placeholder="Chest"></label>
-    ${i<0?`<label>Load type<select name="kind"><option value="weight">External weight</option>
+    ${i<0?`<label>Load type<select name="kind" onchange="this.form.elements.bodyPercent.disabled=this.form.elements.bodyPercent.parentElement.hidden=this.value!=='bodyweight'"><option value="weight">External weight</option>
       <option value="bodyweight">Bodyweight + added kg</option></select></label>`:''}
+    <label ${e.kind==='bodyweight'?'':'hidden'}>Bodyweight lifted (%) for 1RM
+      <input name="bodyPercent" type="number" min="1" max="100" step="any" required value="${bodyPercent(e)}" ${e.kind==='bodyweight'?'':'disabled'}>
+      <small>Use 100 for pull-ups. For push-ups, enter the share you lift. Applies to all sessions.</small></label>
     <label>Workout category<select name="category" onchange="updateMemberships(this)">${categoryOptions(category(e))}</select></label>
     <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
       <label>Min reps<input name="min" type="number" min="1" required value="${e.min}"></label>
@@ -184,6 +187,7 @@ function saveExercise(event,i) {
   if (!isWeight(inc)||!Number.isFinite(+inc)||+inc<=0) return showNotice('Check exercise details','Enter a positive increment.');
   if (+f.get('min')>+f.get('max')) return showNotice('Check exercise details','Minimum reps cannot exceed maximum reps.');
   const e=db.exercises[i]||{id:uid(),kind:f.get('kind')};
+  if (e.kind==='bodyweight') e.bodyPercent=+f.get('bodyPercent');
   Object.assign(e,{name,muscle,category:f.get('category'),increment:+inc,sets:+f.get('sets'),
     min:+f.get('min'),max:+f.get('max'),customRest:f.get('restMode')==='custom',rest:f.has('rest')?+f.get('rest'):defaultRest()});
   if (i<0) {

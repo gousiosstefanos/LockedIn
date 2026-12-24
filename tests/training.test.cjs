@@ -7,8 +7,8 @@ const vm=require('node:vm');
 
 const source=fs.readFileSync(path.join(__dirname,'..','training.js'),'utf8');
 const model=vm.runInNewContext(source+
-  '\n({rows,volume,count,compareSets,recordLog,goalMet,plateau,percentage,normalizeWeight,isWeight,suggestion})',
-  {ex:id=>({kind:id==='pullup'?'bodyweight':'weight'})});
+  '\n({rows,volume,count,compareSets,recordLog,goalMet,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
+  {db:{body:[{date:'2026-03-01',v:90},{date:'2026-01-01',v:80}]},ex:id=>({kind:id==='pullup'?'bodyweight':'weight'})});
 const set=(kg,reps,warmup=false)=>({kg,reps,warmup,done:true});
 const workout=(id,sets,exercise='row')=>({id,items:[{id:exercise,sets}]});
 const at60=(...values)=>values.map(n=>set(60,n));
@@ -64,4 +64,28 @@ test('progression prompts only appear when the full target has been met',()=>{
   assert.equal(model.suggestion(e,at60(8,7,8)),'');
   assert.equal(model.suggestion(e,at60(8,8)),'');
   assert.match(model.suggestion(e,at60(8,8,8)),/61[.,]25 kg/);
+  e.kind='bodyweight';
+  assert.match(model.suggestion(e,[set(0,8),set(0,8),set(0,8)]),/added weight 1[.,]25 kg/);
+  assert.equal(model.suggestion(e,[set(0,8),set(0,8),set(5,8)]),'');
+});
+test('added 1RM uses only the latest measurement through the session date',()=>{
+  const e={kind:'bodyweight'};
+  const estimate=(date,kg=10,reps=10)=>model.sessionStrength([set(kg,reps)],e,date);
+  assert.ok(Number.isNaN(estimate('2025-12-31')));
+  assert.equal(estimate('2026-01-01'),40);
+  assert.equal(estimate('2026-02-01'),40);
+  assert.equal(estimate('2026-03-01',0),30);
+  assert.equal(estimate('2026-03-01',10,1),10);
+  e.bodyPercent=75;
+  assert.equal(estimate('2026-02-01',0),20);
+});
+test('first measured workout establishes the strength baseline',()=>{
+  const sessions=['2025-12-31','2026-01-02','2026-03-01'].map((date,i)=>({
+    ...workout(i,[set(0,6),set(30,10,true)],'pullup'),date
+  }));
+  const log=model.recordLog(sessions);
+  assert.equal(log.get(1).length,0);
+  assert.equal(log.get(2)[0].key,'strength');
+  assert.equal(log.get(2)[0].previous,16);
+  assert.equal(log.get(2)[0].value,18);
 });

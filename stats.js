@@ -149,8 +149,12 @@ function exerciseProgress() {
   selected=e.id;
   const all=ordered().filter(w=>rows(w,e.id).length);
   const recent=all.filter(w=>period==='all'||w.date>=cutoff(+period));
-  if (e.kind==='bodyweight' && metric==='strength') metric='reps';
-  const points=recent.map(w=>({d:w.date,v:measures[metric](rows(w,e.id))}));
+  const body=e.kind==='bodyweight';
+  const labels=body?{...metricNames,strength:'Estimated 1RM (added kg)'}:metricNames;
+  const estimates=new Map(all.map(w=>[w,sessionStrength(rows(w,e.id),e,w.date)]));
+  const available=[...estimates.values()].filter(Number.isFinite);
+  const points=recent.map(w=>({d:w.date,v:metric==='strength'?estimates.get(w):measures[metric](rows(w,e.id))}))
+    .filter(p=>Number.isFinite(p.v));
   const change=points.length>1?percentage(points.at(-1).v,points[0].v):'—';
   const allSets=all.flatMap(w=>rows(w,e.id));
   const options=(list,value)=>joinHTML(list,([v,n])=>`<option value="${v}" ${value===v?'selected':''}>${n}</option>`);
@@ -158,19 +162,20 @@ function exerciseProgress() {
       ${joinHTML(choices,x=>`<option value="${x.id}" ${x===e?'selected':''}>${esc(x.name)}${x.deleted?' (deleted)':''}</option>`)}</select></label>
     <div class="row">
       <label>Period<select onchange="period=this.value;render()">${options([['30','30 days'],['90','90 days'],['180','6 months'],['365','1 year'],['all','All time']],period)}</select></label>
-      <label>Metric<select onchange="metric=this.value;render()">${options(Object.entries(metricNames).filter(([k])=>e.kind!=='bodyweight'||k!=='strength'),metric)}</select></label>
+      <label>Metric<select onchange="metric=this.value;render()">${options(Object.entries(labels),metric)}</select></label>
     </div>
     ${e.deleted?'':`<button class="list-item" onclick="goalEditor('${e.id}')">${e.goal?'Goal · '+goalLabel(e.goal):'+ Set training goal'}
       <small>${goalMet(e.goal,allSets)?'Reached ✓':'›'}</small></button>`}
     ${plateau(all.map(w=>rows(w,e.id)))?'<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>':''}
-    <section><small>Change from first to latest session in period</small><div class="metric">${change}</div>${graph(points,unit(metric))}</section>
+    ${body && available.length<all.length?'<p class="notice">Log bodyweight in Statistics → Body on or before the workout date to calculate estimated 1RM. Sessions without a measurement are skipped for 1RM.</p>':''}
+    <section><small>Change from first to latest available session in period</small><div class="metric">${change}</div>${graph(points,unit(metric))}</section>
     <div class="tiles">
       ${tile('All-time heaviest',fmt(measures.weight(allSets))+' kg')}
       ${tile('All-time most reps',fmt(measures.reps(allSets)))}
-      ${tile('Estimated 1RM',e.kind==='bodyweight'?'N/A':fmt(measures.strength(allSets))+' kg')}
+      ${tile(labels.strength,available.length?fmt(Math.max(...available))+' kg':'—')}
       ${tile('Sessions',all.length)}
     </div>
-    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley. Bodyweight exercises use added kg.</p>
+    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley.${body?' It uses '+bodyPercent(e)+'% of your latest bodyweight on or before each workout plus added weight, then shows only the extra kg. Volume counts added kg only.':''}</p>
     <h2>Session records</h2>${joinHTML(recent.reverse(),w=>`<section>
       <div class="between"><strong>${friendlyDate(w.date)}</strong><small>${esc(w.name)}</small></div>
       ${labelSets(rows(w,e.id))}<small>${esc(w.items.find(x=>x.id===e.id).note)}</small></section>`)}`;

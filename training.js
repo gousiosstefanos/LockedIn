@@ -12,9 +12,22 @@ const totalLoad = sets => sets.reduce((n,s) => n + s.kg * s.reps, 0);
 const volume = w => w.items.reduce((n,x) => n + totalLoad(x.sets.filter(working)), 0);
 const count = w => w.items.reduce((n,x) => n + x.sets.filter(working).length, 0);
 const best=(sets,fn)=>sets.length?Math.max(...sets.map(fn)):NaN;
-const strength=s=>+s.reps===1?+s.kg:+s.kg*(1+(+s.reps)/30);
+const bodyPercent=e=>e.bodyPercent>0 && e.bodyPercent<=100 ? +e.bodyPercent : 100;
+function sessionStrength(sets,e,date) {
+  let base=0;
+  if (e.kind==='bodyweight') {
+    let latest;
+    for (const entry of db.body) {
+      if (entry.date<=date && (!latest || entry.date>latest.date)) latest=entry;
+    }
+    if (!latest) return NaN;
+    base=latest.v*bodyPercent(e)/100;
+  }
+  // Epley on the combined load, expressed as extra kg above the body load.
+  return best(sets,s=>+s.reps===1 ? +s.kg : (+s.kg+base)*(1+s.reps/30)-base);
+}
 const measures = {
-  strength: s => best(s,strength),
+  strength: sessionStrength,
   weight: s => best(s,x => +x.kg),
   reps: s => best(s,x => +x.reps),
   total: totalReps,
@@ -48,9 +61,9 @@ function recordLog(workouts) {
       const e = ex(item.id), prior = highs.get(item.id);
       const next = {...prior};
       for (const key of ['weight','reps','volume','strength']) {
-        if (key === 'strength' && e.kind === 'bodyweight') continue;
-        const value = measures[key](sets);
-        if (prior && value > prior[key] + 1e-8) {
+        const value = measures[key](sets,e,w.date);
+        if (!Number.isFinite(value)) continue;
+        if (prior?.[key] != null && value > prior[key] + 1e-8) {
           records.push({id:item.id,key,value,previous:prior[key]});
         }
         next[key] = Math.max(value,prior?.[key] ?? 0);
@@ -63,7 +76,8 @@ function recordLog(workouts) {
 }
 
 function recordText(record) {
-  return `${metricNames[record.key]} · ${fmt(record.value)} ${unit(record.key)}`;
+  const added=record.key==='strength' && ex(record.id).kind==='bodyweight';
+  return `${metricNames[record.key]} · ${fmt(record.value)} ${added?'kg added':unit(record.key)}`;
 }
 
 const sameLoads = (a,b) => a.length === b.length && a.every((s,i) => +s.kg === +b[i].kg);
@@ -94,7 +108,8 @@ function plateau(sessions) {
 }
 
 function suggestion(e,old) {
-  if (e.kind === 'bodyweight' || old.length < e.sets ||
+  if (old.length < e.sets ||
       !old.every(s => +s.kg === +old[0].kg && +s.reps >= e.max)) return '';
-  return `Target reached last time · Next weight ${fmt(+old[0].kg + e.increment)} kg`;
+  const next=fmt(+old[0].kg + e.increment);
+  return `Target reached last time · ${e.kind==='bodyweight'?'Next added weight':'Next weight'} ${next} kg`;
 }

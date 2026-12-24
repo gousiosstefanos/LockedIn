@@ -45,7 +45,9 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 - Completed warm-ups appear in History and exports. Only working sets count toward progression, volume, goals and records. Older sets without a warm-up flag count as working sets.
 - Equal loads and set counts are compared using total reps. With equal reps, a consistent change in load is compared directly. Mixed changes are marked “Changed”. Session volume is compared with the last workout from the same routine with matching exercises and working-set counts.
-- Each exercise's first session establishes a baseline. Later sessions can set separate records for max weight, max reps in a set, external volume and estimated 1RM. Max weight and reps can come from different sets. Estimated 1RM uses Epley except for single reps and is omitted for bodyweight exercises.
+- Each exercise's first session establishes a baseline. Later sessions can set separate records for max weight, max reps in a set, external volume and estimated 1RM. Max weight and reps can come from different sets. Estimated 1RM uses Epley except for single reps.
+- For bodyweight exercises, log your weight under **Statistics → Body**. Each session uses the latest measurement on or before its date. The estimate uses the selected percentage of bodyweight (default 100%) plus added kg, then subtracts the bodyweight portion to show extra kg. Changing the percentage recalculates all sessions. The first session with a measurement establishes the 1RM baseline.
+- Added-weight suggestions work without measurements. Reach the rep target on every working set at the same load and complete at least the prescribed number of sets to see the next suggested load.
 - A training goal requires both weight and reps in a single working set. Saved history counts. A possible plateau means the last four sessions used the same sequence of weights and none of the last three beat the first session's total reps.
 - In Settings, create routines, reorder exercises and search the exercise library by name or muscle. Deleting a library exercise removes it from routines but keeps its saved history and any active session.
 
