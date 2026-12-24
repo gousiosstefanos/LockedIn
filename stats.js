@@ -29,7 +29,8 @@ function openSummary(id) {
   render();
   window.scrollTo(0,0);
 }
-const volumeNotice='<p class="notice">Incomplete volume includes only added kg for exercises with no bodyweight logged. Add a measurement in Statistics → Body dated on or before the workout.</p>';
+const bodyweightHint='In <strong>Statistics → Body</strong>, log your weight for the workout date or an earlier date.';
+const volumeNotice=`<p class="notice"><strong>Volume is incomplete.</strong> Without your bodyweight, we can only count the extra weight you lifted.<br>${bodyweightHint}</p>`;
 function summary() {
   const w=db.workouts.find(x=>x.id===summaryId);
   const past=ordered().filter(x=>before(x,w));
@@ -174,7 +175,7 @@ function exerciseProgress() {
     ${e.deleted?'':`<button class="list-item" onclick="goalEditor('${e.id}')">${e.goal?'Goal · '+goalLabel(e.goal):'+ Set training goal'}
       <small>${goalMet(e.goal,allSets)?'Reached ✓':'›'}</small></button>`}
     ${plateau(all.map(w=>rows(w,e.id)))?'<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>':''}
-    ${body && available.length<all.length?'<p class="notice">Log bodyweight in Statistics → Body on or before the workout date. Sessions without a measurement count only added kg in totals and are excluded from volume and 1RM trends and records.</p>':''}
+    ${body && available.length<all.length?`<p class="notice"><strong>Some workouts are missing your bodyweight.</strong> They don’t count toward volume or 1RM charts and records.<br>${bodyweightHint}</p>`:''}
     <section><small>Change from first to latest available session in period</small><div class="metric">${change}</div>${graph(points,unit(metric))}</section>
     <div class="tiles">
       ${tile('All-time heaviest',fmt(measures.weight(allSets))+' kg')}
