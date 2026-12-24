@@ -9,20 +9,38 @@ const working = s => valid(s) && !s.warmup;
 const rows = (w,id) => w?.items.find(x => x.id === id)?.sets.filter(working) || [];
 const totalReps = sets => sets.reduce((n,s) => n + +s.reps, 0);
 const totalLoad = sets => sets.reduce((n,s) => n + s.kg * s.reps, 0);
-const volume = w => w.items.reduce((n,x) => n + totalLoad(x.sets.filter(working)), 0);
 const count = w => w.items.reduce((n,x) => n + x.sets.filter(working).length, 0);
 const best=(sets,fn)=>sets.length?Math.max(...sets.map(fn)):NaN;
 const bodyPercent=e=>e.bodyPercent>0 && e.bodyPercent<=100 ? +e.bodyPercent : 100;
-function sessionStrength(sets,e,date) {
-  let base=0;
-  if (e.kind==='bodyweight') {
-    let latest;
-    for (const entry of db.body) {
-      if (entry.date<=date && (!latest || entry.date>latest.date)) latest=entry;
-    }
-    if (!latest) return NaN;
-    base=latest.v*bodyPercent(e)/100;
+function bodyLoad(e,date) {
+  if (e.kind!=='bodyweight') return 0;
+  let latest;
+  for (const entry of db.body) {
+    if (entry.date<=date && (!latest || entry.date>latest.date)) latest=entry;
   }
+  return latest ? latest.v*bodyPercent(e)/100 : NaN;
+}
+// Only complete values are comparable for records and trends.
+function sessionVolume(sets,e,date) {
+  return totalLoad(sets)+bodyLoad(e,date)*totalReps(sets);
+}
+function volumeTotals(workouts) {
+  let kg=0,incomplete=false;
+  for (const w of workouts) for (const item of w.items) {
+    const sets=item.sets.filter(working);
+    if (!sets.length) continue;
+    const value=sessionVolume(sets,ex(item.id),w.date);
+    if (Number.isFinite(value)) kg+=value;
+    else {
+      kg+=totalLoad(sets);
+      incomplete=true;
+    }
+  }
+  return {kg,incomplete};
+}
+const volumeLabel=total=>fmt(total.kg)+' kg'+(total.incomplete?' (incomplete)':'');
+function sessionStrength(sets,e,date) {
+  const base=bodyLoad(e,date);
   // Epley on the combined load, expressed as extra kg above the body load.
   return best(sets,s=>+s.reps===1 ? +s.kg : (+s.kg+base)*(1+s.reps/30)-base);
 }
@@ -31,7 +49,7 @@ const measures = {
   weight: s => best(s,x => +x.kg),
   reps: s => best(s,x => +x.reps),
   total: totalReps,
-  volume: totalLoad,
+  volume: sessionVolume,
   sets: s => s.length
 };
 const metricNames = {

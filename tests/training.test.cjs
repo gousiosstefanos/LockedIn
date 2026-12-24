@@ -7,7 +7,7 @@ const vm=require('node:vm');
 
 const source=fs.readFileSync(path.join(__dirname,'..','training.js'),'utf8');
 const model=vm.runInNewContext(source+
-  '\n({rows,volume,count,compareSets,recordLog,goalMet,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
+  '\n({rows,volumeTotals,volumeLabel,sessionVolume,count,compareSets,recordLog,goalMet,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
   {db:{body:[{date:'2026-03-01',v:90},{date:'2026-01-01',v:80}]},ex:id=>({kind:id==='pullup'?'bodyweight':'weight'})});
 const set=(kg,reps,warmup=false)=>({kg,reps,warmup,done:true});
 const workout=(id,sets,exercise='row')=>({id,items:[{id:exercise,sets}]});
@@ -15,7 +15,7 @@ const at60=(...values)=>values.map(n=>set(60,n));
 
 test('legacy sets count, warm-ups and incomplete sets stay out of working data',()=>{
   const w=workout('1',[set(100,30,true),{kg:'7.5',reps:'8',done:true},{kg:25,reps:9,done:false}]);
-  assert.equal(model.volume(w),60);
+  assert.equal(model.volumeTotals([w]).kg,60);
   assert.equal(model.count(w),1);
   assert.equal(model.rows(w,'row').length,1);
   assert.equal(model.goalMet({kg:80,reps:5},model.rows(w,'row')),false);
@@ -28,7 +28,7 @@ test('more total reps is progress even when max load, reps and strength are unch
   const changes=model.compareSets(now,old);
   assert.equal(changes.status,'Improved');
   assert.match(changes.text,/\+2 reps/);
-  assert.equal(model.percentage(model.volume(b),model.volume(a)),'+'+Number(9.09).toLocaleString()+'%');
+  assert.equal(model.percentage(model.volumeTotals([b]).kg,model.volumeTotals([a]).kg),'+'+Number(9.09).toLocaleString()+'%');
   const log=model.recordLog([a,b]);
   assert.equal(log.get('a').length,0);
   assert.equal(log.get('b').length,1);
@@ -39,7 +39,7 @@ test('more total reps is progress even when max load, reps and strength are unch
   assert.equal(model.compareSets([set(62,8)],at60(8)).status,'Improved');
   assert.equal(model.compareSets(now,[]).status,'New');
 });
-test('records use working sets and distinguish rep, weight, external volume and estimated strength',()=>{
+test('records use working sets and distinguish rep, weight, volume and estimated strength',()=>{
   const log=model.recordLog([workout(1,[set(20,6),set(100,12,true)]),workout(2,[set(22.5,8)]),
     workout(3,[set(0,5)],'pullup'),workout(4,[set(0,6)],'pullup')]);
   assert.deepEqual(Array.from(log.get(2),r=>r.key),['weight','reps','volume','strength']);
@@ -85,7 +85,24 @@ test('first measured workout establishes the strength baseline',()=>{
   }));
   const log=model.recordLog(sessions);
   assert.equal(log.get(1).length,0);
-  assert.equal(log.get(2)[0].key,'strength');
-  assert.equal(log.get(2)[0].previous,16);
-  assert.equal(log.get(2)[0].value,18);
+  assert.deepEqual(Array.from(log.get(2),r=>[r.key,r.previous,r.value]),[
+    ['volume',480,540],['strength',16,18]
+  ]);
+});
+test('volume combines dated body load and added kg while squats stay external',()=>{
+  const mixed={date:'2026-02-01',items:[
+    {id:'pullup',sets:[set(0,10),set('10',10),set(20,5,true),{kg:10,reps:5,done:false}]},
+    {id:'squat',sets:[set(100,10)]}
+  ]};
+  const later={...workout(2,[set(0,10)],'pullup'),date:'2026-03-01'};
+  assert.equal(model.volumeTotals([mixed]).kg,2700);
+  assert.equal(model.volumeTotals([mixed,later]).kg,3600);
+  assert.equal(model.volumeTotals([mixed,later]).incomplete,false);
+  assert.equal(model.sessionVolume([set(5,10)],{kind:'bodyweight',bodyPercent:75},mixed.date),650);
+});
+test('missing measurements preserve known kg and flag only incomplete working volume',()=>{
+  const w={...workout(1,[set(10,8)],'pullup'),date:'2025-12-01'};
+  assert.equal(model.volumeLabel(model.volumeTotals([w])),'80 kg (incomplete)');
+  w.items[0].sets[0].warmup=true;
+  assert.equal(model.volumeTotals([w]).incomplete,false);
 });

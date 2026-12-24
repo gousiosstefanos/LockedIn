@@ -29,6 +29,7 @@ function openSummary(id) {
   render();
   window.scrollTo(0,0);
 }
+const volumeNotice='<p class="notice">Incomplete volume includes only added kg for exercises with no bodyweight logged. Add a measurement in Statistics → Body dated on or before the workout.</p>';
 function summary() {
   const w=db.workouts.find(x=>x.id===summaryId);
   const past=ordered().filter(x=>before(x,w));
@@ -36,10 +37,13 @@ function summary() {
   const prior=past.slice().reverse().find(x=>x.routineId===w.routineId &&
     x.items.length===w.items.length && w.items.every(item=>
       rows(x,item.id).length===item.sets.filter(working).length));
+  const total=volumeTotals([w]),last=prior && volumeTotals([prior]);
   const comparisons=w.items.filter(x=>x.sets.some(working)).map(x=>{
     const e=ex(x.id),sets=x.sets.filter(working),p=previous(x.id,w),old=rows(p,x.id);
     const change=compareSets(sets,old);
-    return {e,sets,p,old,...change};
+    const nowKg=sessionVolume(sets,e,w.date),oldKg=p && sessionVolume(old,e,p.date);
+    const delta=oldKg>0 && Number.isFinite(nowKg)?percentage(nowKg,oldKg):'';
+    return {e,sets,p,old,delta,...change};
   });
   const targets=comparisons.filter(({e,sets})=>goalMet(e.goal,sets) &&
     !past.some(x=>goalMet(e.goal,rows(x,e.id))));
@@ -47,8 +51,9 @@ function summary() {
   app.innerHTML=`<section class="summary">
     <strong class="eyebrow">Workout complete</strong><h1>${esc(w.name)}</h1>
     <p>${friendlyDate(w.date)} · ${Math.round(w.duration/60)} min · ${setCount(count(w),true)}</p>
-    <div class="metric">${fmt(volume(w))} kg</div><small>External volume</small>
-    ${prior && volume(prior)>0?`<p>${percentage(volume(w),volume(prior))} vs matching session · ${friendlyDate(prior.date)}</p>`:''}
+    <div class="metric">${fmt(total.kg)} kg</div><small>Training volume</small>
+    ${total.incomplete?volumeNotice:''}
+    ${last && !last.incomplete && !total.incomplete && last.kg>0?`<p>${percentage(total.kg,last.kg)} vs matching session · ${friendlyDate(prior.date)}</p>`:''}
     <div class="badges">${joinHTML(statuses,status=>{
       const n=comparisons.filter(x=>x.status===status).length;
       return n?`<span>${n} ${status.toLowerCase()}</span>`:'';
@@ -57,10 +62,10 @@ function summary() {
     ${records.length?`<section><h2 class="accent">${records.length} personal record${records.length===1?'':'s'}</h2>
       ${joinHTML(records,r=>`<p><strong>${esc(ex(r.id).name)}</strong><br>${recordText(r)} <small>from ${fmt(r.previous)}</small></p>`)}</section>`:''}
     <h2>Exercise comparison</h2>
-    ${joinHTML(comparisons,({e,sets,p,old,status,text})=>`<section>
+    ${joinHTML(comparisons,({e,sets,p,old,delta,status,text})=>`<section>
       <div class="between"><strong>${esc(e.name)}</strong><small class="${status==='Improved'?'accent':''}">${status}</small></div>
       <p>${text}</p>
-      <small>${totalReps(sets)} total reps${p?' · vs '+friendlyDate(p.date):''}${totalLoad(old)>0?' · Volume '+percentage(totalLoad(sets),totalLoad(old)):''}</small>
+      <small>${totalReps(sets)} total reps${p?' · vs '+friendlyDate(p.date):''}${delta?' · Volume '+delta:''}</small>
       <details><summary>Sets</summary>${labelSets(sets)}${old.length?'<p class="muted">Previous</p>'+labelSets(old):''}</details>
     </section>`)||'<p class="muted">Warm-ups saved. No working sets to compare.</p>'}
     <button class="primary full" onclick="changeTab('History')">Done</button>`;
@@ -73,6 +78,7 @@ function statistics() {
 function overview() {
   const all=ordered().filter(w=>w.date<=day());
   const week=all.filter(w=>w.date>=cutoff(7));
+  const weekly=volumeTotals(week);
   const muscles=new Map(),records=recordLog(all);
   const recent=week.flatMap(w=>records.get(w.id));
   for (const w of week) for (const x of w.items) {
@@ -96,12 +102,13 @@ function overview() {
   return `<p class="muted">Last 7 days · Working sets only</p>
     <div class="tiles">
       ${tile('Workouts',week.length)}
-      ${tile('External volume',fmt(week.reduce((n,w)=>n+volume(w),0))+' kg')}
+      ${tile('Training volume',fmt(weekly.kg)+' kg')}
       ${tile('New records',recent.length)}
       ${tile('Weekly training streak',streak+' wk')}
       ${tile('Training time',Math.round(week.reduce((n,w)=>n+w.duration,0)/60)+' min')}
       ${tile('Working sets',week.reduce((n,w)=>n+count(w),0))}
     </div>
+    ${weekly.incomplete?volumeNotice:''}
     ${recent.length?`<section><details><summary>Personal records <small>${recent.length}</small></summary>
       ${joinHTML(recent,r=>`<p>${esc(ex(r.id).name)}<br><small>${recordText(r)}</small></p>`)}</details></section>`:''}
     <section><div class="between"><h2>Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
@@ -153,7 +160,7 @@ function exerciseProgress() {
   const labels=body?{...metricNames,strength:'Estimated 1RM (added kg)'}:metricNames;
   const estimates=new Map(all.map(w=>[w,sessionStrength(rows(w,e.id),e,w.date)]));
   const available=[...estimates.values()].filter(Number.isFinite);
-  const points=recent.map(w=>({d:w.date,v:metric==='strength'?estimates.get(w):measures[metric](rows(w,e.id))}))
+  const points=recent.map(w=>({d:w.date,v:metric==='strength'?estimates.get(w):measures[metric](rows(w,e.id),e,w.date)}))
     .filter(p=>Number.isFinite(p.v));
   const change=points.length>1?percentage(points.at(-1).v,points[0].v):'—';
   const allSets=all.flatMap(w=>rows(w,e.id));
@@ -167,7 +174,7 @@ function exerciseProgress() {
     ${e.deleted?'':`<button class="list-item" onclick="goalEditor('${e.id}')">${e.goal?'Goal · '+goalLabel(e.goal):'+ Set training goal'}
       <small>${goalMet(e.goal,allSets)?'Reached ✓':'›'}</small></button>`}
     ${plateau(all.map(w=>rows(w,e.id)))?'<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>':''}
-    ${body && available.length<all.length?'<p class="notice">Log bodyweight in Statistics → Body on or before the workout date to calculate estimated 1RM. Sessions without a measurement are skipped for 1RM.</p>':''}
+    ${body && available.length<all.length?'<p class="notice">Log bodyweight in Statistics → Body on or before the workout date. Sessions without a measurement count only added kg in totals and are excluded from volume and 1RM trends and records.</p>':''}
     <section><small>Change from first to latest available session in period</small><div class="metric">${change}</div>${graph(points,unit(metric))}</section>
     <div class="tiles">
       ${tile('All-time heaviest',fmt(measures.weight(allSets))+' kg')}
@@ -175,7 +182,7 @@ function exerciseProgress() {
       ${tile(labels.strength,available.length?fmt(Math.max(...available))+' kg':'—')}
       ${tile('Sessions',all.length)}
     </div>
-    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley.${body?' It uses '+bodyPercent(e)+'% of your latest bodyweight on or before each workout plus added weight, then shows only the extra kg. Volume counts added kg only.':''}</p>
+    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley.${body?' Volume and 1RM use '+bodyPercent(e)+'% of your latest bodyweight on or before each workout plus added weight. The 1RM shows only the extra kg.':''}</p>
     <h2>Session records</h2>${joinHTML(recent.reverse(),w=>`<section>
       <div class="between"><strong>${friendlyDate(w.date)}</strong><small>${esc(w.name)}</small></div>
       ${labelSets(rows(w,e.id))}<small>${esc(w.items.find(x=>x.id===e.id).note)}</small></section>`)}`;

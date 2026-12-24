@@ -150,7 +150,7 @@ function exerciseEditor(i=-1) {
     <label>Primary muscle<input name="muscle" value="${esc(e.muscle)}" required maxlength="80" placeholder="Chest"></label>
     ${i<0?`<label>Load type<select name="kind" onchange="this.form.elements.bodyPercent.disabled=this.form.elements.bodyPercent.parentElement.hidden=this.value!=='bodyweight'"><option value="weight">External weight</option>
       <option value="bodyweight">Bodyweight + added kg</option></select></label>`:''}
-    <label ${e.kind==='bodyweight'?'':'hidden'}>Bodyweight lifted (%) for 1RM
+    <label ${e.kind==='bodyweight'?'':'hidden'}>Bodyweight lifted (%) for volume and 1RM
       <input name="bodyPercent" type="number" min="1" max="100" step="any" required value="${bodyPercent(e)}" ${e.kind==='bodyweight'?'':'disabled'}>
       <small>Use 100 for pull-ups. For push-ups, enter the share you lift. Applies to all sessions.</small></label>
     <label>Workout category<select name="category" onchange="updateMemberships(this)">${categoryOptions(category(e))}</select></label>

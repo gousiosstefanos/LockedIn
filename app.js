@@ -129,7 +129,7 @@ function showHistory() {
       <summary>
         <span class="history-overview">
           <span class="between"><strong>${esc(w.name)}</strong><small>${friendlyDate(w.date)}</small></span>
-          <small>${setCount(count(w),true)} · ${fmt(volume(w))} kg · ${Math.round(w.duration/60)} min</small>
+          <small>${setCount(count(w),true)} · ${volumeLabel(volumeTotals([w]))} · ${Math.round(w.duration/60)} min</small>
         </span>
       </summary>
       ${joinHTML(w.items,x=>`<details><summary>${esc(ex(x.id)?.name)}<small>${setCount(x.sets.length)}</small></summary>

@@ -63,7 +63,7 @@ function updateTotals() {
   progress.value=completed;
   progress.setAttribute('aria-valuetext',`${completed} of ${total} working sets completed`);
   document.querySelector('#exercise-count').textContent=`${items.filter(complete).length}/${items.length} ${items.length===1?'exercise':'exercises'}`;
-  el.textContent=`${setCount(completed,true)} · ${fmt(volume(db.active))} kg`;
+  el.textContent=`${setCount(completed,true)} · ${volumeLabel(volumeTotals([db.active]))}`;
 }
 function exerciseCard(item,i) {
   const w=db.active,e=ex(item.id),open=expanded===item.id;
