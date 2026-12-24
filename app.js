@@ -152,7 +152,7 @@ function showHistory() {
   const trained=new Set(db.workouts.map(w=>w.date));
   app.innerHTML=`<h1>History</h1>
     <section><button id="history-month" class="between full" aria-haspopup="dialog" onclick="pickHistoryMonth()">
-      <small>Calendar month</small><span>${calendarMonths[mo-1]} ${yr} ⌄</span></button>
+      <small>Calendar month</small><span>${calendarMonths[mo-1]} ${yr}</span></button>
     <div class="calendar">${joinHTML([...'MTWTFSS'],d=>`<small>${d}</small>`)}${'<span></span>'.repeat(start)}
     ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>`<span class="${trained.has(month+'-'+String(d).padStart(2,'0'))?'trained':''}">${d}</span>`)}</div></section>
     <button class="full" onclick="if(db.active)showNotice('Workout in progress','Finish the active workout first.');else start('custom',true)">+ Log a past workout</button>
