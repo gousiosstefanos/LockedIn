@@ -76,12 +76,33 @@ function statistics() {
     `<button aria-pressed="${statsPage===key}" onclick="statsPage='${key}';render()">${key}</button>`)}</div>
     ${statsPage==='Overview'?overview():statsPage==='Exercise'?exerciseProgress():bodyProgress()}`;
 }
+const bestDate=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+function personalBests(highs,since) {
+  const exercises=Array.from(highs.keys(),ex).sort((a,b)=>a.name.localeCompare(b.name));
+  const isNew=record=>record?.improved && record.date>=since;
+  const badge='<small class="record-badge">NEW</small>';
+  return `<section class="personal-bests"><h2>All-time personal bests</h2>
+    ${joinHTML(exercises,e=>{
+      const bests=highs.get(e.id);
+      const labels=e.kind==='bodyweight'?{...metricNames,weight:'Max added weight',strength:'Est. 1RM (added)'}:metricNames;
+      return `<details><summary><strong>${esc(e.name)}${e.deleted?' (deleted)':''}</strong>
+        ${Object.values(bests).some(isNew)?badge:''}</summary>
+        ${joinHTML(recordKeys,key=>{
+          const r=bests[key];
+          return `<div class="between best-row"><span>${labels[key]} ${isNew(r)?badge:''}</span>
+            ${r?`<div><strong>${fmt(r.value)} ${unit(key)}</strong>
+              <time datetime="${r.date}">${bestDate.format(new Date(r.date))}</time></div>`:'<small>Needs bodyweight</small>'}</div>`;
+        })}
+      </details>`;
+    })||'<p class="muted">Complete a working set to see your first personal best.</p>'}
+  </section>`;
+}
 function overview() {
   const all=ordered().filter(w=>w.date<=day());
-  const week=all.filter(w=>w.date>=cutoff(7));
+  const since=cutoff(7),week=all.filter(w=>w.date>=since);
   const weekly=volumeTotals(week);
-  const muscles=new Map(),records=recordLog(all);
-  const recent=week.flatMap(w=>records.get(w.id));
+  const muscles=new Map(),{log,highs}=recordHistory(all);
+  const recentCount=week.reduce((n,w)=>n+log.get(w.id).length,0);
   for (const w of week) for (const x of w.items) {
     const m=ex(x.id).muscle,n=x.sets.filter(working).length;
     if (n) muscles.set(m,(muscles.get(m)||0)+n);
@@ -104,14 +125,13 @@ function overview() {
     <div class="tiles">
       ${tile('Workouts',week.length)}
       ${tile('Training volume',fmt(weekly.kg)+' kg')}
-      ${tile('New records',recent.length)}
+      ${tile('New records',recentCount)}
       ${tile('Weekly training streak',streak+' wk')}
       ${tile('Training time',Math.round(week.reduce((n,w)=>n+w.duration,0)/60)+' min')}
       ${tile('Working sets',week.reduce((n,w)=>n+count(w),0))}
     </div>
     ${weekly.incomplete?volumeNotice:''}
-    ${recent.length?`<section><details><summary>Personal records <small>${recent.length}</small></summary>
-      ${joinHTML(recent,r=>`<p>${esc(ex(r.id).name)}<br><small>${recordText(r)}</small></p>`)}</details></section>`:''}
+    ${personalBests(highs,since)}
     <section><div class="between"><h2>Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
       ${joinHTML(goals,e=>`<button class="list-item" onclick="goalEditor('${e.id}')">
         <span>${esc(e.name)}<small>${goalLabel(e.goal)}</small></span>

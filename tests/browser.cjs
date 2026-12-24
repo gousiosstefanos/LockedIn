@@ -291,6 +291,13 @@ async function run(browser) {
   await click('Statistics');
   await click('Overview');
   await page.getByText('Reached ✓').waitFor();
+  const bests=page.locator('.personal-bests details').filter({hasText:'Seated rows'});
+  await bests.locator('summary .record-badge').waitFor();
+  await bests.locator('summary').click();
+  assert.equal(await bests.locator('time').count(),4);
+  assert.match(await bests.innerText(),/9 reps/);
+  assert.equal(await bests.locator('.best-row .record-badge').count(),3);
+  await assertFit();
   if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'overview.png'),fullPage:true});
   await click('Exercise');
   await page.locator('#app select').first().selectOption('e1');

@@ -84,6 +84,13 @@ summary, button.list-item {width:100%; min-height:48px; text-align:left; padding
 summary::after {content:'+'; color:var(--muted)}
 details[open]>summary::after {content:'−'}
 summary small {margin-left:auto}
+.personal-bests details {margin:0}
+.personal-bests details[open] {padding-bottom:10px}
+.personal-bests details[open]>summary .record-badge {display:none}
+.record-badge {display:inline-block; padding:2px 6px; border-radius:5px; background:#303921; color:var(--lime); font-size:11px; font-weight:700; letter-spacing:.04em}
+.best-row {border-top:1px solid var(--line); padding:9px 0; font-size:14px}
+.best-row>div {text-align:right; font-variant-numeric:tabular-nums}
+.best-row time {display:block; color:var(--muted); font-size:12px}
 summary::-webkit-details-marker {display:none}
 details {margin:6px 0}
 .list-item+.list-item, details+details {border-top:1px solid var(--line); border-radius:0}

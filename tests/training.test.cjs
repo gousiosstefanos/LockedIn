@@ -7,11 +7,34 @@ const vm=require('node:vm');
 
 const source=fs.readFileSync(path.join(__dirname,'..','training.js'),'utf8');
 const model=vm.runInNewContext(source+
-  '\n({rows,volumeTotals,volumeLabel,sessionVolume,count,compareSets,recordLog,goalMet,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
+  '\n({rows,volumeTotals,volumeLabel,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
   {db:{body:[{date:'2026-03-01',v:90},{date:'2026-01-01',v:80}]},ex:id=>({kind:id==='pullup'?'bodyweight':'weight'})});
 const set=(kg,reps,warmup=false)=>({kg,reps,warmup,done:true});
 const workout=(id,sets,exercise='row')=>({id,items:[{id:exercise,sets}]});
 const at60=(...values)=>values.map(n=>set(60,n));
+
+test('all-time bests keep first dates on ties and only improvements count as new',()=>{
+  const sessions=[at60(10,10),[set(70,8)],[set(70,8),set(90,20,true)]]
+    .map((sets,i)=>({...workout(i,sets),date:'2026-03-0'+(i+1)}));
+  const {log,highs}=model.recordHistory(sessions);
+  const bests=highs.get('row');
+  assert.equal(bests.weight.value,70);
+  assert.equal(bests.weight.date,'2026-03-02');
+  assert.equal(bests.weight.improved,true);
+  assert.equal(bests.strength.date,'2026-03-02');
+  assert.equal(bests.reps.date,'2026-03-01');
+  assert.equal(bests.volume.value,1200);
+  assert.equal(bests.volume.improved,false);
+  assert.deepEqual(Array.from(log.values(),records=>records.length),[0,2,0]);
+});
+test('unweighted sets keep zero added kg and reps when bodyweight is missing',()=>{
+  const w={...workout(1,[set(0,8)],'pullup'),date:'2025-01-01'};
+  const bests=model.recordHistory([w]).highs.get('pullup');
+  assert.equal(bests.weight.value,0);
+  assert.equal(bests.reps.value,8);
+  assert.equal(bests.volume,undefined);
+  assert.equal(bests.strength,undefined);
+});
 
 test('legacy sets count, warm-ups and incomplete sets stay out of working data',()=>{
   const w=workout('1',[set(100,30,true),{kg:'7.5',reps:'8',done:true},{kg:25,reps:9,done:false}]);

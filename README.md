@@ -41,7 +41,7 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 ## Reading progress
 
-**Statistics → Overview** shows the last seven days, weekly streak, personal records, goals, possible plateaus and sets by primary muscle. **Exercise** includes charts and session records. **Body** tracks bodyweight in kilograms and arm, chest, waist and thigh measurements in centimetres.
+**Statistics → Overview** shows the last seven days, weekly streak, all-time personal bests, goals, possible plateaus and sets by primary muscle. Expand an exercise to see each best and the date you first achieved it. NEW highlights bests improved in the last seven days. The weekly counter counts each improvement, even if you broke the same record twice. **Exercise** includes charts and session records. **Body** tracks bodyweight in kilograms and arm, chest, waist and thigh measurements in centimetres.
 
 - Completed warm-ups appear in History and exports. Only working sets count toward progression, volume, goals and records. Older sets without a warm-up flag count as working sets.
 - Equal loads and set counts are compared using total reps. With equal reps, a consistent change in load is compared directly. Mixed changes are marked “Changed”. Session volume is compared with the last workout from the same routine with matching exercises and working-set counts.

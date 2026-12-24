@@ -68,30 +68,30 @@ function before(w,current) {
     (w.date === current.date && w.started < current.started));
 }
 
-// Keep one running best per exercise and metric. First sessions establish a baseline.
-function recordLog(workouts) {
+const recordKeys=['weight','reps','volume','strength'];
+// Read sessions in date order. Ties keep the first date a best was achieved.
+function recordHistory(workouts) {
   const highs = new Map(), log = new Map();
   for (const w of workouts) {
     const records = [];
     for (const item of w.items) {
       const sets = item.sets.filter(working);
       if (!sets.length) continue;
-      const e = ex(item.id), prior = highs.get(item.id);
-      const next = {...prior};
-      for (const key of ['weight','reps','volume','strength']) {
+      const e = ex(item.id), bests = highs.get(item.id) || {};
+      for (const key of recordKeys) {
         const value = measures[key](sets,e,w.date);
-        if (!Number.isFinite(value)) continue;
-        if (prior?.[key] != null && value > prior[key] + 1e-8) {
-          records.push({id:item.id,key,value,previous:prior[key]});
-        }
-        next[key] = Math.max(value,prior?.[key] ?? 0);
+        const prior=bests[key];
+        if (!Number.isFinite(value) || (prior && value <= prior.value + 1e-8)) continue;
+        bests[key]={value,date:w.date,improved:!!prior};
+        if (prior) records.push({id:item.id,key,value,previous:prior.value});
       }
-      highs.set(item.id,next);
+      highs.set(item.id,bests);
     }
     log.set(w.id,records);
   }
-  return log;
+  return {log,highs};
 }
+const recordLog=workouts=>recordHistory(workouts).log;
 
 function recordText(record) {
   const added=record.key==='strength' && ex(record.id).kind==='bodyweight';
