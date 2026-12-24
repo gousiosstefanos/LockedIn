@@ -127,7 +127,9 @@ async function run(browser) {
         const actions=editor.querySelector('.dialog-actions');
         const save=actions.firstElementChild;
         const initial=save.getBoundingClientRect().bottom;
+        if(getComputedStyle(editor).scrollbarWidth!=='none') throw Error('Editor scrollbar is visible');
         editor.scrollTop=editor.scrollHeight;
+        if(editor.scrollHeight>editor.clientHeight && !editor.scrollTop) throw Error('Editor cannot scroll');
         const last=actions.previousElementSibling.getBoundingClientRect();
         const button=save.getBoundingClientRect();
         const bottom=editor.getBoundingClientRect().bottom-editor.clientTop;

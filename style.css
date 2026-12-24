@@ -11,9 +11,9 @@
   font: 16px/1.4 system-ui, sans-serif;
   scroll-padding: 14px 0 var(--bottom-space);
 }
-html {overflow-x:clip; overscroll-behavior:none; scrollbar-width:none}
-html::-webkit-scrollbar {display:none}
-* {box-sizing:border-box; touch-action:pan-y}
+html {overflow-x:clip; overscroll-behavior:none}
+*::-webkit-scrollbar {display:none; width:0; height:0}
+* {box-sizing:border-box; touch-action:pan-y; scrollbar-width:none}
 [hidden] {display:none!important}
 body {margin:0 auto; max-width:760px; overflow-wrap:anywhere}
 header, .between, .list-item, summary, .card-title, #toast {
