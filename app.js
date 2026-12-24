@@ -42,7 +42,7 @@ function friendlyDate(date,today=day()) {
   const name=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+month-1];
   return +dayOfMonth+' '+name+(year===today.slice(0,4)?'':' '+year);
 }
-const ordered=()=>[...db.workouts].sort((a,b)=>a.date.localeCompare(b.date)||a.started-b.started);
+const ordered=(workouts=db.workouts)=>[...workouts].sort((a,b)=>a.date.localeCompare(b.date)||a.started-b.started);
 const previous=(id,w)=>ordered().reverse().find(x=>before(x,w) && rows(x,id).length);
 // Categories are independent of muscle labels and can be overridden in Settings.
 function category(e){if(['upper','lower','both'].includes(e.category))return e.category;const m=e.muscle.trim().toLowerCase();if(/^(quads|quadriceps|hamstrings|glutes|calves|abs|abdominals|core|legs|hip abductors|hip adductors|adductors|abductors)$/.test(m))return 'lower';if(/^(back|chest|shoulders|delts|biceps|triceps|forearms|traps|lats|arms|pecs)$/.test(m))return 'upper';const memberships=db.routines.filter(r=>r.ids.includes(e.id)).map(r=>r.id);return memberships.includes('upper')&&memberships.includes('lower')?'both':memberships.includes('upper')?'upper':memberships.includes('lower')?'lower':'unclassified'}
@@ -143,20 +143,60 @@ function pickHistoryMonth() {
     document.querySelector('#history-month').focus({preventScroll:true});
   };
 }
+function logPastWorkout(date) {
+  if(db.active) return showNotice('Workout in progress','Finish the active workout first.');
+  start('custom',true,date);
+}
+function openHistoryDay(date) {
+  const cards=app.querySelectorAll(`.history-card[data-date="${date}"] > details`);
+  if(!cards.length) return logPastWorkout(date);
+  for(const card of cards) card.open=true;
+  cards[0].querySelector('summary').focus({preventScroll:true});
+  cards[0].scrollIntoView({block:'start'});
+}
+function enableMonthSwipe(calendar) {
+  let origin;
+  calendar.ontouchstart=event=>{
+    origin=event.touches.length===1 ? event.touches[0] : null;
+  };
+  calendar.ontouchcancel=()=>{origin=null};
+  calendar.ontouchend=event=>{
+    if(!origin) return;
+    const end=event.changedTouches[0],dx=end.clientX-origin.clientX,dy=end.clientY-origin.clientY;
+    origin=null;
+    if(Math.abs(dx)<50 || Math.abs(dx)<1.5*Math.abs(dy)) return;
+    event.preventDefault();
+    const next=new Date(month+'-01T00:00:00Z');
+    next.setUTCMonth(next.getUTCMonth()+(dx<0?1:-1));
+    if(next.getUTCFullYear()<1 || next.getUTCFullYear()>9999) return;
+    month=next.toISOString().slice(0,7);
+    showHistory();
+  };
+}
 function showHistory() {
   const [yr,mo]=month.split('-').map(Number);
   const first=new Date(month+'-01T00:00:00Z');
   const start=(first.getUTCDay()+6)%7;
   first.setUTCMonth(mo,0);
   const days=first.getUTCDate();
-  const trained=new Set(db.workouts.map(w=>w.date));
+  const today=day(),current=today.slice(0,7);
+  const workouts=ordered(db.workouts.filter(w=>w.date.startsWith(month+'-'))).reverse();
+  const trained=new Set(workouts.map(w=>w.date));
   app.innerHTML=`<h1>History</h1>
     <section><button id="history-month" class="between full" aria-haspopup="dialog" onclick="pickHistoryMonth()">
       <small>Calendar month</small><span>${calendarMonths[mo-1]} ${yr}</span></button>
     <div class="calendar">${joinHTML([...'MTWTFSS'],d=>`<small>${d}</small>`)}${'<span></span>'.repeat(start)}
-    ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>`<span class="${trained.has(month+'-'+String(d).padStart(2,'0'))?'trained':''}">${d}</span>`)}</div></section>
-    <button class="full" onclick="if(db.active)showNotice('Workout in progress','Finish the active workout first.');else start('custom',true)">+ Log a past workout</button>
-    ${joinHTML(ordered().reverse(),w=>`<section class="history-card">
+    ${joinHTML(Array.from({length:days},(_,i)=>i+1),d=>{
+      const date=month+'-'+String(d).padStart(2,'0'),logged=trained.has(date);
+      const action=logged?'View workouts':date<=today?'Log workout':'Future date';
+      return `<button class="${logged?'trained':''}" aria-label="${action}, ${d} ${calendarMonths[mo-1]} ${yr}"
+        ${date===today?'aria-current="date"':''} ${!logged && date>today?'disabled':''}
+        onclick="openHistoryDay('${date}')">${d}</button>`;
+    })}</div>
+    <div class="between month-total"><strong>${workouts.length} workout${workouts.length===1?'':'s'}</strong>
+      ${month!==current?`<button class="plain compact accent" onclick="month=day().slice(0,7);showHistory()">This month</button>`:''}</div></section>
+    <button class="full" onclick="logPastWorkout()">+ Log a past workout</button>
+    ${joinHTML(workouts,w=>`<section class="history-card" data-date="${w.date}">
       <details ${openWorkouts.has(w.id)?'open':''} ontoggle="this.open?openWorkouts.add('${w.id}'):openWorkouts.delete('${w.id}')">
       <summary>
         <span class="history-overview">
@@ -169,7 +209,8 @@ function showHistory() {
       <div class="row"><button onclick="openSummary('${w.id}')">Summary</button>
       <button onclick="editWorkout('${w.id}')">Edit</button><button class="danger" onclick="deleteWorkout('${w.id}')">Delete</button></div>
       </details>
-    </section>`)||'<p class="muted">Your completed workouts will appear here.</p>'}`;
+    </section>`)||'<p class="muted">No workouts logged for this month.</p>'}`;
+  enableMonthSwipe(app.querySelector('.calendar'));
 }
 function editWorkout(id) {
   if (db.active) return showNotice('Workout in progress','Finish the active workout first.');

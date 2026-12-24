@@ -37,7 +37,7 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 - Enter a weight with a comma or a dot, or use the minus and plus buttons for the exercise's configured increment. For pull-ups, enter only added weight and use zero for unweighted sets.
 - Tap a set number to change its type, record optional reps in reserve (RIR) from 0 to 10, or remove it. Undo is available briefly after removal. Use **+ Warm-up** to insert a warm-up before the working sets.
 - **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. **More** moves or removes an exercise.
-- Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. To enter a past session, select **Log a past workout** in History and change its date.
+- Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. History shows the selected month's workouts and count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Tap an empty date through today to log a workout for that day. Use **Log a past workout** to add another session on a day you already trained.
 
 ## Reading progress
 

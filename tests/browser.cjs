@@ -360,7 +360,7 @@ async function run(browser) {
   await assertFit();
   await click('✓ Apply');
   assert.match(await monthButton.innerText(),/February 2024/);
-  assert.equal(await calendar.locator('span').last().innerText(),'29');
+  assert.equal(await calendar.locator('button').last().innerText(),'29');
   await monthButton.click();
   await click('Previous year');
   await click('March');
@@ -368,10 +368,46 @@ async function run(browser) {
   assert.match(await monthButton.innerText(),/February 2024/);
   const logs=page.locator('.history-card > details');
   const headers=page.locator('.history-card > details > summary');
+  assert.equal(await logs.count(),0);
+  assert.equal(await page.locator('.month-total strong').innerText(),'0 workouts');
+  const touch=await page.context().newCDPSession(page);
+  async function swipeCalendar(direction) {
+    const box=await calendar.boundingBox();
+    const send=(type,offset)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[
+      {x:box.x+box.width*(0.5+direction*offset),y:box.y+box.height/2}
+    ]});
+    await send('touchStart',-0.25);
+    await send('touchMove',0);
+    await send('touchMove',0.25);
+    await send('touchEnd',0);
+    // Let Chrome finish the swipe before dispatching a separate touch gesture.
+    await page.waitForTimeout(300);
+  }
+  await swipeCalendar(1);
+  await monthButton.filter({hasText:'January 2024'}).waitFor();
+  await swipeCalendar(-1);
+  await monthButton.filter({hasText:'February 2024'}).waitFor();
+  await calendar.getByText('29',{exact:true}).tap();
+  assert.equal(await page.getByLabel('Workout date').inputValue(),'2024-02-29');
+  const draft=(await data()).active;
+  await click('History');
+  await calendar.getByText('28',{exact:true}).tap();
+  await page.getByText('Workout in progress',{exact:true}).waitFor();
+  await respond('OK');
+  assert.deepEqual((await data()).active,draft);
+  await click('Workout');
+  await click('Discard workout');
+  await respond('Discard workout');
+  await click('History');
+  await click('This month');
+  assert.equal(await monthButton.innerText(),originalMonth);
+  assert.equal(await page.locator('.month-total strong').innerText(),'2 workouts');
   assert.equal(await logs.count(),2);
   assert.equal(await page.locator('.history-card > details[open]').count(),0);
   assert.match(await headers.first().innerText(),/working sets.*kg.*min/i);
-  await headers.first().click();
+  await calendar.locator('.trained').tap();
+  assert.equal(await page.locator('.history-card > details[open]').count(),2);
+  await headers.last().click();
   await logs.first().locator('details summary').first().click();
   assert.ok(await logs.first().locator('.logged-set').first().isVisible());
   await headers.last().click();

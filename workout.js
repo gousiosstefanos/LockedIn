@@ -8,10 +8,10 @@ function resetWorkoutView() {
   notesOpen.clear();
 }
 function newItem(id,w){const e=ex(id),p=previous(id,w),old=p?rows(p,id):[];return{id,note:'',sets:Array.from({length:e.sets},(_,i)=>({kg:old[i]?.kg??(e.kind==='bodyweight'?'0':''),reps:old[i]?.reps??String(e.min),done:false}))}}
-function start(id,past=false) {
+function start(id,past=false,date=day()) {
   if (db.active) return;
   const r=db.routines.find(r=>r.id===id);
-  const w={id:uid(),name:r?.name||'Custom workout',routineId:r?.id||'custom',date:day(),started:Date.now(),duration:0,items:[]};
+  const w={id:uid(),name:r?.name||'Custom workout',routineId:r?.id||'custom',date,started:Date.now(),duration:0,items:[]};
   w.items=(r?.ids||[]).filter(id=>allowed(ex(id),w.routineId) && !ex(id).deleted).map(id=>newItem(id,w));
   db.active=w;
   resetWorkoutView();
@@ -301,6 +301,7 @@ async function finish() {
   db.workouts=db.workouts.filter(x=>x.id!==w.id);
   delete w.editing;
   db.workouts.push(w);
+  month=w.date.slice(0,7);
   const celebrate=!editing && w.date===day();
   editing=null;
   db.active=null;
