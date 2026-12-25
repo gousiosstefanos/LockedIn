@@ -33,7 +33,7 @@ function workout() {
           <button class="primary full" onclick="start('${r.id}')">Start workout</button></section>`;
       })}
       <button class="full" onclick="start('custom')">+ Empty workout</button>
-      <button class="plain full" onclick="changeTab('Settings');routineEditor()">+ Create routine</button>`;
+      <button class="full" style="margin-top:12px" onclick="changeTab('Settings');routineEditor()">+ Create routine</button>`;
     return;
   }
   if (expanded===null) expanded=(w.items.find(x=>!complete(x)) || w.items[0])?.id || '';
