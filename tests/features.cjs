@@ -164,6 +164,7 @@ const assert = require('node:assert/strict');
     await p.getByText('Sets by muscle', { exact: true }).first().waitFor();
     const overview = await p.innerText('#app');
     const order = [
+      'Training summary',
       'Weekly training streak',
       'LockedIn Coach',
       'Training goals',
@@ -178,12 +179,15 @@ const assert = require('node:assert/strict');
     }
     await fit();
     assert.equal(await p.locator('.monthly-report').count(), 0);
+    const training = p.getByRole('region', { name: 'Training summary' });
     for (const period of ['Week', 'Year', 'Month']) {
-      await click(period);
+      await training.getByRole('button', { name: period, exact: true }).click();
+      assert.equal(await training.locator('#report-date').count(), 1);
+      assert.doesNotMatch(await training.innerText(), /LockedIn Coach|Training goals/);
       assert.equal(await p.locator('.overview-report details').count(), 0);
       const content = await p.innerText('#app');
       assert.doesNotMatch(content, /Save report image/);
-      assert.equal(await p.locator('.overview-report .metric').count(), 6);
+      assert.equal(await training.locator('.metric').count(), 6);
       assert.doesNotMatch(content, /Activity calendar/);
       assert.ok(content.indexOf('Sets by muscle') > content.indexOf('Latest personal bests'), period);
     }

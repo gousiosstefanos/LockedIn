@@ -222,6 +222,33 @@ nav button {
   min-height: 40px;
 }
 
+.overview-report {
+  background: #15161a;
+  border-color: var(--line);
+  padding: clamp(10px, 3vw, 15px);
+}
+.overview-report h2 {
+  margin-bottom: 2px;
+}
+.overview-report .tiles {
+  margin-bottom: 0;
+  gap: 8px;
+}
+.overview-report .tiles section {
+  padding: clamp(8px, 2.5vw, 14px);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.overview-report .metric {
+  font-size: clamp(19px, 5.6vw, 24px);
+}
+@media (min-width: 560px) {
+  .overview-report .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .summary-period {
   display: flex;
   gap: clamp(12px, 5vw, 32px);
