@@ -222,13 +222,6 @@ nav button {
   min-height: 40px;
 }
 
-.overview-report details {
-  border-block: 1px solid var(--line);
-  font-size: 14px;
-}
-.overview-report details[open] {
-  padding-bottom: 14px;
-}
 .summary-period {
   display: flex;
   gap: clamp(12px, 5vw, 32px);

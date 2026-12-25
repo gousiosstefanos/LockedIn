@@ -53,33 +53,6 @@ function activity(all) {
  <div class="heatmap" role="img" aria-label="${yearCount} workouts during ${activityYear}">${cells}</div>
  <small>Green = one session · Lime = two or more</small></section>`;
 }
-function periodData(entries, log) {
-  const total = volumeTotals(entries),
-    muscles = [...muscleCounts(entries)].sort((a, b) => b[1] - a[1]);
-  let best;
-  for (const e of db.exercises) {
-    const values = entries
-      .map((w) => {
-        const sets = rows(w, e.id);
-        return sets.length ? sessionStrength(sets, e, w.date) : NaN;
-      })
-      .filter(Number.isFinite);
-    if (values.length < 2 || values[0] <= 0) continue;
-    const delta = (100 * (values.at(-1) - values[0])) / values[0];
-    if (delta > 0 && (!best || delta > best.delta)) best = { name: e.name, delta };
-  }
-  const minutes = Math.round(sumBy(entries, (w) => w.duration) / 60);
-  return {
-    n: entries.length,
-    minutes,
-    total,
-    prs: sumBy(entries, (w) => log.get(w.id).length),
-    best,
-    top: muscles[0],
-    average: averageDuration(entries),
-    timedCount: entries.filter((w) => w.duration > 0).length,
-  };
-}
 function weekLabel(start) {
   const end = shiftDate(start, 6);
   const label = new Date(start).toLocaleDateString('en-GB', {
@@ -100,9 +73,6 @@ function summaryRange(today) {
       end: start === weekStart(today) ? today : shiftDate(start, 6),
       previous,
       label: weekLabel(start),
-      comparison: weekLabel(previous),
-      kind: 'Weekly',
-      key: 'week-' + start,
     };
   }
   if (summaryPeriod === 'month') {
@@ -116,9 +86,6 @@ function summaryRange(today) {
       end: month === today.slice(0, 7) ? today : last.toISOString().slice(0, 10),
       previous: previous + '-01',
       label: monthName(month),
-      comparison: monthName(previous),
-      kind: 'Monthly',
-      key: month,
     };
   }
   const year = anchor.slice(0, 4);
@@ -127,9 +94,6 @@ function summaryRange(today) {
     end: today.startsWith(year) ? today : year + '-12-31',
     previous: String(+year - 1).padStart(4, '0') + '-01-01',
     label: year,
-    comparison: String(+year - 1),
-    kind: 'Yearly',
-    key: year,
   };
 }
 function streakAt(all, end) {
@@ -142,53 +106,6 @@ function streakAt(all, end) {
     monday = shiftDate(monday, -7);
   }
   return streak;
-}
-function reportDetails(all, log = recordLog(all)) {
-  const range = summaryRange(day());
-  const { start, end, previous } = range;
-  const entries = all.filter((w) => w.date >= start && w.date <= end);
-  const data = periodData(entries, log);
-  const prev = periodData(
-    all.filter((w) => w.date >= previous && w.date < start),
-    log
-  );
-  const target = db.weekTarget || 3;
-  const lastSunday = shiftDate(weekStart(day()), -1);
-  let totalWeeks = 0,
-    onTarget = 0;
-  for (
-    let sunday = shiftDate(weekStart(start), 6);
-    sunday <= end && sunday <= lastSunday;
-    sunday = shiftDate(sunday, 7)
-  ) {
-    const monday = shiftDate(sunday, -6);
-    if (all.filter((w) => w.date >= monday && w.date <= sunday).length >= target) onTarget++;
-    totalWeeks++;
-  }
-  const stats = [
-    ['Workouts', fmt(data.n)],
-    ['Training volume', volumeLabel(data.total)],
-    ['New records', fmt(data.prs)],
-    ['Weekly training streak', streakAt(all, end) + ' wk'],
-    ['Training time', durationText(data.minutes)],
-    ['Working sets', fmt(sumBy(entries, count))],
-  ];
-  const highlights = [];
-  if (data.top) highlights.push(['Most trained', data.top[0], setCount(data.top[1])]);
-  if (data.best)
-    highlights.push(['Best estimated 1RM gain', data.best.name, signed(data.best.delta) + '%']);
-  const changes = [
-    ['Workouts', signed(data.n - prev.n)],
-    ['Time', signed(data.minutes - prev.minutes) + ' min'],
-  ];
-  if (prev.total.kg && !prev.total.incomplete && !data.total.incomplete)
-    changes.push(['Volume', percentage(data.total.kg, prev.total.kg)]);
-  const notes = [];
-  if (data.timedCount === 1) notes.push('Time logged for 1 workout');
-  else if (data.timedCount)
-    notes.push(durationText(data.average) + ' avg. across ' + data.timedCount + ' workouts');
-  if (totalWeeks) notes.push(onTarget + ' of ' + totalWeeks + ' weeks at ' + target + '+ workouts');
-  return { stats, highlights, changes, notes, range, incomplete: data.total.incomplete };
 }
 function durationText(minutes) {
   const hours = Math.floor(minutes / 60),
@@ -248,7 +165,18 @@ function pickReportDate() {
   };
 }
 function overviewReport(all, log) {
-  const { stats, range, highlights, notes, changes, incomplete } = reportDetails(all, log);
+  const range = summaryRange(day());
+  const entries = all.filter((w) => w.date >= range.start && w.date <= range.end);
+  const total = volumeTotals(entries);
+  const minutes = Math.round(sumBy(entries, (w) => w.duration) / 60);
+  const stats = [
+    ['Workouts', fmt(entries.length)],
+    ['Training volume', volumeLabel(total)],
+    ['New records', fmt(sumBy(entries, (w) => log.get(w.id).length))],
+    ['Weekly training streak', streakAt(all, range.end) + ' wk'],
+    ['Training time', durationText(minutes)],
+    ['Working sets', fmt(sumBy(entries, count))],
+  ];
   const labels = { week: 'Week', month: 'Month', year: 'Year' };
   const current = range.end === day();
   return `<div class="overview-report">
@@ -260,62 +188,6 @@ function overviewReport(all, log) {
  <button aria-label="Next ${summaryPeriod}" onclick="moveReport(1)" ${current ? 'disabled' : ''}>›</button>
  </div>
  <div class="tiles">${joinHTML(stats, ([name, value]) => tile(name, value))}</div>
- ${incomplete ? volumeNotice : ''}
- <details ${app.querySelector('.overview-report details')?.open ? 'open' : ''}><summary>Report details</summary>
- ${joinHTML(highlights, ([label, name, value]) => `<p><small>${label}</small><br>${esc(name)} · ${value}</p>`)}
- ${joinHTML(notes, (n) => '<p class="muted">' + n + '</p>')}
- <p><small>Compared with ${range.comparison}</small><br>
- ${changes.map(([name, value]) => name + ' ' + value).join(' · ')}</p>
- <button class="full" onclick="downloadReport()">Save report image</button>
- </details></div>`;
-}
-function downloadReport() {
-  const { stats, highlights, changes, notes, range } = reportDetails(completedLog());
-  const canvas = document.createElement('canvas'),
-    ctx = canvas.getContext('2d');
-  canvas.width = 1080;
-  canvas.height = 1350;
-  const lime = '#c6fa54',
-    muted = '#b6bac5';
-  function panel(x, y, w, h, color, r = 32) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    ctx.fill();
-  }
-  function text(value, x, y, size, color = '#fafafa', weight = 700, width = 930, align = 'left') {
-    ctx.fillStyle = color;
-    ctx.font = weight + ' ' + size + 'px system-ui';
-    ctx.textAlign = align;
-    ctx.fillText(value, x, y, width);
-  }
-  panel(0, 0, 1080, 1350, '#101114', 0);
-  text('LockedIn.', 64, 91, 46, lime);
-  text(range.kind.toUpperCase() + ' REPORT', 1016, 87, 26, muted, 600, 400, 'right');
-  text(range.label, 64, 215, range.kind === 'Weekly' ? 62 : 90);
-  stats.forEach(([label, value], i) => {
-    const x = 64 + 322 * (i % 3),
-      y = 272 + 211 * Math.floor(i / 3);
-    panel(x, y, 308, 194, '#1c1d22');
-    text(value, x + 22, y + 96, 52, lime, 700, 264);
-    text(label, x + 22, y + 147, 27, muted, 500, 264);
-  });
-  text(notes.join('  ·  '), 64, 755, 30, muted, 500, 952);
-  highlights.forEach(([label, name, value], i) => {
-    const y = 808 + i * 132;
-    panel(64, y, 952, 116, '#1c1d22');
-    text(label, 94, y + 42, 27, muted, 500);
-    text(name, 94, y + 91, 39, '#fafafa', 700, 610);
-    text(value, 984, y + 78, 40, lime, 700, 245, 'right');
-  });
-  text('Compared with ' + range.comparison, 64, 1155, 32, muted, 500);
-  changes.forEach(([label, value], i) => {
-    const x = 64 + 322 * i;
-    text(label, x, 1224, 29, muted, 500);
-    text(value, x, 1283, 44, value.startsWith('+') ? lime : '#fafafa', 700, 300);
-  });
-  const a = document.createElement('a');
-  a.download = 'LockedIn-' + range.key + '.png';
-  a.href = canvas.toDataURL();
-  a.click();
+ ${total.incomplete ? volumeNotice : ''}
+ </div>`;
 }

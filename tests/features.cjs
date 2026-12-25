@@ -181,18 +181,14 @@ const assert = require('node:assert/strict');
     assert.equal(await p.locator('.monthly-report').count(), 0);
     for (const period of ['Week', 'Year', 'Month']) {
       await click(period);
+      assert.equal(await p.locator('.overview-report details').count(), 0);
       const content = await p.innerText('#app');
+      assert.doesNotMatch(content, /Save report image/);
+      assert.equal(await p.locator('.overview-report .metric').count(), 6);
       assert.ok(content.indexOf('Sets by muscle') > content.indexOf('Activity calendar'), period);
     }
     assert.equal(await p.locator('.overview-report .metric').first().innerText(), '2');
     assert.match(await p.locator('#report-date').innerText(), /[A-Za-z]+ \d{4}/);
-    const details = p.locator('.overview-report details');
-    assert.equal(await details.evaluate((el) => el.open), false);
-    await details.locator('summary').click();
-    assert.match(await details.innerText(), /Compared with/);
-    const report = p.waitForEvent('download');
-    await click('Save report image');
-    assert.match((await report).suggestedFilename(), /LockedIn-\d{4}-\d{2}\.png$/);
     await click('Week');
     await click('Workout');
     await click('Start workout');
@@ -323,11 +319,6 @@ const assert = require('node:assert/strict');
     await click('Next year');
     await click('Today');
     assert.ok(await p.getByRole('button', { name: 'Next year' }).isDisabled());
-    await details.evaluate((el) => (el.open = true));
-    assert.match(await details.innerText(), /Compared with 2024/);
-    const yearly = p.waitForEvent('download');
-    await click('Save report image');
-    assert.equal((await yearly).suggestedFilename(), 'LockedIn-2025.png');
     await click('Week');
     assert.equal(await summary.first().innerText(), '1');
     await ev(() => {
