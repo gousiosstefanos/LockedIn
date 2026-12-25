@@ -211,28 +211,3 @@ function goalLog() {
         '</details>'
     : '';
 }
-function eventsFor(all, log) {
-  const events = [];
-  all.forEach((w, i) => {
-    if ([1, 10, 25, 50, 100].includes(i + 1) || (i + 1) % 100 === 0)
-      events.push({ date: w.date, text: i === 0 ? 'First workout' : i + 1 + ' workouts logged' });
-    for (const record of log.get(w.id))
-      events.push({ date: w.date, text: ex(record.id).name + ' · ' + recordText(record) });
-  });
-  for (const goal of [
-    ...(db.goalHistory || []),
-    ...db.exercises
-      .filter((e) => e.goal)
-      .map((e) => ({ ...e.goal, id: e.id, reached: goalAchieved(e) })),
-  ]) {
-    if (goal.reached)
-      events.push({ date: goal.reached, text: 'Goal · ' + ex(goal.id).name + ' · ' + goalLabel(goal) });
-  }
-  return events.sort((a, b) => b.date.localeCompare(a.date));
-}
-let eventLimit = 12;
-function timeline(all, log) {
-  const events = eventsFor(all, log);
-  return `<section><details id="timeline" ${app.querySelector('#timeline')?.open ? 'open' : ''}><summary>Progress timeline</summary>${joinHTML(events.slice(0, eventLimit), (v) => '<p><small>' + friendlyDate(v.date) + '</small><br>' + esc(v.text) + '</p>') || '<small>Your first workout will appear here.</small>'}
- ${events.length > eventLimit ? '<button class="full" onclick="eventLimit+=20;render()">Show earlier milestones</button>' : ''}</details></section>`;
-}

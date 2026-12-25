@@ -176,10 +176,6 @@ nav button {
 #notice-message {
   white-space: pre-line;
 }
-#timeline p {
-  border-left: 2px solid #799e44;
-  padding-left: 12px;
-}
 @media (max-width: 380px) {
   .sets small {
     font-size: 11px;

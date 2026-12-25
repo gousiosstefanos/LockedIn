@@ -197,6 +197,7 @@ function overview() {
     </div>
     ${weekly.incomplete ? volumeNotice : ''}
 
+    ${coach(all)}
     <section><div class="between"><h2>Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
       ${
         joinHTML(goals, (e) =>
@@ -208,6 +209,8 @@ function overview() {
         ) || '<p class="muted">Pick a weight and reps to hit in one working set.</p>'
       }
     ${goalLog()}</section>
+    ${musclePanel(all)}
+    ${failureOverview(all)}
     ${
       week.some((w) => log.get(w.id).length)
         ? '<section><h2>Recent records</h2>' +
@@ -222,7 +225,8 @@ function overview() {
           '</section>'
         : ''
     }
-    ${musclePanel(all)}
+    <div class="between"><h2>Records</h2><button class="compact" onclick="showAllBests=!showAllBests;render()">${showAllBests ? 'Show recent' : 'View all records'}</button></div>
+    ${personalBests(showAllBests ? highs : new Map([...highs].sort((a, b) => latestBest(b) - latestBest(a)).slice(0, 3)), since)}
     ${
       stalled.length
         ? `<section><h2>Possible plateaus</h2>
@@ -231,10 +235,7 @@ function overview() {
     </section>`
         : ''
     }
-    ${coach(all)}
-    <div class="between"><h2>Records</h2><button class="compact" onclick="showAllBests=!showAllBests;render()">${showAllBests ? 'Show recent' : 'View all records'}</button></div>
-    ${personalBests(showAllBests ? highs : new Map([...highs].sort((a, b) => latestBest(b) - latestBest(a)).slice(0, 3)), since)}
-    ${failureOverview(all)}${activity(all)}${monthlyReport(all, log)}${timeline(all, log)}`;
+    ${activity(all)}${monthlyReport(all, log)}`;
 }
 
 function goalEditor(id) {

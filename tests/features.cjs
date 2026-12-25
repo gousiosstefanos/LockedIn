@@ -161,7 +161,25 @@ const assert = require('node:assert/strict');
     await p.locator('.progress-chart circle').first().click();
     assert.match(await p.innerText('.chart-detail'), /42 s/);
     await click('Overview');
-    await p.locator('#timeline summary').click();
+    assert.equal(await p.locator('#timeline').count(), 0);
+    await p.locator('.heatmap').waitFor();
+    const overview = await p.innerText('#app');
+    const order = [
+      'Weekly training streak',
+      'LockedIn Coach',
+      'Training goals',
+      'Sets by muscle',
+      'Failure training',
+      'Latest personal bests',
+      'Training consistency',
+      'Monthly report',
+    ];
+    let previous = -1;
+    for (const heading of order) {
+      const current = overview.indexOf(heading);
+      assert.ok(current > previous, heading);
+      previous = current;
+    }
     await fit();
     const report = p.waitForEvent('download');
     await click('Save report image');
