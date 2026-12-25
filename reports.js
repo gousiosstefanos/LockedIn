@@ -10,12 +10,19 @@ function activity(all) {
   const counts = new Map();
   const monthly = Array(12).fill(0);
   let yearCount = 0;
+  let firstWorkout;
+  const today = day();
   for (const { date } of all) {
     if (!date.startsWith(activityYear + '-')) continue;
+    if (!firstWorkout || date < firstWorkout) firstWorkout = date;
     yearCount++;
     counts.set(date, (counts.get(date) || 0) + 1);
     monthly[Number(date.slice(5, 7)) - 1]++;
   }
+  const through = today.startsWith(activityYear + '-') ? today : activityYear + '-12-31';
+  // Count both endpoints and avoid projecting a full week's pace from just a few days.
+  const days = firstWorkout ? (Date.parse(through) - Date.parse(firstWorkout)) / 86400000 + 1 : 0;
+  const weeklyAverage = yearCount / Math.max(1, days / 7);
   const peak = Math.max(...monthly);
   const busiest = calendarMonths.filter((_, i) => peak && monthly[i] === peak);
   const monthLabel =
@@ -38,8 +45,8 @@ function activity(all) {
  <label>Activity year<select onchange="activityYear=this.value;render()">${joinHTML(years, (y) => '<option ' + (y === activityYear ? 'selected' : '') + '>' + y + '</option>')}</select></label>
  <dl class="activity-summary">
    <div><dt>Total workouts</dt><dd>${yearCount}</dd></div>
-   <div><dt>Active days</dt><dd>${counts.size}</dd></div>
-   <div><dt>Most active month${busiest.length > 1 ? 's' : ''}</dt><dd>${monthLabel}</dd></div>
+   <div><dt>Avg. workouts / week</dt><dd>${fmt(weeklyAverage)}</dd></div>
+   <div><dt>Most active month${busiest.length > 1 ? 's' : ''}</dt><dd>${monthLabel}${peak ? ' · ' + peak + (peak === 1 ? ' workout' : ' workouts') + (busiest.length > 1 ? ' each' : '') : ''}</dd></div>
  </dl>
  <div class="between"><small>Jan</small><small>Apr</small><small>Jul</small><small>Oct</small><small>Dec</small></div>
  <div class="heatmap" role="img" aria-label="${yearCount} workouts during ${activityYear}">${cells}</div>

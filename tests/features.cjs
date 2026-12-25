@@ -286,6 +286,17 @@ const assert = require('node:assert/strict');
     const summary = p.locator('.tiles').first().locator('.metric');
     assert.equal(await summary.first().innerText(), '1');
     assert.equal(await summary.nth(3).innerText(), '2 wk');
+    await p.getByLabel('Activity year').selectOption('2025');
+    assert.deepEqual(await p.locator('.activity-summary dd').allTextContents(), [
+      '2',
+      '2',
+      'December · 2 workouts',
+    ]);
+    await ev(() => {
+      db.workouts[0].date = '2025-12-16';
+      render();
+    });
+    assert.equal(await p.locator('.activity-summary dd').nth(1).innerText(), '1');
     await ev(() => {
       const sample = db.workouts[0];
       db.workouts = ['2023-02-01', '2023-02-01', '2023-01-03', '2024-02-29', '2024-03-01'].map(
@@ -295,10 +306,12 @@ const assert = require('node:assert/strict');
     });
     const year = p.getByLabel('Activity year');
     const metrics = p.locator('.activity-summary dd');
+    await year.selectOption('2025');
+    assert.deepEqual(await metrics.allTextContents(), ['0', '0', '—']);
     await year.selectOption('2023');
-    assert.deepEqual(await metrics.allTextContents(), ['3', '2', 'February']);
+    assert.deepEqual(await metrics.allTextContents(), ['3', '0.06', 'February · 2 workouts']);
     await year.selectOption('2024');
-    assert.deepEqual(await metrics.allTextContents(), ['2', '2', 'Feb, Mar']);
+    assert.deepEqual(await metrics.allTextContents(), ['2', '0.05', 'Feb, Mar · 1 workout each']);
     assert.equal(await p.locator('.heatmap .once').count(), 2);
     assert.doesNotMatch(await p.innerText('#app'), /of 4 full weeks/);
     await fit();
