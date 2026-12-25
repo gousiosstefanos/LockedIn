@@ -100,6 +100,7 @@ details {margin:6px 0}
 .list-item small {display:block; font-weight:400; max-width:44%}
 .list-item span small {max-width:none; margin-top:4px}
 .list-item>small {text-align:right}
+.choices .list-item>small {flex-shrink:0}
 .check {display:flex; align-items:center; gap:10px; color:inherit; min-height:42px; margin:0}
 .check input {width:20px; height:20px; accent-color:var(--lime); margin:0; flex-shrink:0}
 #rest-options {

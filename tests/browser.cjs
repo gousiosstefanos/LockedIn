@@ -315,6 +315,16 @@ async function run(browser) {
   }
   await picker.click();
   const search=page.getByRole('searchbox',{name:'Search exercises'});
+  const muscle=page.locator('dialog .list-item').filter({hasText:'Single arm overhead'}).locator('small');
+  for (const width of [320,390,430]) {
+    await page.setViewportSize({...mobileSize,width});
+    assert.equal(await muscle.evaluate(el=>{
+      const range=document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    }),1);
+  }
+  await page.setViewportSize(mobileSize);
   await search.fill('no such exercise');
   await page.getByText('No matching exercises.').waitFor();
   await search.fill('RoWs');
