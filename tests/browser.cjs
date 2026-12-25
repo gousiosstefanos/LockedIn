@@ -11,11 +11,18 @@ async function run(browser) {
   page.on('dialog',d=>{errors.push(d.message());return d.dismiss()});
   page.setDefaultTimeout(4000);
   let row=null,failSync=false;
+  const reminders=[];
   const linkRequests=[];
   const verifications=[];
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.hostname==='test.supabase.co') {
+      if(url.pathname==='/rest/v1/rpc/rest_push_key') return route.fulfill({json:'B'.repeat(87)});
+      if(url.pathname==='/rest/v1/rpc/schedule_rest'){
+        assert.equal(req.headers().authorization,'Bearer mock');
+        reminders.push(req.postDataJSON());
+        return route.fulfill({status:204});
+      }
       if(url.pathname==='/auth/v1/verify') {
         verifications.push(req.postDataJSON());
         if (verifications.length>1) return route.fulfill({status:403,json:{msg:'Expired'}});
@@ -588,6 +595,32 @@ async function run(browser) {
   assert.ok((await defaultRest.boundingBox()).y<(await sound.boundingBox()).y);
   await sound.check();
   assert.ok((await sound.boundingBox()).x>(await timerToggle.boundingBox()).x);
+  assert.equal(reminders.length,0);
+  await page.evaluate(()=>{
+    window.PushManager=class {};
+    window.Notification={permission:'default',async requestPermission(){return this.permission='granted'}};
+    const sub={toJSON:()=>({endpoint:'https://web.push.apple.com/test'}),unsubscribe:async()=>true};
+    Object.defineProperty(navigator,'serviceWorker',{value:{getRegistration:async()=>({
+      active:true,pushManager:{subscribe:async()=>sub,getSubscription:async()=>sub}
+    })}});
+    restPush.status();
+  });
+  const push=page.getByLabel('Rest notifications on this device');
+  const reminderSent=()=>page.waitForFunction(()=>JSON.parse(localStorage.getItem('lockedin-rest-push'))?.pending===false);
+  await push.click();
+  await reminderSent();
+  assert.ok(await push.isChecked());
+  assert.equal(reminders.at(-1).end_ms,(await data()).timer.end);
+  await click('+30s');
+  await reminderSent();
+  assert.equal(reminders.at(-1).end_ms,reminders[0].end_ms+30000);
+  await timerToggle.uncheck();
+  await reminderSent();
+  assert.equal(reminders.at(-1).end_ms,null);
+  assert.equal(reminders.at(-1).sub,null);
+  await timerToggle.check();
+  await push.click();
+  await reminderSent();
   await timerToggle.uncheck();
   assert.ok(await page.getByLabel('Completion sounds').isEnabled());
   assert.ok(await sound.isVisible() && await sound.isDisabled());

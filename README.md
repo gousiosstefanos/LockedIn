@@ -8,7 +8,15 @@ The app expects a configured Supabase project, a sign-in account and the existin
 
 From this directory, run `python -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000`. Keep using the same address and browser to access that browser's saved data. No package installation or build is needed for the app.
 
-On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. Rest alerts use browser audio and vibration where available. Keep the app in the foreground for alerts. It does not schedule lock-screen or background notifications.
+On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. By default, rest alerts use foreground audio and vibration. With the push backend configured, open **Settings → Rest timer → Rest notifications on this device** and allow notifications. On iPhone, use the Home Screen app on iOS 16.4 or newer. Push requires a connection and delivery can be delayed or silenced by Focus. A scheduled push replaces the in-app alert for that timer. Offline changes may leave an older alert pending.
+
+## Rest notifications setup
+
+1. Deploy `supabase/functions/rest-push/index.ts` to the same Supabase project as the app as `rest-push` with `verify_jwt = false` (see `supabase/config.toml`). Only the scheduled dispatcher has the private token required by the database function. Keep the service role key server-side.
+2. Apply `supabase/migrations/202612250001_rest_push.sql` once. The endpoint in the migration is specific to this project. The job bootstraps the Web Push keys and stops when idle. Check `select keys is not null as ready from rest_private.config` after setup. If setup failed, fix the function and reset the bootstrap with `update rest_private.config set last_call=null where keys is null` and rerun the migration's final cron.schedule statement. Do not copy private keys into client code.
+3. Deploy the web files over HTTPS. Close and reopen the Home Screen app to activate the updated service worker. Allow rest notifications, complete a set, then switch apps. Check that adjusting the timer replaces the notification and dismissing cancels it.
+
+The signed-in browser sends a push subscription, random device identifier, revision and deadline separately from the training log. The scheduler checks every two seconds while active, clears the subscription when claimed or cancelled, and discards stale reminders. It sends a generic message without workout details. The local preview disables cloud calls and cannot deliver push.
 
 ## Invite-only access
 

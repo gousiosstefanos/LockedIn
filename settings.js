@@ -47,7 +47,11 @@ function settings() {
         </select></label>
         <small>Applies to all exercises unless you choose a custom duration in the exercise library.</small>
         <label class="check"><input type="checkbox" ${restTimerEnabled() && alertsEnabled()?'checked':''} onchange="setAlerts(this.checked)">Rest completion alert</label>
-        <small>Play a sound and vibrate when your rest ends.</small>
+        <small>Play a sound and vibrate in the app when no notification is scheduled.</small>
+        <div id="rest-push">
+          <label class="check"><input type="checkbox" onchange="restPush.toggle(this.checked)">Rest notifications on this device</label>
+          <small role="status"></small>
+        </div>
       </fieldset>
     </section>
     <section><h2>Workout sounds</h2>
@@ -78,6 +82,7 @@ function settings() {
       <button class="full" onclick="exportCSV()">Export workouts (Excel-compatible CSV)</button>
       <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
     </details></section>`;
+  restPush.status();
   filterList(app.querySelector('input[type=search]'),libraryGroup);
 }
 function setWorkoutSounds(enabled) {

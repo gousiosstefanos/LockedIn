@@ -6,7 +6,7 @@ const path = require('node:path');
 const host = process.argv[2];
 if (!require('node:net').isIPv4(host) || host === '0.0.0.0') throw Error('Specify a local IPv4 address');
 const files = new Set(['index.html', 'style.css', 'app.js', 'workout.js', 'training.js',
-  'stats.js', 'settings.js', 'icon.png', 'icon-512.png']);
+  'rest-push.js', 'stats.js', 'settings.js', 'icon.png', 'icon-512.png']);
 const types = {'.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.png':'image/png'};
 
 http.createServer(async (req, res) => {

@@ -420,7 +420,7 @@ function updateTimer() {
   t.querySelector('strong').textContent=extra ? `Extra rest +${restLabel(-s)}` : `Rest ${restLabel(s)}`;
   if (extra && lastAlert!==db.timer.end) {
     lastAlert=db.timer.end;
-    if (left>-30000) restAlert();
+    if (left>-30000 && !restPush.scheduled(db.timer.end)) restAlert();
   }
 }
 function adjustRest(seconds) {

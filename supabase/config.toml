@@ -1,0 +1,3 @@
+[functions.rest-push]
+# Only pg_cron calls this endpoint. take_rest_push verifies its private dispatch token.
+verify_jwt = false

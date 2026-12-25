@@ -125,7 +125,11 @@
   function apply(x,stamp){if(!good(x))throw Error('Cloud data has an unexpected format. No data replaced.');backup(db);db=JSON.parse(JSON.stringify(x));localStorage.setItem(KEY,snapshot());updateMeta(x,stamp);resetView()}
   function setSession(s){session={access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+s.expires_in,user:s.user||session?.user};if(!session.user?.id)throw Error('Missing account identifier');put('session',session)}
   async function request(path,method='GET',body,token,extra={}){const headers={apikey:key,'Content-Type':'application/json',...extra};if(token)headers.Authorization='Bearer '+token;const r=await fetch(root+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const raw=await r.text();let data;try{data=raw?JSON.parse(raw):null}catch{data=null}if(!r.ok){const e=Error(data?.msg||data?.message||data?.error_description||('Request failed ('+r.status+')'));e.status=r.status;throw e}return data}
-  async function token(){if(!session)throw Error('Sign in first');if(session.expires_at>Date.now()/1000+60)return session.access_token;try{setSession(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token}));return session.access_token}catch(e){if([400,401,403].includes(e.status)){session=null;put('session',null);show()}throw e}}
+  let refreshing;
+  function token(){
+    return refreshing??=getToken().finally(()=>{refreshing=null});
+  }
+  async function getToken(){if(!session)throw Error('Sign in first');if(session.expires_at>Date.now()/1000+60)return session.access_token;try{setSession(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token}));return session.access_token}catch(e){if([400,401,403].includes(e.status)){session=null;put('session',null);show()}throw e}}
   const path=()=>'/rest/v1/gym_data?user_id=eq.'+encodeURIComponent(session.user.id);
   async function read(t){const rows=await request(path()+'&select=data,updated_at','GET',undefined,t);return rows[0]||null}
   async function write(t,x,row){const stamp=new Date(Math.max(Date.now(),row?Date.parse(row.updated_at)+1:0)).toISOString();const value={user_id:session.user.id,data:x,updated_at:stamp};const result=await request(row?path()+'&updated_at=eq.'+encodeURIComponent(row.updated_at):'/rest/v1/gym_data',row?'PATCH':'POST',value,t,{Prefer:'return=representation'});if(!Array.isArray(result)||result.length!==1)throw Error('Cloud changed during sync. Retry to compare both versions.');updateMeta(x,result[0].updated_at)}
@@ -194,13 +198,28 @@
     busy=true;const original=conflict;try{const t=await token(),row=await read(t);if(!row||row.updated_at!==original.updated_at){conflict=row;throw Error('Cloud changed again. Review the latest version.')}const local=JSON.parse(snapshot());backup(local);if(choice==='local'){download('LockedIn-cloud-before-replace.json',JSON.stringify(row.data,null,2),'application/json');await write(t,local,row)}else{download('LockedIn-local-before-replace.json',JSON.stringify(local,null,2),'application/json');apply(row.data,row.updated_at)}conflict=null;message='Conflict resolved.'}catch(e){message=e.message}finally{busy=false;show()}if(!conflict)sync()}
   async function logout(){if(busy)return;if(!await showNotice('Sign out?','Your data stays on this device. If changes haven’t synced, export a backup before signing out.','Sign out'))return;
     if(stopped||busy||!session)return;
+    if(restPush.enabled())await restPush.toggle(false);
     busy=true;try{if(navigator.onLine){const t=await token();await request('/auth/v1/logout?scope=local','POST',undefined,t)}}catch{}finally{session=null;put('session',null);conflict=null;busy=false;message='Signed out.';show()}}
   function schedule(){clearTimeout(changedTimer);changedTimer=setTimeout(()=>sync(),1800)}
-  window.lockedInCloud={refresh:show,changed(){
-    if(!session||stopped)return;
-    if(!conflict && message.startsWith('Synced')){message='Changes pending';show()}
-    schedule();
-  }};
+  window.lockedInCloud={refresh:show,
+    async restRequest(name,body){
+      if(stopped||!session||!['rest_push_key','schedule_rest'].includes(name))throw Error();
+      const bearer=await token();
+      const response=await fetch(root+'/rest/v1/rpc/'+name,{
+        method:'POST',keepalive:true,cache:'no-store',signal:AbortSignal.timeout(10000),
+        headers:{apikey:key,Authorization:'Bearer '+bearer,'Content-Type':'application/json'},
+        body:JSON.stringify(body)
+      });
+      if(!response.ok)throw Error();
+      if(name==='rest_push_key')return response.json();
+    },
+    changed(){
+      if(!session||stopped)return;
+      if(!conflict && message.startsWith('Synced')){message='Changes pending';show()}
+      schedule();
+      restPush.sync();
+    }
+  };
   window.addEventListener('online',()=>sync());window.addEventListener('offline',()=>{message='Offline · changes saved on this device';show()});window.addEventListener('focus',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});window.addEventListener('storage',e=>{if(e.key===KEY||e.key===prefix+'session'||e.key===prefix+'meta'){stopped=true;show()}});
   setInterval(()=>{if(!document.hidden)sync()},30000);show();if(session&&configured)sync();
 })();
