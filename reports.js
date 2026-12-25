@@ -77,9 +77,10 @@ function monthlyData(all, month, log) {
     best,
     top: muscles[0],
     average: averageDuration(entries),
+    timedCount: entries.filter((w) => w.duration > 0).length,
   };
 }
-function monthLines(all, log = recordLog(all)) {
+function reportDetails(all, log = recordLog(all)) {
   const data = monthlyData(all, reportMonth, log),
     prev = monthlyData(all, shiftDate(reportMonth + '-01', -1).slice(0, 7), log);
   const target = db.weekTarget || 3;
@@ -95,47 +96,111 @@ function monthLines(all, log = recordLog(all)) {
     if (all.filter((w) => w.date >= monday && w.date <= sunday).length >= target) onTarget++;
     totalWeeks++;
   }
-  return [
-    data.n + ' workouts · ' + data.minutes + ' min',
-    data.average + ' min average (recorded durations)',
-    volumeLabel(data.total) + ' volume',
-    data.prs + ' personal records',
-    totalWeeks ? onTarget + ' / ' + totalWeeks + ' weeks at ' + target + '+ workouts' : '',
-    data.top ? 'Most trained · ' + data.top[0] + ' (' + data.top[1] + ' sets)' : '',
-    data.best ? 'Best 1RM gain · ' + data.best.name + ' ' + signed(data.best.delta) + '%' : '',
-    'Compared with the previous month',
-    signed(data.n - prev.n) + ' workouts · ' + signed(data.minutes - prev.minutes) + ' min',
-    prev.total.kg && !prev.total.incomplete && !data.total.incomplete
-      ? percentage(data.total.kg, prev.total.kg) + ' volume'
-      : '',
-  ].filter(Boolean);
+  const stats = [
+    ['Workouts', fmt(data.n)],
+    ['Training time', durationText(data.minutes)],
+    ['Personal records', fmt(data.prs)],
+  ];
+  const highlights = [];
+  if (data.top) highlights.push(['Most trained', data.top[0], setCount(data.top[1])]);
+  if (data.best)
+    highlights.push(['Best estimated 1RM gain', data.best.name, signed(data.best.delta) + '%']);
+  const changes = [
+    ['Workouts', signed(data.n - prev.n)],
+    ['Time', signed(data.minutes - prev.minutes) + ' min'],
+  ];
+  if (prev.total.kg && !prev.total.incomplete && !data.total.incomplete)
+    changes.push(['Volume', percentage(data.total.kg, prev.total.kg)]);
+  const notes = [];
+  if (data.timedCount === 1) notes.push('Time logged for 1 workout');
+  else if (data.timedCount)
+    notes.push(durationText(data.average) + ' avg. across ' + data.timedCount + ' workouts');
+  if (totalWeeks) notes.push(onTarget + ' of ' + totalWeeks + ' weeks at ' + target + '+ workouts');
+  return { stats, highlights, changes, notes, volume: volumeLabel(data.total), empty: !data.n };
 }
+function durationText(minutes) {
+  const hours = Math.floor(minutes / 60),
+    rest = minutes % 60;
+  return hours ? hours + 'h' + (rest ? ' ' + rest + 'm' : '') : minutes + ' min';
+}
+const monthName = (m) => calendarMonths[Number(m.slice(5)) - 1] + ' ' + m.slice(0, 4);
 function monthlyReport(all, log) {
   const options = [...new Set([day().slice(0, 7), ...all.map((w) => w.date.slice(0, 7))])]
     .sort()
     .reverse();
   if (!options.includes(reportMonth)) reportMonth = options[0];
-  return `<section><h2>Monthly report</h2><label>Report month<select onchange="reportMonth=this.value;render()">${joinHTML(options, (m) => '<option ' + (m === reportMonth ? 'selected' : '') + '>' + m + '</option>')}</select></label>
- ${joinHTML(monthLines(all, log), (line) => '<p>' + esc(line) + '</p>')}
- <button class="full" onclick="downloadReport()">Save report image</button></section>`;
+  const { stats, highlights, changes, notes, volume, empty } = reportDetails(all, log);
+  return `<section class="monthly-report">
+   <div class="between report-heading"><h2>Monthly report</h2>
+   <select aria-label="Report month" onchange="reportMonth=this.value;render()">${joinHTML(options, (m) => '<option value="' + m + '" ' + (m === reportMonth ? 'selected' : '') + '>' + monthName(m) + '</option>')}</select></div>
+   ${
+     empty
+       ? '<p class="muted">No workouts logged this month yet.</p>'
+       : `
+   <div class="report-totals">${joinHTML([...stats, ['Volume', volume]], ([name, value]) => `<div><small>${name}</small><strong>${value}</strong></div>`)}</div>`
+   }
+   <details><summary>Report details</summary>
+   ${joinHTML(highlights, ([label, name, value]) => `<p><small>${label}</small><br>${esc(name)} · ${value}</p>`)}
+   ${joinHTML(notes, (n) => '<p class="muted">' + n + '</p>')}
+   <p><small>Compared with ${monthName(shiftDate(reportMonth + '-01', -1).slice(0, 7))}</small><br>
+   ${changes.map(([name, value]) => name + ' ' + value).join(' · ')}</p>
+   </details>
+   <button class="full" onclick="downloadReport()">Save report image</button>
+  </section>`;
 }
 function downloadReport() {
+  const { stats, highlights, changes, notes, volume } = reportDetails(completedLog());
   const canvas = document.createElement('canvas'),
     ctx = canvas.getContext('2d');
   canvas.width = 1080;
-  canvas.height = 1320;
-  ctx.fillStyle = '#101114';
-  ctx.fillRect(0, 0, 1080, 1320);
-  ctx.fillStyle = '#c6fa54';
-  ctx.font = 'bold 58px system-ui';
-  ctx.fillText('LockedIn.', 70, 120);
-  ctx.fillStyle = '#fafafa';
-  ctx.font = 'bold 82px system-ui';
-  ctx.fillText(reportMonth, 70, 260);
-  monthLines(completedLog()).forEach((line, i) => {
-    ctx.font = i === 0 ? 'bold 52px system-ui' : '40px system-ui';
-    ctx.fillStyle = line.startsWith('Compared') ? '#c6fa54' : '#fafafa';
-    ctx.fillText(line, 70, 400 + i * 91, 935);
+  canvas.height = 1350;
+  const lime = '#c6fa54',
+    muted = '#b6bac5';
+  function panel(x, y, w, h, color, r = 32) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+  }
+  function text(value, x, y, size, color = '#fafafa', weight = 700, width = 930, align = 'left') {
+    ctx.fillStyle = color;
+    ctx.font = weight + ' ' + size + 'px system-ui';
+    ctx.textAlign = align;
+    ctx.fillText(value, x, y, width);
+  }
+  panel(0, 0, 1080, 1350, '#101114', 0);
+  text('LockedIn.', 64, 91, 46, lime);
+  text('MONTHLY REPORT', 1016, 87, 26, muted, 600, 400, 'right');
+  text(monthName(reportMonth), 64, 215, 90);
+  panel(64, 272, 952, 234, '#1c1d22');
+  text('Training volume', 102, 353, 34, muted, 500);
+  text(volume, 100, 451, 86, lime, 800, 870);
+  stats.forEach(([label, value], i) => {
+    const x = 64 + 322 * i;
+    panel(x, 531, 308, 161, '#1c1d22');
+    text(value, x + 28, 609, 53, '#fafafa', 700, 253);
+    text(label, x + 28, 656, 28, muted, 500, 253);
+  });
+  text(notes.join('  ·  '), 64, 755, 30, muted, 500, 952);
+  highlights.forEach(([label, name, value], i) => {
+    const y = 808 + i * 132;
+    panel(64, y, 952, 116, '#1c1d22');
+    text(label, 94, y + 42, 27, muted, 500);
+    text(name, 94, y + 91, 39, '#fafafa', 700, 610);
+    text(value, 984, y + 78, 40, lime, 700, 245, 'right');
+  });
+  text(
+    'Compared with ' + monthName(shiftDate(reportMonth + '-01', -1).slice(0, 7)),
+    64,
+    1155,
+    32,
+    muted,
+    500
+  );
+  changes.forEach(([label, value], i) => {
+    const x = 64 + 322 * i;
+    text(label, x, 1224, 29, muted, 500);
+    text(value, x, 1283, 44, value.startsWith('+') ? lime : '#fafafa', 700, 300);
   });
   const a = document.createElement('a');
   a.download = 'LockedIn-' + reportMonth + '.png';

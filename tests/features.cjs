@@ -179,6 +179,16 @@ const assert = require('node:assert/strict');
       previous = current;
     }
     await fit();
+    await p.locator('.monthly-report').scrollIntoViewIfNeeded();
+    assert.equal(await p.locator('.report-totals strong').first().innerText(), '2');
+    assert.match(
+      await p.getByLabel('Report month').locator('option:checked').innerText(),
+      /[A-Za-z]+ \d{4}/
+    );
+    const details = p.locator('.monthly-report details');
+    assert.equal(await details.evaluate((el) => el.open), false);
+    await details.locator('summary').click();
+    assert.match(await details.innerText(), /Compared with/);
     const report = p.waitForEvent('download');
     await click('Save report image');
     assert.match((await report).suggestedFilename(), /png$/);

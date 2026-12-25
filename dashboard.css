@@ -221,3 +221,46 @@ nav button {
   font-size: 14px;
   min-height: 40px;
 }
+
+.monthly-report {
+  container-type: inline-size;
+}
+.report-heading {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.report-heading select {
+  width: auto;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+}
+.report-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.report-totals strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.report-totals div:last-child strong {
+  color: var(--lime);
+}
+.monthly-report details {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+@container (max-width:500px) {
+  .report-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:350px) {
+  .report-heading select {
+    width: 100%;
+    font-size: 16px;
+  }
+}
