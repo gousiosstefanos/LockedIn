@@ -94,7 +94,7 @@ function personalBests(highs, since) {
   const exercises = Array.from(highs.keys(), ex).sort((a, b) => a.name.localeCompare(b.name));
   const isNew = (record) => record?.improved && record.date >= since;
   const badge = '<small class="record-badge">NEW</small>';
-  return `<section class="personal-bests"><h2>${showAllBests ? 'All-time personal bests' : 'Latest personal bests'}</h2>
+  return `<section class="personal-bests"><div class="between"><h2>${showAllBests ? 'All-time personal bests' : 'Latest personal bests'}</h2><button class="compact" onclick="showAllBests=!showAllBests;render()">${showAllBests ? 'Show recent' : 'View all records'}</button></div>
     ${
       joinHTML(exercises, (e) => {
         const bests = highs.get(e.id);
@@ -211,21 +211,6 @@ function overview() {
     ${goalLog()}</section>
     ${musclePanel(all)}
     ${failureOverview(all)}
-    ${
-      week.some((w) => log.get(w.id).length)
-        ? '<section><h2>Recent records</h2>' +
-          joinHTML(
-            week
-              .slice()
-              .reverse()
-              .flatMap((w) => log.get(w.id))
-              .slice(0, 4),
-            (p) => '<p>' + esc(ex(p.id).name) + '<br><small>' + recordText(p) + '</small></p>'
-          ) +
-          '</section>'
-        : ''
-    }
-    <div class="between"><h2>Records</h2><button class="compact" onclick="showAllBests=!showAllBests;render()">${showAllBests ? 'Show recent' : 'View all records'}</button></div>
     ${personalBests(showAllBests ? highs : new Map([...highs].sort((a, b) => latestBest(b) - latestBest(a)).slice(0, 3)), since)}
     ${
       stalled.length

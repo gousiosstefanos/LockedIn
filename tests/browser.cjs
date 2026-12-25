@@ -464,6 +464,11 @@ async function run(browser) {
   await click('Statistics');
   await click('Overview');
   await page.getByText('Reached ✓').waitFor();
+  assert.equal(await page.getByText('Recent records', { exact: true }).count(), 0);
+  assert.equal(await page.locator('.personal-bests').count(), 1);
+  await click('View all records');
+  await page.getByText('All-time personal bests').waitFor();
+  await click('Show recent');
   const bests = page.locator('.personal-bests details').filter({ hasText: 'Seated rows' });
   await bests.locator('summary .record-badge').waitFor();
   await bests.locator('summary').click();
