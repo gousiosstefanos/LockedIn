@@ -51,7 +51,7 @@ const labelSets = (sets) =>
   joinHTML(
     sets,
     (s) =>
-      `<div class="logged-set">${setType(s) === 'normal' ? '' : `<small class="${setType(s)}">${setTypes[setType(s)].name}</small> `}${s.seconds != null ? esc(s.seconds) + ' s' : esc(s.kg) + ' kg × ' + esc(s.reps)}${s.rir != null && s.rir !== '' ? ' · ' + esc(s.rir) + ' RIR' : ''}</div>`
+      `<div class="logged-set">${setType(s) === 'normal' ? '' : `<small class="${setType(s)}">${setTypes[setType(s)].name}</small> `}${s.seconds != null ? esc(s.seconds) + ' s' : esc(s.kg) + ' kg × ' + esc(s.reps)}</div>`
   );
 // Compare date-only values so daylight saving changes never shorten a calendar day.
 function friendlyDate(date, today = day()) {

@@ -70,7 +70,7 @@ function summary() {
       <div class="between"><strong>${esc(e.name)}</strong><small class="${status === 'Improved' ? 'accent' : ''}">${status}</small></div>
       <p>${text}</p>
       <small>${e.kind === 'timed' ? measures.time(sets) + ' s' : totalReps(sets) + ' total reps'}${p ? ' · vs ' + friendlyDate(p.date) : ''}${delta ? ' · Volume ' + delta : ''}</small>
-      ${effortDelta(sets, old)}<details><summary>Sets</summary>${labelSets(sets)}${old.length ? '<p class="muted">Previous</p>' + labelSets(old) : ''}</details>
+      <details><summary>Sets</summary>${labelSets(sets)}${old.length ? '<p class="muted">Previous</p>' + labelSets(old) : ''}</details>
     </section>`
       ) || '<p class="muted">Warm-ups saved. No working sets to compare.</p>'
     }
@@ -234,7 +234,7 @@ function overview() {
     ${coach(all)}
     <div class="between"><h2>Records</h2><button class="compact" onclick="showAllBests=!showAllBests;render()">${showAllBests ? 'Show recent' : 'View all records'}</button></div>
     ${personalBests(showAllBests ? highs : new Map([...highs].sort((a, b) => latestBest(b) - latestBest(a)).slice(0, 3)), since)}
-    ${weeklyEffort(all)}${activity(all)}${monthlyReport(all, log)}${timeline(all, log)}`;
+    ${failureOverview(all)}${activity(all)}${monthlyReport(all, log)}${timeline(all, log)}`;
 }
 
 function goalEditor(id) {
@@ -349,7 +349,7 @@ function exerciseProgress() {
       ${tile('Sessions', all.length)}
     </div>
     <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley.${body ? ' Volume and 1RM use ' + bodyPercent(e) + '% of your latest bodyweight on or before each workout plus added weight. The 1RM shows only the extra kg.' : ''}</p>
-    <section><h2>Effort in period</h2>${effortPanel(recent.flatMap((w) => rows(w, e.id)))}</section>`
+    <section><h2>Failure sets in period</h2>${failurePanel(recent, e.id)}</section>`
     }
     <h2>Session records</h2>${joinHTML(
       recent.reverse(),

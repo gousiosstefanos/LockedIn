@@ -4,7 +4,7 @@ A personal training log built with plain HTML, CSS and JavaScript. It stores a l
 
 ## Run locally
 
-The app expects a configured Supabase project, a sign-in account and the existing per-user `gym_data` table. The browser uses the project URL and publishable key in `cloud-config.js`. No database changes are needed for goals, routines, RIR or measurements. They are stored in the same JSON record.
+The app expects a configured Supabase project, a sign-in account and the existing per-user `gym_data` table. The browser uses the project URL and publishable key in `cloud-config.js`. No database changes are needed for goals, routines, failure tags or measurements. They are stored in the same JSON record.
 
 From this directory, run `python -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000`. Keep using the same address and browser to access that browser's saved data. No package installation or build is needed for the app.
 
@@ -41,7 +41,7 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 ## Routines and equipment
 
-The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Open **Edit → Plan & superset** under a selected exercise. Enable customization to change the number and types of sets, target range, rest duration, increment and target RIR for just that routine. A planned warm-up uses one of the specified set slots. Reorder exercises before pairing each partner with the previous exercise. During a workout, **More** also lets you create or break a superset. Rest starts after the last available partner in the round.
+The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Open **Edit → Plan & superset** under a selected exercise. Enable customization to change the number and types of sets, target range, rest duration and increment for just that routine. A planned warm-up uses one of the specified set slots. Reorder exercises before pairing each partner with the previous exercise. During a workout, **More** also lets you create or break a superset. Rest starts after the last available partner in the round.
 
 In **Settings → Exercise library**, choose a timed exercise for holds or intervals. Enter whole seconds or start the stopwatch and tap **Stop & complete**. Timed exercises have longest-set and total-time records. They count toward working sets but contribute no kilograms.
 
@@ -52,11 +52,11 @@ The sign-in screen can request recovery email through Supabase. Email delivery a
 ## During a workout
 
 - **Logs** shows the last three working sessions and records. **Undo** restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
-- Tap a set number and use the RIR shortcuts or full selector, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range, recorded RIR and your configured increment.
+- Tap a set number and choose its type, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range and your configured increment.
 - **Settings → Display** can request a screen wake lock during live sessions when the browser supports it.
 - Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
 - Enter a weight with a comma or a dot, or use the minus and plus buttons for the exercise's configured increment. For pull-ups, enter only added weight and use zero for unweighted sets.
-- Use **+ Set** to append a normal set. Tap a set number or tag to choose Normal, Warm-up (W), Failure (F) or Drop set (D), record optional reps in reserve (RIR) from 0 to 10, or remove the set. Undo is available briefly after removal. Choose **Insert warm-up before working sets** in the same menu to keep all planned sets.
+- Use **+ Set** to append a normal set. Tap a set number or tag to choose Normal, Warm-up (W), Failure (F) or Drop set (D) or remove the set. Undo is available briefly after removal. Choose **Insert warm-up before working sets** in the same menu to keep all planned sets.
 - Failure sets automatically record 0 RIR. Failure and drop sets count as working sets. For a drop set, enter the reduced weight you used.
 - **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. **More** moves or removes an exercise.
 - Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. History shows the selected month's workouts and count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Use **Log a past workout** to add a session and select its date. Past entries skip automatic timers. Enter the duration in minutes under Session details or leave it at zero.
@@ -64,8 +64,9 @@ The sign-in screen can request recovery email through Supabase. Email delivery a
 ## Reports and insights
 
 - Open **Statistics → Overview → Targets** to set a weekly frequency and optional muscle targets. The default frequency is three workouts. Consistency uses the current target for each of the previous four complete weeks. You can include secondary muscle contributions using the percentages you set on library exercises. Month-to-date volume is scaled to seven days.
-- LockedIn Coach computes suggestions locally from your latest training. It has no external AI service. RIR averages exclude untracked sets and average workout duration excludes zero-minute sessions.
-- **Exercise** includes effort, a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or use the slider to inspect a session. Tap the date button to open the workout. The blue average uses up to three consecutive entries. Weight and reps goal lines show each threshold separately.
+- LockedIn Coach computes suggestions locally from your latest training. It has no external AI service. Average workout duration excludes zero-minute sessions.
+- **Overview → Failure training** shows this week’s failure counts by primary muscle and a four-week trend. Failure rate is the percentage of completed working sets tagged F. Older RIR values remain in backups and exports and do not influence suggestions or failure rates.
+- **Exercise** includes failure frequency for the chosen period, a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or use the slider to inspect a session. Tap the date button to open the workout. The blue average uses up to three consecutive entries. Weight and reps goal lines show each threshold separately.
 - Monthly reports can be downloaded as PNG images. The volume comparison is omitted when totals are incomplete. Best 1RM gain compares the first and last measured sessions in the month. See the yearly heatmap and timeline for training days, records and milestones.
 - Replacing or removing a goal archives it. Current goals are evaluated against saved sessions. Archived goals retain their result when archived.
 

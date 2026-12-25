@@ -219,8 +219,6 @@ function challenge(e, old) {
     return none;
   const planned = e.types ? e.types.filter((t) => t !== 'warmup').length : e.sets;
   if (!planned || old.length !== planned) return none;
-  if (e.rir != null && old.some((s) => s.rir != null && s.rir !== '' && +s.rir < e.rir))
-    return { text: 'Repeat the load · aim for ' + e.rir + ' RIR' };
   const weight = suggestion({ ...e, sets: planned }, old);
   if (weight) return { text: weight, index: 0, kg: +(+old[0].kg + e.increment).toFixed(6) };
   const n = totalReps(old),

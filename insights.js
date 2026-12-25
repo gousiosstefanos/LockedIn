@@ -11,13 +11,6 @@ function averageDuration(ws) {
   const timed = ws.filter((w) => w.duration > 0);
   return timed.length ? Math.round(sumBy(timed, (w) => w.duration) / 60) : 0;
 }
-function allWork(ws) {
-  return ws.flatMap((w) => w.items.flatMap((x) => x.sets.filter(working)));
-}
-function averageRir(sets) {
-  const known = sets.filter((s) => s.rir != null && s.rir !== '');
-  return known.length ? sumBy(known, (s) => +s.rir) / known.length : NaN;
-}
 let musclePeriod = 'week',
   includeSecondary = false;
 function muscleCounts(ws, secondary = false) {
@@ -95,66 +88,57 @@ function editTargets() {
     render();
   };
 }
-function effortPanel(sets) {
-  const known = sets.filter((s) => s.rir != null && s.rir !== ''),
-    average = averageRir(sets);
+// Only an explicit failure tag counts. Legacy numeric effort entries are archival.
+function failureStats(workouts, id) {
+  const muscles = new Map();
+  let total = 0,
+    failed = 0;
+  for (const w of workouts)
+    for (const item of w.items) {
+      if (id && item.id !== id) continue;
+      for (const set of item.sets) {
+        if (!working(set)) continue;
+        total++;
+        if (set.tag !== 'failure') continue;
+        failed++;
+        const muscle = ex(item.id).muscle;
+        muscles.set(muscle, (muscles.get(muscle) || 0) + 1);
+      }
+    }
+  return { total, failed, rate: total ? (100 * failed) / total : null, muscles };
+}
+const failureRate = (stats) => (stats.rate === null ? '—' : fmt(stats.rate) + '%');
+function failureTrend(workouts, id) {
+  const start = weekStart(day());
   return (
-    '<p>Average RIR · ' +
-    fmt(average) +
-    ' <small>(' +
-    known.length +
-    ' logged)</small></p><p>Failure sets · ' +
-    sets.filter((s) => s.tag === 'failure').length +
-    '</p>' +
-    (known.length
-      ? '<div class="badges">' +
-        joinHTML(
-          [0, 1, 2, 3, 4],
-          (n) =>
-            '<span>' +
-            n +
-            (n === 4 ? '+' : '') +
-            ' RIR · ' +
-            known.filter((s) => Math.min(4, +s.rir) === n).length +
-            '</span>'
-        ) +
-        '</div>'
-      : '<small>Record RIR in set options to see effort trends.</small>')
+    '<h3>Weekly failure rate</h3>' +
+    joinHTML([0, 1, 2, 3], (offset) => {
+      const from = shiftDate(start, -7 * offset),
+        to = shiftDate(from, 7);
+      const counts = failureStats(
+        workouts.filter((w) => w.date >= from && w.date < to),
+        id
+      );
+      return `<p class="between"><small>${offset ? 'Week of ' + friendlyDate(from) : 'This week'}</small><span>${counts.failed} / ${counts.total} · ${failureRate(counts)}</span></p>
+ <div class="bar"><i style="width:${counts.rate ?? 0}%"></i></div>`;
+    })
   );
 }
-function effortDelta(now, old) {
-  if (
-    !old.length ||
-    !sameLoads(now, old) ||
-    !now.every(
-      (s, i) =>
-        s.seconds == null &&
-        +s.reps === +old[i].reps &&
-        [s, old[i]].every((x) => x.rir != null && x.rir !== '')
-    )
-  )
-    return '';
-  const delta = averageRir(now) - averageRir(old);
-  return delta
-    ? '<p class="accent">' + signed(delta) + ' average RIR at the same weight and reps</p>'
-    : '';
+function failurePanel(workouts, id) {
+  const current = id ? workouts : workouts.filter((w) => w.date >= weekStart(day()));
+  const stats = failureStats(current, id);
+  const muscles = [...stats.muscles].sort((a, b) => b[1] - a[1]);
+  return `<p class="between">Working sets<strong>${stats.total}</strong></p>
+ <p class="between">Failure sets<strong>${stats.failed}</strong></p>
+ <p class="between">Failure rate<strong class="accent">${failureRate(stats)}</strong></p>
+ <small>Only completed working sets tagged F count as failures.</small>
+ ${!id && muscles.length ? '<h3>Failure sets by primary muscle</h3>' + joinHTML(muscles, ([name, n]) => '<p class="between">' + esc(name) + '<strong>' + n + '</strong></p>') : ''}
+ ${failureTrend(workouts, id)}`;
 }
-function weeklyEffort(all) {
+function failureOverview(all) {
   return (
-    '<section><details><summary>Effort · RIR and failure sets</summary>' +
-    effortPanel(allWork(all.filter((w) => w.date >= weekStart(day())))) +
-    '<h2 class="spaced">Weekly average RIR</h2>' +
-    joinHTML([0, 1, 2, 3], (i) => {
-      const start = shiftDate(weekStart(day()), -7 * i),
-        ws = all.filter((w) => w.date >= start && w.date < shiftDate(start, 7));
-      return (
-        '<p class="between"><small>Week of ' +
-        friendlyDate(start) +
-        '</small>' +
-        fmt(averageRir(allWork(ws))) +
-        '</p>'
-      );
-    }) +
+    '<section><details><summary>Failure training · This week</summary>' +
+    failurePanel(all) +
     '</details></section>'
   );
 }

@@ -349,12 +349,7 @@ async function run(browser) {
   });
   await page.getByLabel('Increase weight by 1.25 kg').nth(1).click();
   await click('Set 2 options');
-  await field('rir').selectOption('2');
-  await tag('Failure');
-  assert.equal(await field('rir').inputValue(), '0');
-  assert.ok(await field('rir').isDisabled());
-  await tag('Normal');
-  assert.equal(await field('rir').inputValue(), '2');
+  assert.equal(await field('rir').count(), 0);
   await tag('Failure');
   await click('Apply');
   await click('Complete set 2');

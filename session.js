@@ -97,12 +97,6 @@ function nextInGroup(item) {
 function firstInGroup(item) {
   return item.group && db.active.items.find((x) => x.group === item.group && !complete(x));
 }
-function quickRir(button, n) {
-  const form = button.form;
-  form.elements.rir.value = n;
-  for (const b of form.querySelectorAll('.quick-rir button'))
-    b.setAttribute('aria-pressed', String(+b.value === n));
-}
 function updateSessionDate(input) {
   if (!validDate(input.value) || input.value > day()) {
     input.value = db.active.date;

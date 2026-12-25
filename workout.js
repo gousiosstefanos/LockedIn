@@ -119,7 +119,7 @@ function exerciseCard(item, i) {
   let normal = 0,
     work = 0;
   return `<section class="exercise current">${heading}<div class="exercise-body">
-    <p class="muted">${esc(e.muscle)} · ${e.min === e.max ? e.min : e.min + '–' + e.max}${e.kind === 'timed' ? ' s' : ' reps'}${e.rir != null ? ' · ' + e.rir + ' RIR' : ''}${restTimerEnabled() ? ' · ' + restLabel(restSeconds(e)) + ' rest' : ''}${e.kind === 'bodyweight' ? ' · Added kg' : ''}</p>
+    <p class="muted">${esc(e.muscle)} · ${e.min === e.max ? e.min : e.min + '–' + e.max}${e.kind === 'timed' ? ' s' : ' reps'}${restTimerEnabled() ? ' · ' + restLabel(restSeconds(e)) + ' rest' : ''}${e.kind === 'bodyweight' ? ' · Added kg' : ''}</p>
     ${e.machine ? '<p>' + esc(e.machine) + '</p>' : ''}
     ${hint ? `<p class="accent">${hint}</p>` : ''}
     ${!editing && !w.past && hint && item.sets.every((s) => !s.done || s.warmup) && target.index != null ? `<button class="compact full" onclick="useChallenge(${i})">${target.reps ? 'Add one rep to a target set' : 'Use suggested weight on first set'}</button>` : ''}
@@ -135,7 +135,7 @@ function exerciseCard(item, i) {
       <label>Exercise notes<textarea rows="2" onfocus="rememberAction('note')" oninput="db.active.items[${i}].note=this.value;save();showUndo()">${esc(item.note)}</textarea></label>`
         : ''
     }
-    <small>Tap a set number or tag to change its type, edit RIR or remove it.</small></div></section>`;
+    <small>Tap a set number or tag to change its type or remove it.</small></div></section>`;
 }
 function setRow(s, i, j, label, old, e) {
   const args = `${i},${j}`;
@@ -148,7 +148,7 @@ function setRow(s, i, j, label, old, e) {
  ${!s.done && !editing && !db.active.past ? `<button class="stopwatch" data-start="${s.clock || 0}" onclick="timeSet(${args})">${s.clock ? 'Stop' : 'Start stopwatch'}</button>` : ''}</div>`;
   return `<div class="sets ${setType(s)}">
     <button class="set-options" aria-label="Set ${j + 1} options" aria-description="${setTypes[setType(s)].name}" onclick="setOptions(${args})">${label}
-      ${s.rir != null && s.rir !== '' ? `<small>${esc(s.rir)} RIR</small>` : '<small>⋯</small>'}</button>
+      <small>⋯</small></button>
     <small>${old ? `${esc(old.kg)} × ${esc(old.reps)}` : '—'}</small>
     <div class="stepper">
       <button aria-label="Decrease weight by ${e.increment} kg" onclick="stepWeight(${args},-1)">−</button>
@@ -344,12 +344,6 @@ function setOptions(i, j) {
       )}
     </fieldset>
     <p class="muted" id="type-hint" aria-live="polite"></p>
-    <label>Reps in reserve (RIR)<select name="rir"><option value="">Untracked</option>
-      ${joinHTML(
-        Array.from({ length: 11 }, (_, n) => n),
-        (n) => `<option value="${n}" ${String(s.rir) === String(n) ? 'selected' : ''}>${n}</option>`
-      )}</select></label>
-    <div class="quick-rir tabs">${joinHTML([0, 1, 2, 3, 4, 5], (n) => `<button type="button" value="${n}" aria-pressed="${String(s.rir) === String(n)}" onclick="quickRir(this,${n})">${n}</button>`)}</div>
     <button class="primary full">Apply</button></form>
     <button class="full insert-warmup" onclick="dialog.close();addSet(${i},true)">Insert warm-up before working sets</button>
     <button class="danger full plain" onclick="removeSet(${i},${j})">Remove set</button>`
@@ -357,21 +351,11 @@ function setOptions(i, j) {
   updateSetType(dialog.querySelector('form'));
 }
 function updateSetType(form) {
-  const type = form.elements.type.value,
-    rir = form.elements.rir;
-  if (type === 'failure') {
-    rir.dataset.previous = rir.value;
-    rir.value = '0';
-    rir.disabled = true;
-  } else if (rir.disabled) {
-    rir.disabled = false;
-    rir.value = rir.dataset.previous;
-  }
-  form.querySelector('.quick-rir').hidden = type === 'failure';
+  const type = form.elements.type.value;
   form.querySelector('#type-hint').textContent = {
     normal: 'Counts toward volume, records and targets.',
     warmup: 'Saved in History and excluded from volume, records and targets.',
-    failure: 'Counts as a working set with 0 reps in reserve.',
+    failure: 'Counts as a working set and a failure set.',
     drop: 'A working set at a reduced weight. Enter the weight you used.',
   }[type];
 }
@@ -381,12 +365,12 @@ function saveSetOptions(event, i, j) {
     s = db.active.items[i].sets[j],
     type = data.get('type');
   rememberAction('set options');
+  const wasFailure = s.tag === 'failure';
   s.warmup = type === 'warmup';
   if (type === 'failure' || type === 'drop') s.tag = type;
   else delete s.tag;
   if (type === 'failure') s.rir = 0;
-  else if (data.get('rir') === '') delete s.rir;
-  else s.rir = +data.get('rir');
+  else if (wasFailure) delete s.rir;
   dialog.close();
   save();
   render();
