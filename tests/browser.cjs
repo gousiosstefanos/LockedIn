@@ -492,7 +492,7 @@ async function run(browser) {
   assert.equal(await page.getByLabel('Metric').inputValue(), 'total');
   await picker.click();
   await page.getByRole('button', { name: /Seated rows/ }).click();
-  await page.getByText(/Latest: 17 reps/).waitFor();
+  assert.equal(await page.innerText('.chart-value'), '17 reps');
   await assertFit();
   await click('Settings');
   if (process.env.SHOTS)

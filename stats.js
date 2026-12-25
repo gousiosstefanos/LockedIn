@@ -83,6 +83,8 @@ function statistics() {
       `<button aria-pressed="${statsPage === key}" onclick="statsPage='${key}';render()">${key}</button>`
   )}</div>
     ${statsPage === 'Overview' ? overview() : statsPage === 'Exercise' ? exerciseProgress() : bodyProgress()}`;
+  const chart = app.querySelector('.chart-wrap');
+  if (chart) bindChart(chart);
 }
 const bestDate = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -250,10 +252,10 @@ function exerciseProgress() {
   const body = e.kind === 'bodyweight';
   const timed = e.kind === 'timed';
   const labels = Object.fromEntries(
-    (timed
-      ? [...timedKeys, 'sets']
-      : ['strength', 'weight', 'reps', 'total', 'volume', 'sets', 'relative']
-    ).map((k) => [k, body && k === 'strength' ? '1RM (added kg)' : metricNames[k]])
+    (timed ? timedKeys : ['strength', 'weight', 'reps', 'total', 'volume', 'relative']).map((k) => [
+      k,
+      body && k === 'strength' ? '1RM (added kg)' : metricNames[k],
+    ])
   );
   if (!Object.hasOwn(labels, metric)) metric = timed ? 'duration' : 'strength';
   const log = recordLog(all);
@@ -267,7 +269,6 @@ function exerciseProgress() {
       v: metric === 'strength' ? estimates.get(w) : measures[metric](rows(w, e.id), e, w.date),
     }))
     .filter((p) => Number.isFinite(p.v));
-  const change = points.length > 1 ? percentage(points.at(-1).v, points[0].v) : '—';
   const allSets = all.flatMap((w) => rows(w, e.id));
   const options = (list, value) =>
     joinHTML(list, ([v, n]) => `<option value="${v}" ${value === v ? 'selected' : ''}>${n}</option>`);
@@ -290,7 +291,7 @@ function exerciseProgress() {
     ${e.deleted || timed ? '' : e.goal ? goalCard(e, allSets) : `<button class="list-item" onclick="goalEditor('${e.id}')">+ Set training goal<small>›</small></button>`}
     ${!timed && plateau(all.map((w) => rows(w, e.id))) ? '<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>' : ''}
     ${body && available.length < all.length ? `<p class="notice"><strong>Some workouts are missing your bodyweight.</strong> They don’t count toward volume or 1RM charts and records.<br>${bodyweightHint}</p>` : ''}
-    <section><small>Change from first to latest available session in period</small><div class="metric">${change}</div>${graph(points, unit(metric), metric === 'weight' ? e.goal?.kg : metric === 'reps' ? e.goal?.reps : null)}</section>
+    <section>${graph(points, unit(metric), metric === 'weight' ? e.goal?.kg : metric === 'reps' ? e.goal?.reps : null)}</section>
     ${metric === 'relative' ? '<p class="muted">Estimated total 1RM divided by bodyweight on that date. Log bodyweight to include a session.</p>' : ''}
     ${
       timed
@@ -330,7 +331,6 @@ function bodyProgress() {
     <button class="primary full">Save measurements</button></form></section>
     <section><label>Measurement<select onchange="bodyKey=this.value;render()">
       ${joinHTML(Object.entries(bodyFields), ([key, name]) => `<option value="${key}" ${key === bodyKey ? 'selected' : ''}>${name}</option>`)}</select></label>
-      <div class="metric">${series.length ? fmt(series.at(-1).v) + ' ' + suffix : '—'}</div>
       ${graph(
         series.map((b) => ({ d: b.date, v: b.v })),
         suffix

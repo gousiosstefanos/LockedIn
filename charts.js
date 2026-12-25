@@ -1,80 +1,108 @@
-'use strict';
+﻿'use strict';
 let chartState;
 function graph(points, suffix = '', goal) {
   if (!points.length) {
     chartState = null;
     return '<p class="muted">No data for this period yet.</p>';
   }
-  chartState = { points, suffix };
-  const last = points.at(-1),
-    first = points[0],
-    values = points.map((p) => p.v);
+  const first = points[0],
+    last = points.at(-1);
+  const values = points.map((p) => p.v);
   if (goal > 0) values.push(goal);
   const lo = Math.min(...values),
-    hi = Math.max(...values),
-    start = Date.parse(first.d),
+    hi = Math.max(...values);
+  const y = (v) => (hi === lo ? 85 : 150 - (129 * (v - lo)) / (hi - lo));
+  const start = Date.parse(first.d),
     end = Date.parse(last.d);
-  const y = (v) => (hi === lo ? 75 : 126 - ((v - lo) / (hi - lo)) * 100);
-  const x = (p, i) =>
-    55 +
-    250 *
-      (start === end ? i / Math.max(1, points.length - 1) : (Date.parse(p.d) - start) / (end - start));
-  const coords = points.map((p, i) => x(p, i) + ',' + y(p.v)).join(' ');
-  const grid = hi === lo ? [hi] : [hi, (hi + lo) / 2, lo];
-  const labels =
-    first.d === last.d
-      ? [first]
-      : [first, ...(points.length >= 5 ? [points[Math.floor(points.length / 2)]] : []), last];
-  return `<div class="chart-wrap"><p class="muted">${friendlyDate(last.d)} · Latest: ${fmt(last.v)} ${suffix}</p>
- ${points.length === 1 ? '<small>Add another entry to see a trend.</small>' : ''}
- <svg class="progress-chart" viewBox="0 0 320 158" role="img" aria-label="Progress from ${fmt(first.v)} to ${fmt(last.v)} ${suffix}" onclick="inspectChart(event)">
- ${joinHTML(grid, (v) => `<path d="M55 ${y(v)} H305" stroke="#444"/><text x="0" y="${y(v) + 3}">${fmt(v)}</text>`)}
- ${goal > 0 ? `<path d="M55 ${y(goal)} H305" stroke="#ffc873" stroke-dasharray="4 3"/>` : ''}
- <polyline fill="none" stroke="#c6fa54" stroke-width="2" points="${coords}"/>
- ${joinHTML(points, (p, i) => (p.pr || i === points.length - 1 || i % Math.ceil(points.length / 24) === 0 ? `<circle data-point="${i}" cx="${x(p, i)}" cy="${y(p.v)}" r="${p.pr ? 4 : 2.6}" fill="${p.pr ? '#ffc873' : '#c6fa54'}"/>` : ''))}
- ${joinHTML(labels, (p, i) => `<text x="${i === 0 ? 55 : i === labels.length - 1 ? 305 : 180}" y="150" text-anchor="${i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle'}">${p.d.slice(5)}</text>`)}
- </svg>
- <small>Tap a point · dates MM-DD${points.some((p) => p.pr) ? ' · Gold = PR' : ''}${goal > 0 ? ' · Dashed = goal ' + fmt(goal) : ''}</small>
- <input type="range" min="0" max="${points.length - 1}" value="${points.length - 1}" aria-label="Chart entry" oninput="chartEntry(this.closest('.chart-wrap'),+this.value)">
- <div class="chart-detail" role="status">${chartLabel(last, suffix)}</div>
- </div>`;
+  // Give same-day sessions separate positions so each can be selected.
+  const evenlySpaced = points.some((p, i) => i && p.d === points[i - 1].d);
+  const data = points.map((p, i) => ({
+    ...p,
+    x:
+      points.length === 1
+        ? 191
+        : 53 +
+          276 * (evenlySpaced ? i / (points.length - 1) : (Date.parse(p.d) - start) / (end - start)),
+    y: y(p.v),
+  }));
+  chartState = { data, suffix };
+  const coords = data.map((p) => p.x + ' ' + p.y).join(' ');
+  const grid = hi === lo ? [hi] : [0, 1, 2, 3].map((i) => hi - (i * (hi - lo)) / 3);
+  const middle = data.find((p) => p.x >= 160 && p.x <= 222 && p.d !== first.d && p.d !== last.d);
+  const labels = start === end ? [data[0]] : [data[0], ...(middle ? [middle] : []), data.at(-1)];
+  const change = points.length > 1 ? percentage(last.v, first.v) : '—';
+  return `<div class="chart-wrap">
+  <div class="between"><small class="chart-date"></small><small>First to latest</small></div>
+  <div class="between"><strong class="chart-value"></strong><strong class="chart-change">${change}</strong></div>
+  <svg class="progress-chart" viewBox="0 0 340 187" role="slider" tabindex="0" aria-label="Inspect ${last.id ? 'workout' : 'measurement'}" aria-valuemin="1" aria-valuemax="${data.length}">
+  <defs><linearGradient id="chart-wash" x2="0" y2="1"><stop stop-color="#c6fa54" stop-opacity=".26"/><stop offset="1" stop-color="#c6fa54" stop-opacity="0"/></linearGradient></defs>
+  ${joinHTML(grid, (v) => `<path d="M53 ${y(v)}H329" stroke="#363840"/><text x="0" y="${y(v) + 3}">${fmt(v)}</text>`)}
+  <path d="M${coords} V162 H${data[0].x} Z" fill="url(#chart-wash)"/>
+  ${goal > 0 ? `<path d="M53 ${y(goal)}H329" stroke="#ffc873" stroke-dasharray="4 3"/>` : ''}
+  <polyline points="${coords}" fill="none" stroke="#c6fa54" stroke-width="2.6" stroke-linejoin="round"/>
+  ${joinHTML(data, (p, i) => (p.pr || i % Math.ceil(data.length / 50) === 0 ? `<circle cx="${p.x}" cy="${p.y}" r="${p.pr ? 3 : 1.8}" fill="${p.pr ? '#ffc873' : '#c6fa54'}"/>` : ''))}
+  ${joinHTML(labels, (p) => `<text x="${p.x}" y="181" text-anchor="${p.x === 53 ? 'start' : p.x === 329 ? 'end' : 'middle'}">${bestDate.format(new Date(p.d)).replace(/ \d{4}$/, '')}</text>`)}
+  <g class="chart-cursor"><path d="M0 8V160" stroke="#ccc" stroke-dasharray="2 4"/><circle r="5" stroke="#16171a" stroke-width="2"/></g>
+  </svg>
+  <small>${data.length === 1 ? 'Add another entry to see a trend.' : 'Tap or drag across the line'}${data.some((p) => p.pr) ? ' · <span class="chart-pr">Gold = PR</span>' : ''}${goal > 0 ? ' · Dashed = goal ' + fmt(goal) + ' ' + suffix : ''}</small>
+  ${last.id ? '<button class="chart-detail between full"></button>' : ''}
+  </div>`;
 }
-function chartLabel(p, suffix) {
-  const label = p.d + ' · ' + fmt(p.v) + ' ' + suffix;
-  return p.id
-    ? `<button class="full" onclick="openSummary('${p.id}')">${label} · Open workout</button>`
-    : label;
-}
-function chartEntry(box, index) {
-  const { points, suffix } = chartState;
-  box.querySelector('.chart-detail').innerHTML = chartLabel(points[index], suffix);
-  box.querySelector('input[type=range]').value = index;
-}
-function inspectChart(event) {
-  const svg = event.currentTarget,
-    box = svg.closest('.chart-wrap'),
-    { points } = chartState;
-  const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse()).x;
-  const t = (x - 55) / 250,
-    start = Date.parse(points[0].d),
-    end = Date.parse(points.at(-1).d);
-  let index = 0,
-    distance = Infinity;
-  points.forEach((p, i) => {
-    const delta = Math.abs(
-      t -
-        (end === start ? i / Math.max(1, points.length - 1) : (Date.parse(p.d) - start) / (end - start))
-    );
-    if (delta < distance) {
-      distance = delta;
-      index = i;
-    }
-  });
-  if (event.target.hasAttribute('data-point')) index = +event.target.dataset.point;
-  if (box.dataset.index === String(index) && points[index].id) {
-    openSummary(points[index].id);
-    return;
+function bindChart(box) {
+  const { data, suffix } = chartState;
+  const svg = box.querySelector('svg'),
+    cursor = svg.querySelector('.chart-cursor'),
+    detail = box.querySelector('.chart-detail');
+  let index;
+  function select(i) {
+    if (i === index || i < 0 || i >= data.length) return;
+    index = i;
+    const p = data[i],
+      date = bestDate.format(new Date(p.d)),
+      value = fmt(p.v) + ' ' + suffix;
+    cursor.setAttribute('transform', 'translate(' + p.x + ' 0)');
+    const dot = cursor.querySelector('circle');
+    dot.setAttribute('cy', p.y);
+    dot.setAttribute('fill', p.pr ? '#ffc873' : '#c6fa54');
+    box.querySelector('.chart-date').textContent =
+      (i === data.length - 1 ? 'Latest' : 'Selected') + ' · ' + date;
+    box.querySelector('.chart-value').textContent = value;
+    svg.setAttribute('aria-valuenow', i + 1);
+    svg.setAttribute('aria-valuetext', date + ', ' + value + (p.pr ? ', personal record' : ''));
+    if (detail)
+      detail.innerHTML = `<span>${date} · ${value}${p.pr ? ' <span class="chart-pr">PR</span>' : ''}<small>Workout ${i + 1} of ${data.length}</small></span><span>Open workout ›</span>`;
   }
-  box.dataset.index = index;
-  chartEntry(box, index);
+  function inspect(event) {
+    const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse()).x;
+    select(data.reduce((best, p, i) => (Math.abs(p.x - x) < Math.abs(data[best].x - x) ? i : best), 0));
+  }
+  svg.onpointerdown = (e) => {
+    if (e.isPrimary && e.button === 0) {
+      svg.setPointerCapture(e.pointerId);
+      inspect(e);
+    }
+  };
+  svg.onpointermove = (e) => {
+    if (svg.hasPointerCapture(e.pointerId)) inspect(e);
+  };
+  svg.onkeydown = (e) => {
+    const keys = {
+      ArrowLeft: index - 1,
+      ArrowDown: index - 1,
+      ArrowRight: index + 1,
+      ArrowUp: index + 1,
+      Home: 0,
+      End: data.length - 1,
+    };
+    if (Object.hasOwn(keys, e.key)) {
+      e.preventDefault();
+      select(keys[e.key]);
+    }
+    if (detail && e.key === 'Enter') {
+      e.preventDefault();
+      detail.click();
+    }
+  };
+  if (detail) detail.onclick = () => openSummary(data[index].id);
+  select(data.length - 1);
 }

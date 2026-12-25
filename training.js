@@ -76,7 +76,6 @@ const measures = {
   reps: (s) => best(s, (x) => +x.reps),
   total: totalReps,
   volume: sessionVolume,
-  sets: (s) => s.length,
 };
 const metricNames = {
   relative: '1RM / bodyweight',
@@ -87,7 +86,6 @@ const metricNames = {
   reps: 'Max reps',
   total: 'Total reps',
   volume: 'Volume',
-  sets: 'Working sets',
 };
 const unit = (key) =>
   key === 'relative'
@@ -96,9 +94,7 @@ const unit = (key) =>
       ? 's'
       : ['reps', 'total'].includes(key)
         ? 'reps'
-        : key === 'sets'
-          ? 'sets'
-          : 'kg';
+        : 'kg';
 const fmt = (n) => (Number.isFinite(n) ? Number(n.toFixed(2)).toLocaleString() : '—');
 const signed = (n) => (n > 0 ? '+' : '') + fmt(n);
 const percentage = (n, base) => (base > 0 ? signed((100 * (n - base)) / base) + '%' : '—');
