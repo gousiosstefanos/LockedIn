@@ -1,0 +1,218 @@
+nav svg {
+  display: block;
+  margin: 0 auto 3px;
+}
+nav button {
+  font-size: 13px;
+}
+.eyebrow {
+  letter-spacing: 0.06em;
+}
+.spaced {
+  margin: 12px 0;
+}
+.week-card {
+  background: linear-gradient(140deg, #252c1e, #1b1e20);
+  border-color: #415031;
+}
+.week-strip {
+  margin: 15px 0;
+}
+.week-strip span {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  background: #141617;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.week-strip .trained {
+  background: var(--lime);
+  color: #181d0f;
+  font-weight: 750;
+}
+.week-strip .today {
+  outline: 1px solid var(--lime);
+  outline-offset: 1px;
+}
+.routine a {
+  font-size: 14px;
+  color: var(--lime);
+  text-decoration: none;
+  padding: 10px 0;
+}
+.routine p {
+  margin: 6px 0;
+}
+.routine small {
+  display: block;
+  margin: 6px 0;
+}
+.month-controls #history-month {
+  margin: 0;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 0;
+}
+.month-controls small {
+  display: none;
+}
+.month-controls > button {
+  min-width: 42px;
+}
+.plan {
+  width: 100%;
+  margin: 0;
+  display: none;
+}
+.routine-order {
+  flex-wrap: wrap;
+  column-gap: 5px;
+  row-gap: 0;
+}
+.routine-order > label {
+  flex: 1;
+}
+.routine-order:has([name='exercise']:checked) .plan {
+  display: block;
+}
+.plan summary {
+  color: var(--lime);
+  font-size: 13px;
+  min-height: 36px;
+  padding: 4px 0;
+}
+.plan fieldset {
+  margin: 0;
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.plan fieldset:disabled {
+  display: none;
+}
+.plan input {
+  padding: 9px 5px;
+}
+.planned-types {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.planned-types select {
+  padding-inline: 3px;
+}
+.undo-action {
+  display: block;
+  margin-left: auto;
+  color: var(--lime);
+  font-size: 13px;
+  min-height: 36px;
+  padding: 5px;
+}
+.undo-action:disabled {
+  display: none;
+}
+.sets.timed {
+  grid-template-columns: 40px 1fr 2fr 44px;
+}
+.sets small,
+.sets.captions {
+  font-size: 12px;
+}
+.set-options small {
+  font-size: 11px;
+}
+.row.tools {
+  gap: 0;
+}
+.tools button {
+  padding-inline: 2px;
+}
+.heatmap {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 1px;
+  margin-block: 8px;
+}
+.heatmap i {
+  aspect-ratio: 1;
+  border-radius: 1px;
+  background: #373943;
+}
+.heatmap .multiple {
+  background: var(--lime);
+}
+.heatmap .once {
+  background: #709c39;
+}
+.heatmap .later {
+  opacity: 0.35;
+}
+.insight {
+  display: block;
+}
+.insight > small {
+  max-width: 100%;
+  text-align: left;
+  margin: 6px 0;
+}
+.progress-chart text {
+  font-size: 10px;
+  fill: #b8bac5;
+}
+.progress-chart {
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.chart-wrap input[type='range'] {
+  accent-color: var(--lime);
+  padding-inline: 0;
+  min-height: 40px;
+}
+dialog:has(.chart-wrap) {
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100vw;
+  border: none;
+  border-radius: 0;
+  padding: max(16px, env(safe-area-inset-top)) 16px;
+}
+dialog .chart-wrap {
+  max-width: 920px;
+  margin: auto;
+}
+#notice-message {
+  white-space: pre-line;
+}
+#timeline p {
+  border-left: 2px solid #799e44;
+  padding-left: 12px;
+}
+@media (max-width: 380px) {
+  .sets small {
+    font-size: 11px;
+  }
+  .sets.captions {
+    font-size: 11px;
+  }
+  .tools button {
+    font-size: 13px;
+  }
+  .week-card {
+    padding: 12px;
+  }
+  .routine h2 {
+    font-size: 17px;
+  }
+}
+.sets .stopwatch {
+  grid-column: 1/-1;
+  color: var(--lime);
+  font-size: 14px;
+  min-height: 40px;
+}

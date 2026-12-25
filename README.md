@@ -39,14 +39,35 @@ Before the first invitation, verify these settings in the production project.
 
 Use a separate browser profile for each person. Signing out leaves a cached copy of the training log on the device. For expired or interrupted invitations, check the account in Supabase Authentication → Users before retrying. The tool never resets an existing account's password.
 
+## Routines and equipment
+
+The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Open **Edit → Plan & superset** under a selected exercise. Enable customization to change the number and types of sets, target range, rest duration, increment and target RIR for just that routine. A planned warm-up uses one of the specified set slots. Reorder exercises before pairing each partner with the previous exercise. During a workout, **More** also lets you create or break a superset. Rest starts after the last available partner in the round.
+
+In **Settings → Exercise library**, choose a timed exercise for holds or intervals. Enter whole seconds or start the stopwatch and tap **Stop & complete**. Timed exercises have longest-set and total-time records. They count toward working sets but contribute no kilograms.
+
+Open a library exercise and choose **+ Equipment profile** to create a named variant with its own settings and records. Select it in a routine or use **More → Equipment profiles** to switch in a session. Switching replaces the current exercise, so do it before logging sets. You can edit seat and pin notes from the same menu.
+
+The sign-in screen can request recovery email through Supabase. Email delivery and an allowed return URL are needed for **Forgot password?**. Manual invitation links still work independently.
+
 ## During a workout
 
+- **Logs** shows the last three working sessions and records. **Undo** restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
+- Tap a set number and use the RIR shortcuts or full selector, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range, recorded RIR and your configured increment.
+- **Settings → Display** can request a screen wake lock during live sessions when the browser supports it.
 - Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
 - Enter a weight with a comma or a dot, or use the minus and plus buttons for the exercise's configured increment. For pull-ups, enter only added weight and use zero for unweighted sets.
 - Use **+ Set** to append a normal set. Tap a set number or tag to choose Normal, Warm-up (W), Failure (F) or Drop set (D), record optional reps in reserve (RIR) from 0 to 10, or remove the set. Undo is available briefly after removal. Choose **Insert warm-up before working sets** in the same menu to keep all planned sets.
 - Failure sets automatically record 0 RIR. Failure and drop sets count as working sets. For a drop set, enter the reduced weight you used.
 - **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. **More** moves or removes an exercise.
 - Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. History shows the selected month's workouts and count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Use **Log a past workout** to add a session and select its date. Past entries skip automatic timers. Enter the duration in minutes under Session details or leave it at zero.
+
+## Reports and insights
+
+- Open **Statistics → Overview → Targets** to set a weekly frequency and optional muscle targets. The default frequency is three workouts. Consistency uses the current target for each of the previous four complete weeks. You can include secondary muscle contributions using the percentages you set on library exercises. Month-to-date volume is scaled to seven days.
+- LockedIn Coach computes suggestions locally from your latest training. It has no external AI service. RIR averages exclude untracked sets and average workout duration excludes zero-minute sessions.
+- **Exercise** includes effort, a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or use the slider to inspect a session. Tap the date button to open the workout. The blue average uses up to three consecutive entries. Weight and reps goal lines show each threshold separately.
+- Monthly reports can be downloaded as PNG images. The volume comparison is omitted when totals are incomplete. Best 1RM gain compares the first and last measured sessions in the month. See the yearly heatmap and timeline for training days, records and milestones.
+- Replacing or removing a goal archives it. Current goals are evaluated against saved sessions. Archived goals retain their result when archived.
 
 ## Reading progress
 
@@ -68,9 +89,16 @@ Sync runs automatically when signed in and online. The header only shows offline
 
 Export a private JSON backup regularly. Restoring replaces the local dataset, clears the rest timer and can sync to the cloud. CSV exports workout sets, including set type and RIR. The sound and vibration preference is local to the device.
 
+Missing or unreadable local data with existing sync information opens a recovery screen and pauses uploads. Replacing a populated cloud history with an empty log requires confirmation. **Settings → Data and backups → Automatic recovery copies** lists up to six distinct local checkpoints made on workout saves and before destructive changes. Download a checkpoint and select it in **Restore backup**. Local checkpoints use IndexedDB on this browser and can be lost if site data is cleared. Keep private exports elsewhere.
+
 ## Development checks
 
-- `node --test tests/training.test.cjs` runs the calculation tests with Node.js.
-- `node tests/browser.cjs` runs an optional mobile browser check with Playwright and installed Chrome. It uses a fresh browser context with simulated cloud responses and sample data. Set `CHANNEL=msedge` to use Edge instead.
+The app remains a static site. For development, use Node 24, run `npm ci`, and have Chrome installed. Set `CHANNEL=msedge` to test with Edge instead.
+
+- `npm run lint` checks the JavaScript. `npm run format` formats source files with Prettier.
+- `npm test` runs calculation, validation, invitation and service worker tests.
+- `npm run test:mobile` exercises the mobile UI, recovery, multiple browser contexts, sync failures and a 500-session log with mock Supabase data.
+- `npm run test:offline` uses a temporary loopback server and real service worker to reopen a workout offline and reconnect to a mock backend.
+- GitHub Actions runs the checks on pushes and pull requests.
 
 The app shell cache list is in `sw.js`. Include new client files there and change the cache version when shipping an update.

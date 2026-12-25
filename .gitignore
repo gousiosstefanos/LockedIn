@@ -6,5 +6,7 @@ node_modules/
 __pycache__/
 .DS_Store
 Thumbs.db
-*backup*.jsongit add .
+*backup*.json
+LockedIn-*.json
+LockedIn-*.csv
 supabase/.temp/

@@ -1,0 +1,263 @@
+const { chromium } = require('playwright'),
+  path = require('path');
+const assert = require('node:assert/strict');
+(async () => {
+  const site = 'http://localhost:34861/';
+  const b = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', headless: true });
+  try {
+    let row = null,
+      fail = false,
+      requests = [];
+    const p = await b.newPage({
+      viewport: { width: 375, height: 760 },
+      serviceWorkers: 'block',
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion: 'reduce',
+    });
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.setDefaultTimeout(8000);
+    const cloud = (r) => {
+      let q = r.request(),
+        url = new URL(q.url());
+      if (url.pathname.startsWith('/auth/'))
+        return r.fulfill({
+          json: {
+            access_token: 'mock',
+            refresh_token: 'mock',
+            expires_in: 3600,
+            user: { id: 'tester', email: 'demo@example.org' },
+          },
+        });
+      if (fail) return r.fulfill({ status: 503, json: { message: 'unavailable' } });
+      if (q.method() !== 'GET') row = q.postDataJSON();
+      requests.push([q.method(), JSON.stringify(row).length]);
+      return r.fulfill({ json: row ? [row] : [] });
+    };
+    await p.route('https://test.supabase.co/**', cloud);
+    const ev = (x) => p.evaluate(x),
+      click = (name) => p.getByRole('button', { name, exact: true }).first().click();
+    const login = async () => {
+      await p.goto(site);
+      await p.fill('[name=email]', 'demo@example.org');
+      await p.fill('[name=password]', 'example-123');
+      await click('Sign in');
+      await p.waitForSelector('.routine');
+      await p.waitForFunction(() =>
+        document.querySelector('#sync-status').textContent.includes('Synced')
+      );
+    };
+    const serve = (r) => {
+      let f = path.basename(new URL(r.request().url()).pathname) || 'index.html';
+      if (f === 'cloud-config.js')
+        return r.fulfill({
+          contentType: 'text/javascript',
+          body: "window.LOCKEDIN_CONFIG={url:'https://test.supabase.co',key:'sb_publishable_fake'}",
+        });
+      return r.fulfill({ path: path.resolve(__dirname, '..', f) });
+    };
+    await p.route(site + '**', serve);
+    await login();
+
+    const sync = () =>
+      p.waitForFunction(() => document.querySelector('#sync-status').textContent.includes('Synced'));
+    const fit = async () =>
+      assert.ok(await ev(() => document.documentElement.scrollWidth <= innerWidth));
+    const answer = async () => {
+      await p.click('#notice button[value=accept]');
+      await p.waitForSelector('#notice', { state: 'hidden' });
+    };
+    const field = (name) => p.locator('#editor [name="' + name + '"]').first();
+    await p.reload();
+    await sync();
+    await p.locator('.routine a').first().click();
+    await click('Edit routine');
+    const plans = p.locator('.routine-order .plan');
+    await plans.nth(0).locator('summary').click();
+    await plans.nth(0).locator('[name=override]').check();
+    await field('sets').fill('2');
+    await field('rir').fill('2');
+    await field('increment').fill('1.5');
+    await field('rest').fill('45');
+    await plans.nth(1).locator('summary').click();
+    await plans.nth(1).locator('[name=link]').check();
+    await click('Save routine');
+    assert.equal(await ev(() => db.routines[0].plans.e0.rest), 45);
+    assert.equal(await ev(() => ex('e0').rest), 120);
+    await click('Start workout');
+    await p.click('#workout-info summary');
+    const today = await ev(() => day());
+    await p.getByLabel('Workout date').fill('2099-01-01');
+    await answer();
+    assert.equal(await ev(() => db.active.date), today);
+    await p.click('#workout-info summary');
+    await click('Complete set 1');
+    assert.equal(await ev(() => expanded), 'e1');
+    assert.equal(await ev(() => db.timer), null);
+    await p.fill('.current [name=kg]', '50');
+    await click('Set 1 options');
+    await p.click('.quick-rir button[value="2"]');
+    await click('Apply');
+    await click('Complete set 1');
+    assert.equal(await ev(() => expanded), 'e0');
+    assert.ok(await ev(() => !!db.timer));
+    await p.click('.undo-action');
+    assert.equal(await ev(() => expanded), 'e1');
+    assert.equal(await ev(() => db.timer), null);
+    assert.equal(await ev(() => db.active.items[1].sets[0].rir), 2);
+    await click('Complete set 1');
+    await click('Finish workout');
+    await answer();
+    await p.waitForSelector('.summary');
+    await click('Done');
+    await p.locator('.history-card summary').first().click();
+    await click('Edit');
+    await click('History');
+    await p.locator('.history-card>details').evaluate((x) => (x.open = true));
+    await click('Delete');
+    await answer();
+    assert.equal(await ev(() => db.workouts.length), 1);
+    await click('Workout');
+    await click('Discard changes');
+    await answer();
+    await p.waitForSelector('.routine');
+    await click('+ Empty workout');
+    await click('+ Add exercise');
+    await click('+ Create exercise');
+    await field('name').fill('Plank');
+    await field('muscle').selectOption('Core');
+    await field('kind').selectOption('timed');
+    await field('sets').fill('1');
+    await click('Create exercise');
+    await click('Start stopwatch');
+    await p.locator('.stopwatch').click();
+    assert.ok(await ev(() => !!db.timer));
+    await p.click('.card-title');
+    await click('Complete set 1');
+    assert.equal(await ev(() => db.timer), null);
+    await p.getByLabel('Set 1 seconds').fill('42');
+    await click('Complete set 1');
+    await click('Finish workout');
+    await p.waitForSelector('.summary');
+    assert.equal(await ev(() => volumeTotals([db.workouts.at(-1)]).kg), 0);
+    assert.ok(await ev(() => validBackup(db)));
+    await click('Statistics');
+    await click('Targets');
+    await field('frequency').fill('4');
+    await field('sets').fill('8');
+    await click('Save targets');
+    assert.equal(await ev(() => db.weekTarget), 4);
+    await click('Exercise');
+    await p.click('#progress-choice');
+    await p.getByRole('button', { name: /Plank/ }).click();
+    await p.getByText(/Latest: 42 s/).waitFor();
+    await click('Expand chart');
+    await click('Close');
+    await click('Overview');
+    await p.locator('#timeline summary').click();
+    await fit();
+    const report = p.waitForEvent('download');
+    await click('Save report image');
+    assert.match((await report).suggestedFilename(), /png$/);
+    await click('Workout');
+    await click('Start workout');
+    await click('Exercise history');
+    await click('Close');
+    await click('Discard workout');
+    await answer();
+    await p.waitForSelector('.routine');
+    await sync();
+    assert.equal(row.data.workouts.length, 2);
+    const dataBefore = JSON.stringify(row);
+    for (const value of [null, '{invalid']) {
+      await ev(() => localStorage.removeItem(KEY));
+      if (value) await ev(() => localStorage.setItem(KEY, '{invalid'));
+      await p.reload();
+      await p.waitForSelector('#retry-recovery');
+      await p.getByRole('button', { name: /Restore cloud/ }).waitFor();
+      assert.equal(JSON.stringify(row), dataBefore);
+      await p.getByRole('button', { name: /Restore cloud/ }).click();
+      await sync();
+      assert.equal(await ev(() => db.workouts.length), 2);
+    }
+    await click('Settings');
+    await p.click('#settings-backups summary');
+    await click('Automatic recovery copies');
+    await p.waitForSelector('#editor .list-item');
+    await click('Close');
+    await p.click('#settings-library summary');
+    await p.locator('#settings-library .list-item').first().click();
+    await click('+ Equipment profile');
+    await field('name').fill('Pull ups · Gym B');
+    await field('machine').fill('Rack 3');
+    await click('Create exercise');
+    assert.equal(await ev(() => db.exercises.at(-1).profileOf), 'e0');
+    assert.ok(await ev(() => validBackup(db)));
+    await sync();
+    const second = await b.newPage({ serviceWorkers: 'block' });
+    await second.route('https://test.supabase.co/**', cloud);
+    await second.route(site + '**', serve);
+    await second.goto(site);
+    await second.fill('[name=email]', 'demo@example.org');
+    await second.fill('[name=password]', 'example-123');
+    await second.click('#cloud-login button');
+    await second.waitForFunction(() => db.workouts.length === 2);
+    await second.context().setOffline(true);
+    await second.evaluate(() => {
+      db.workouts[0].name = 'Other device';
+      save();
+    });
+    fail = true;
+    await ev(() => {
+      db.workouts[1].name = 'My device';
+      save();
+    });
+    await p.waitForFunction(() =>
+      document.querySelector('#sync-status').textContent.includes('Not synced')
+    );
+    assert.equal(await ev(() => JSON.parse(localStorage.getItem(KEY)).workouts[1].name), 'My device');
+    fail = false;
+    await ev(() => window.dispatchEvent(new Event('online')));
+    await sync();
+    await second.context().setOffline(false);
+    await second.waitForSelector('#keep-cloud');
+    assert.equal(row.data.workouts[1].name, 'My device');
+    assert.equal(await second.evaluate(() => db.workouts[0].name), 'Other device');
+    await second.close();
+    const writes = () => requests.filter(([method]) => method !== 'GET').length;
+    const before = writes();
+    await ev(() => {
+      db.workouts = [];
+      save();
+    });
+    await p.waitForSelector('#keep-cloud');
+    assert.equal(writes(), before);
+    assert.equal(row.data.workouts.length, 2);
+    await p.click('#keep-cloud');
+    await answer();
+    await sync();
+    assert.equal(await ev(() => db.workouts.length), 2);
+    await ev(() => {
+      const sample = db.workouts[0];
+      db.workouts = Array.from({ length: 500 }, (_, i) => ({
+        ...sample,
+        date: shiftDate(day(), -i),
+        id: uid(),
+        started: i,
+      }));
+      changeTab('Statistics');
+    });
+    await fit();
+    assert.equal(await ev(() => completedLog().length), 500);
+    assert.deepEqual(errors, []);
+    console.log(
+      'Routine plans, supersets, undo, timers, equipment, recovery, reporting and history passed.'
+    );
+  } finally {
+    await b.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

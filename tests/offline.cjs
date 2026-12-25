@@ -1,0 +1,105 @@
+const { chromium } = require('playwright'),
+  fs = require('fs'),
+  http = require('http'),
+  path = require('path');
+const assert = require('node:assert/strict');
+const server = http.createServer((req, res) => {
+  let f = path.basename(new URL(req.url, 'http://127.0.0.1').pathname) || 'index.html';
+  if (
+    !/^[\w.-]+\.(js|html|css|json|png)$/.test(f) ||
+    !fs.existsSync(f) ||
+    !['png', 'css', 'js', 'json', 'html'].includes(path.extname(f).slice(1))
+  )
+    return res.writeHead(404).end();
+  res.setHeader(
+    'content-type',
+    {
+      js: 'text/javascript',
+      css: 'text/css',
+      html: 'text/html',
+      png: 'image/png',
+      json: 'application/json',
+    }[f.split('.').pop()]
+  );
+  res.end(
+    f === 'cloud-config.js'
+      ? "window.LOCKEDIN_CONFIG={url:'https://test.supabase.co',key:'sb_publishable_fake'}"
+      : fs.readFileSync(f)
+  );
+});
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const site = 'http://127.0.0.1:' + server.address().port + '/';
+  const b = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', headless: true });
+  try {
+    let row = null;
+    const errors = [];
+    const p = await b.newPage({
+      viewport: { width: 375, height: 760 },
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion: 'reduce',
+    });
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.setDefaultTimeout(4500);
+    await p.route('https://test.supabase.co/**', (r) => {
+      let q = r.request(),
+        url = new URL(q.url());
+      if (url.pathname.startsWith('/auth/'))
+        return r.fulfill({
+          json: {
+            access_token: 'mock',
+            refresh_token: 'mock',
+            expires_in: 3600,
+            user: { id: 'tester', email: 'demo@example.org' },
+          },
+        });
+      if (q.method() !== 'GET') row = q.postDataJSON();
+      return r.fulfill({ json: row ? [row] : [] });
+    });
+    const ev = (x) => p.evaluate(x),
+      click = (name) => p.getByRole('button', { name, exact: true }).first().click();
+    const login = async () => {
+      await p.goto(site);
+      await p.fill('[name=email]', 'demo@example.org');
+      await p.fill('[name=password]', 'example-123');
+      await click('Sign in');
+      await p.waitForSelector('.routine');
+      await p.waitForFunction(() =>
+        document.querySelector('#sync-status').textContent.includes('Synced')
+      );
+      await ev(() => navigator.serviceWorker.ready.then(() => true));
+    };
+    await login();
+
+    await click('Start workout');
+    await click('Complete set 1');
+    await p.context().setOffline(true);
+    await p.reload();
+    await p.waitForSelector('#timer');
+    assert.equal(await ev(() => count(db.active)), 1);
+    assert.equal(await ev(() => navigator.onLine), false);
+    await click('Complete set 2');
+    await click('Finish workout');
+    await p.click('#notice button[value=accept]');
+    await p.waitForSelector('.summary');
+    await click('Settings');
+    await p.click('#settings-backups summary');
+    await p.waitForFunction(async () => (await copiesFor(archiveOwner())).length > 0);
+    await click('Automatic recovery copies');
+    await p.waitForSelector('#editor .list-item');
+    await click('Close');
+    await p.context().setOffline(false);
+    await p.waitForFunction(() => document.querySelector('#sync-status').textContent.includes('Synced'));
+    assert.equal(row.data.workouts.length, 1);
+    assert.deepEqual(errors, []);
+    console.log('Service worker offline reopening and reconnect passed.');
+  } finally {
+    await b.close();
+  }
+})()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => server.close());

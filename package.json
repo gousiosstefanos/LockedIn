@@ -1,0 +1,19 @@
+{
+  "name": "lockedin",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "test:mobile": "node tests/browser.cjs && node tests/features.cjs",
+    "test:offline": "node tests/offline.cjs",
+    "lint": "eslint .",
+    "format": "prettier --write \"*.js\" \"*.mjs\" \"*.css\" \"tests/*.cjs\" \"tools/*.cjs\" \"supabase/functions/**/*.ts\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "espree": "^11.2.0",
+    "globals": "^16.5.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

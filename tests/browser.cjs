@@ -1,92 +1,124 @@
 'use strict';
 // Optional end-to-end check. Only synthetic data and mocked network calls.
-const { chromium }=require('playwright');
-const assert=require('node:assert/strict');
-const path=require('node:path');
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const path = require('node:path');
 
 async function run(browser) {
-  const page=await browser.newPage({viewport:{width:375,height:760},isMobile:true,hasTouch:true,serviceWorkers:'block'});
-  const errors=[];
-  page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
-  page.on('dialog',d=>{errors.push(d.message());return d.dismiss()});
-  page.setDefaultTimeout(4000);
-  let row=null,failSync=false;
-  const reminders=[];
-  const linkRequests=[];
-  const verifications=[];
-  await page.route('**/*',async route=>{
-    const req=route.request(),url=new URL(req.url());
-    if(url.hostname==='test.supabase.co') {
-      if(url.pathname==='/rest/v1/rpc/rest_push_key') return route.fulfill({json:'B'.repeat(87)});
-      if(url.pathname==='/rest/v1/rpc/schedule_rest'){
-        assert.equal(req.headers().authorization,'Bearer mock');
-        reminders.push(req.postDataJSON());
-        return route.fulfill({status:204});
-      }
-      if(url.pathname==='/auth/v1/verify') {
-        verifications.push(req.postDataJSON());
-        if (verifications.length>1) return route.fulfill({status:403,json:{msg:'Expired'}});
-        return route.fulfill({json:{access_token:'mock-link',user:{id:'guest',email:'guest@example.org'}}});
-      }
-      if(url.pathname==='/auth/v1/user') {
-        linkRequests.push(req.method());
-        if(req.headers().authorization!=='Bearer mock-link') return route.fulfill({status:401,json:{msg:'Expired'}});
-        if(req.method()==='PUT' && req.postDataJSON().password!=='demo-password') return route.fulfill({status:422,json:{msg:'Choose another password'}});
-        return route.fulfill({json:{id:'guest',email:'guest@example.org'}});
-      }
-      if(url.pathname.startsWith('/auth/')) return route.fulfill({json:{
-        access_token:'mock',refresh_token:'mock',expires_in:3600,user:{id:'tester',email:'demo@example.org'}
-      }});
-      if(failSync) return route.fulfill({status:503,json:{message:'Unavailable'}});
-      if(req.method()!=='GET') row=req.postDataJSON();
-      return route.fulfill({json:row?[row]:[]});
-    }
-    if(url.origin!=='http://localhost:34861') return route.abort();
-    const file=path.basename(url.pathname)||'index.html';
-    if(file==='cloud-config.js') return route.fulfill({contentType:'text/javascript',
-      body:"window.LOCKEDIN_CONFIG={url:'https://test.supabase.co',key:'sb_publishable_fake'}"});
-    return route.fulfill({path:path.join(__dirname,'..',file)});
+  const page = await browser.newPage({
+    viewport: { width: 375, height: 760 },
+    isMobile: true,
+    hasTouch: true,
+    serviceWorkers: 'block',
   });
-  const click=name=>page.getByRole('button',{name,exact:true}).first().click();
-  const respond=async name=>{
-    const notice=page.getByRole('alertdialog');
+  const errors = [];
+  page.on('pageerror', (e) => {
+    errors.push(e.message);
+    console.error(e);
+  });
+  page.on('dialog', (d) => {
+    errors.push(d.message());
+    return d.dismiss();
+  });
+  page.setDefaultTimeout(4000);
+  let row = null,
+    failSync = false;
+  const reminders = [];
+  const linkRequests = [];
+  const verifications = [];
+  await page.route('**/*', async (route) => {
+    const req = route.request(),
+      url = new URL(req.url());
+    if (url.hostname === 'test.supabase.co') {
+      if (url.pathname === '/rest/v1/rpc/rest_push_key') return route.fulfill({ json: 'B'.repeat(87) });
+      if (url.pathname === '/rest/v1/rpc/schedule_rest') {
+        assert.equal(req.headers().authorization, 'Bearer mock');
+        reminders.push(req.postDataJSON());
+        return route.fulfill({ status: 204 });
+      }
+      if (url.pathname === '/auth/v1/verify') {
+        verifications.push(req.postDataJSON());
+        if (verifications.length > 1) return route.fulfill({ status: 403, json: { msg: 'Expired' } });
+        return route.fulfill({
+          json: { access_token: 'mock-link', user: { id: 'guest', email: 'guest@example.org' } },
+        });
+      }
+      if (url.pathname === '/auth/v1/user') {
+        linkRequests.push(req.method());
+        if (req.headers().authorization !== 'Bearer mock-link')
+          return route.fulfill({ status: 401, json: { msg: 'Expired' } });
+        if (req.method() === 'PUT' && req.postDataJSON().password !== 'demo-password')
+          return route.fulfill({ status: 422, json: { msg: 'Choose another password' } });
+        return route.fulfill({ json: { id: 'guest', email: 'guest@example.org' } });
+      }
+      if (url.pathname.startsWith('/auth/'))
+        return route.fulfill({
+          json: {
+            access_token: 'mock',
+            refresh_token: 'mock',
+            expires_in: 3600,
+            user: { id: 'tester', email: 'demo@example.org' },
+          },
+        });
+      if (failSync) return route.fulfill({ status: 503, json: { message: 'Unavailable' } });
+      if (req.method() !== 'GET') row = req.postDataJSON();
+      return route.fulfill({ json: row ? [row] : [] });
+    }
+    if (url.origin !== 'http://localhost:34861') return route.abort();
+    const file = path.basename(url.pathname) || 'index.html';
+    if (file === 'cloud-config.js')
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: "window.LOCKEDIN_CONFIG={url:'https://test.supabase.co',key:'sb_publishable_fake'}",
+      });
+    return route.fulfill({ path: path.join(__dirname, '..', file) });
+  });
+  const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
+  const respond = async (name) => {
+    const notice = page.getByRole('alertdialog');
     await notice.waitFor();
     await Promise.all([
-      notice.evaluate(el=>new Promise(resolve=>el.addEventListener('close',()=>resolve(),{once:true}))),
-      notice.getByRole('button',{name,exact:true}).click()
+      notice.evaluate(
+        (el) => new Promise((resolve) => el.addEventListener('close', () => resolve(), { once: true }))
+      ),
+      notice.getByRole('button', { name, exact: true }).click(),
     ]);
   };
-  const field=name=>page.locator('dialog [name="'+name+'"]');
-  const data=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lockedin-v1')));
-  const assertFit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Unexpected horizontal scroll');
-  const site='http://localhost:34861/';
-  await page.goto(site+'#error=access_denied&error_code=otp_expired');
+  const field = (name) => page.locator('dialog [name="' + name + '"]');
+  const data = () => page.evaluate(() => JSON.parse(localStorage.getItem('lockedin-v1')));
+  const assertFit = async () =>
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'Unexpected horizontal scroll'
+    );
+  const site = 'http://localhost:34861/';
+  await page.goto(site + '#error=access_denied&error_code=otp_expired');
   await page.getByText('Link unavailable').waitFor();
-  assert.equal(page.url(),site);
-  await page.goto(site+'?test=expired#type=invite&access_token=expired');
+  assert.equal(page.url(), site);
+  await page.goto(site + '?test=expired#type=invite&access_token=expired');
   await page.getByText('Could not verify this link').waitFor();
-  await page.goto(site+'#invite=mock-hash');
+  await page.goto(site + '#invite=mock-hash');
   await page.getByText('You’re invited.').waitFor();
-  assert.equal(page.url(),site);
-  assert.deepEqual(verifications,[]);
+  assert.equal(page.url(), site);
+  assert.deepEqual(verifications, []);
   await click('Continue');
   await page.getByText('Welcome to LockedIn').waitFor();
-  assert.deepEqual(verifications,[{type:'invite',token_hash:'mock-hash'}]);
+  assert.deepEqual(verifications, [{ type: 'invite', token_hash: 'mock-hash' }]);
   await page.getByText('guest@example.org').waitFor();
-  assert.equal(page.url(),site);
+  assert.equal(page.url(), site);
   assert.ok(await page.locator('#app').isHidden());
   await page.getByLabel('New password').fill('demo-password');
   await page.getByLabel('Confirm password').fill('another-password');
   await click('Set password');
   await page.getByText(/Passwords don’t match/).waitFor();
-  assert.deepEqual(linkRequests,['GET']);
+  assert.deepEqual(linkRequests, ['GET']);
   await page.getByLabel('Confirm password').fill('demo-password');
   await click('Set password');
   await page.getByText('Password saved').waitFor();
-  assert.deepEqual(linkRequests,['GET','PUT']);
-  assert.equal(row,null);
-  assert.equal(await page.evaluate(()=>localStorage.length),0);
-  await page.goto(site+'?test=reuse#invite=mock-hash');
+  assert.deepEqual(linkRequests, ['GET', 'PUT']);
+  assert.equal(row, null);
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  await page.goto(site + '?test=reuse#invite=mock-hash');
   await click('Continue');
   await page.getByText('Invitation unavailable').waitFor();
   await click('Return to LockedIn');
@@ -94,97 +126,122 @@ async function run(browser) {
   await page.locator('[name=password]').fill('mock');
   await click('Sign in');
   await page.getByText('Ready to train?').waitFor();
-  assert.deepEqual(await page.evaluate(()=>[
-    friendlyDate('2026-01-01','2026-01-01'),
-    friendlyDate('2025-12-31','2026-01-01'),
-    friendlyDate('2026-03-27','2026-03-30'),
-    friendlyDate('2026-12-16','2026-12-22'),
-    friendlyDate('2026-12-15','2026-12-22'),
-    friendlyDate('2025-11-15','2026-12-22')
-  ]),['Today','Yesterday','3 days ago','6 days ago','15 Dec','15 Nov 2025']);
-  await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
+  assert.deepEqual(
+    await page.evaluate(() => [
+      friendlyDate('2026-01-01', '2026-01-01'),
+      friendlyDate('2025-12-31', '2026-01-01'),
+      friendlyDate('2026-03-27', '2026-03-30'),
+      friendlyDate('2026-12-16', '2026-12-22'),
+      friendlyDate('2026-12-15', '2026-12-22'),
+      friendlyDate('2025-11-15', '2026-12-22'),
+    ]),
+    ['Today', 'Yesterday', '3 days ago', '6 days ago', '15 Dec', '15 Nov 2025']
+  );
+  await page.waitForFunction(() =>
+    document.querySelector('#sync-status').textContent.includes('Synced')
+  );
   // Preserve the original data shape for a pre-upgrade restore and sync check.
-  const legacy=structuredClone(row.data);
+  const legacy = structuredClone(row.data);
   legacy.workouts.push({
-    id:'before',name:'Old lower day',date:'2025-01-02',started:100,duration:600,
-    items:[{id:'e7',note:'Original',sets:[{kg:'40',reps:'12',done:true}]}]
+    id: 'before',
+    name: 'Old lower day',
+    date: '2025-01-02',
+    started: 100,
+    duration: 600,
+    items: [{ id: 'e7', note: 'Original', sets: [{ kg: '40', reps: '12', done: true }] }],
   });
-  const trackSounds=()=>page.evaluate(()=>{
-    window.alerts=[];
-    window.tones=[];
-    const start=OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start=function(...args){
-      window.tones.push(Math.round(this.frequency.value));
-      return start.apply(this,args);
-    };
-    Object.defineProperty(navigator,'vibrate',{value:pattern=>window.alerts.push(pattern)});
-  });
+  const trackSounds = () =>
+    page.evaluate(() => {
+      window.alerts = [];
+      window.tones = [];
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.tones.push(Math.round(this.frequency.value));
+        return start.apply(this, args);
+      };
+      Object.defineProperty(navigator, 'vibrate', { value: (pattern) => window.alerts.push(pattern) });
+    });
   await trackSounds();
   await click('Settings');
-  const defaultRest=page.getByRole('combobox',{name:'Default rest duration'});
-  assert.equal(await defaultRest.inputValue(),'120');
+  const defaultRest = page.getByRole('combobox', { name: 'Default rest duration' });
+  assert.equal(await defaultRest.inputValue(), '120');
   await defaultRest.selectOption('custom');
   await field('seconds').fill('75');
   await click('Save duration');
-  assert.equal(await defaultRest.inputValue(),'75');
+  assert.equal(await defaultRest.inputValue(), '75');
   await defaultRest.selectOption('120');
   async function checkEditorSpacing() {
-    for(const [width,height] of [[320,568],[390,844],[375,760]]) {
-      await page.setViewportSize({width,height});
-      const gaps=await page.locator('#editor').evaluate(editor=>{
-        const actions=editor.querySelector('.dialog-actions');
-        const save=actions.firstElementChild;
-        const initial=save.getBoundingClientRect().bottom;
-        if(getComputedStyle(editor).scrollbarWidth!=='none') throw Error('Editor scrollbar is visible');
-        editor.scrollTop=editor.scrollHeight;
-        if(editor.scrollHeight>editor.clientHeight && !editor.scrollTop) throw Error('Editor cannot scroll');
-        const last=actions.previousElementSibling.getBoundingClientRect();
-        const button=save.getBoundingClientRect();
-        const bottom=editor.getBoundingClientRect().bottom-editor.clientTop;
-        editor.scrollTop=0;
-        return [button.top-last.bottom,bottom-actions.lastElementChild.getBoundingClientRect().bottom,button.bottom-initial];
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [375, 760],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const gaps = await page.locator('#editor').evaluate((editor) => {
+        const actions = editor.querySelector('.dialog-actions');
+        const save = actions.firstElementChild;
+        const initial = save.getBoundingClientRect().bottom;
+        if (getComputedStyle(editor).scrollbarWidth !== 'none')
+          throw Error('Editor scrollbar is visible');
+        editor.scrollTop = editor.scrollHeight;
+        if (editor.scrollHeight > editor.clientHeight && !editor.scrollTop)
+          throw Error('Editor cannot scroll');
+        const last = actions.previousElementSibling.getBoundingClientRect();
+        const button = save.getBoundingClientRect();
+        const bottom = editor.getBoundingClientRect().bottom - editor.clientTop;
+        editor.scrollTop = 0;
+        return [
+          button.top - last.bottom,
+          bottom - actions.lastElementChild.getBoundingClientRect().bottom,
+          button.bottom - initial,
+        ];
       });
-      assert.ok(Math.abs(gaps[0]-12)<=1 && Math.abs(gaps[1]-12)<=1 && Math.abs(gaps[2])<=1,
-        'Editor footer gaps and movement at '+width+'px: '+gaps);
+      assert.ok(
+        Math.abs(gaps[0] - 12) <= 1 && Math.abs(gaps[1] - 12) <= 1 && Math.abs(gaps[2]) <= 1,
+        'Editor footer gaps and movement at ' + width + 'px: ' + gaps
+      );
     }
   }
-  const library=page.locator('#settings-library summary');
-  const routines=page.locator('#settings-routines summary');
+  const library = page.locator('#settings-library summary');
+  const routines = page.locator('#settings-routines summary');
   assert.ok(await page.getByLabel('Search library').isHidden());
-  assert.ok(await page.getByText('+ Routine',{exact:true}).isHidden());
+  assert.ok(await page.getByText('+ Routine', { exact: true }).isHidden());
   await library.click();
   await click('+ Exercise');
   await checkEditorSpacing();
-  assert.equal(await field('restMode').inputValue(),'default');
-  const primaryMuscle=field('muscle');
-  assert.equal(await primaryMuscle.inputValue(),'');
-  assert.ok(await primaryMuscle.evaluate(el=>el.validity.valueMissing));
+  assert.equal(await field('restMode').inputValue(), 'default');
+  const primaryMuscle = field('muscle');
+  assert.equal(await primaryMuscle.inputValue(), '');
+  assert.ok(await primaryMuscle.evaluate((el) => el.validity.valueMissing));
   await field('name').fill('Wrist curl');
   await primaryMuscle.selectOption('Forearms');
   await click('Create exercise');
-  assert.equal((await data()).exercises.at(-1).muscle,'Forearms');
+  assert.equal((await data()).exercises.at(-1).muscle, 'Forearms');
   await page.getByLabel('Search library').fill('Wrist curl');
   await page.locator('.choices button:visible').click();
-  assert.equal(await primaryMuscle.inputValue(),'Forearms');
+  assert.equal(await primaryMuscle.inputValue(), 'Forearms');
   await click('Close');
   await page.getByLabel('Search library').fill('seated rows');
   await page.locator('.choices button:visible').click();
-  assert.equal(await field('restMode').inputValue(),'default');
-  assert.equal(await primaryMuscle.inputValue(),'Back');
+  assert.equal(await field('restMode').inputValue(), 'default');
+  assert.equal(await primaryMuscle.inputValue(), 'Back');
   await field('restMode').selectOption('custom');
   await checkEditorSpacing();
   await click('Save exercise');
   await defaultRest.selectOption('180');
-  assert.deepEqual(await page.evaluate(()=>[restSeconds(ex('e0')),restSeconds(ex('e1'))]),[180,120]);
+  assert.deepEqual(
+    await page.evaluate(() => [restSeconds(ex('e0')), restSeconds(ex('e1'))]),
+    [180, 120]
+  );
   await page.locator('.choices button:visible').click();
   await field('restMode').selectOption('default');
   await click('Save exercise');
-  assert.equal(await page.evaluate(()=>restSeconds(ex('e1'))),180);
+  assert.equal(await page.evaluate(() => restSeconds(ex('e1'))), 180);
   await page.locator('.choices button:visible').click();
   await field('restMode').selectOption('custom');
   // Let the weight field finish positioning its caret before replacing the value.
   await field('increment').focus();
-  await field('increment').evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+  await field('increment').evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   await field('increment').fill('1,25');
   await field('sets').fill('2');
   await field('rest').fill('5');
@@ -198,13 +255,13 @@ async function run(browser) {
   await field('name').fill('Upper A');
   await click('Save routine');
   await respond('OK');
-  assert.equal(await field('name').inputValue(),'Upper A');
-  await page.getByLabel('Seated rows',{exact:true}).check();
-  await page.getByLabel('Lateral raises',{exact:true}).check();
+  assert.equal(await field('name').inputValue(), 'Upper A');
+  await page.getByLabel('Seated rows', { exact: true }).check();
+  await page.getByLabel('Lateral raises', { exact: true }).check();
   await page.locator('.routine-order:has-text("Lateral raises") button').first().click();
   await click('Save routine');
-  assert.deepEqual((await data()).routines.at(-1).ids,['e4','e1']);
-  await page.locator('#settings-routines .list-item').filter({hasText:'Upper A'}).click();
+  assert.deepEqual((await data()).routines.at(-1).ids, ['e4', 'e1']);
+  await page.locator('#settings-routines .list-item').filter({ hasText: 'Upper A' }).click();
   await checkEditorSpacing();
   await click('Close');
   await click('Statistics');
@@ -219,68 +276,73 @@ async function run(browser) {
   await page.locator('[name=arm]').fill('32,5');
   await click('Save measurements');
   await page.locator('#app select').selectOption('arm');
-  assert.equal((await data()).measurements[0].v,32.5);
+  assert.equal((await data()).measurements[0].v, 32.5);
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") button').click();
   await page.locator('#workout-info summary').click();
   assert.ok(await page.locator('#elapsed').isVisible());
-  const date=page.getByLabel('Workout date');
-  assert.equal(await page.locator('#workout-info summary small').innerText(),'Today');
-  assert.equal(await date.inputValue(),await page.evaluate(()=>day()));
-  for(const width of [320,375,390,430]) {
-    await page.setViewportSize({width,height:760});
-    const nameBox=await page.getByLabel('Workout name').boundingBox();
-    const dateBox=await date.boundingBox();
-    assert.equal(dateBox.x,nameBox.x);
-    assert.equal(dateBox.width,nameBox.width);
+  const date = page.getByLabel('Workout date');
+  assert.equal(await page.locator('#workout-info summary small').innerText(), 'Today');
+  assert.equal(await date.inputValue(), await page.evaluate(() => day()));
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 760 });
+    const nameBox = await page.getByLabel('Workout name').boundingBox();
+    const dateBox = await date.boundingBox();
+    assert.equal(dateBox.x, nameBox.x);
+    assert.equal(dateBox.width, nameBox.width);
     await assertFit();
-    assert.ok(await page.locator('#workout-info').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    assert.ok(await page.locator('#workout-info').evaluate((el) => el.scrollWidth <= el.clientWidth));
   }
   await page.locator('#workout-info summary').click();
   await click('Swap');
   await page.getByLabel('Search exercises').fill('Pec fly');
   await page.locator('dialog .list-item:visible').click();
-  assert.equal((await data()).active.items[0].id,'e3');
-  assert.equal((await data()).routines.at(-1).ids[0],'e4');
+  assert.equal((await data()).active.items[0].id, 'e3');
+  assert.equal((await data()).routines.at(-1).ids[0], 'e4');
   await page.locator('.card-title').last().click();
-  assert.equal(await page.getByText('+ Warm-up',{exact:true}).count(),0);
+  assert.equal(await page.getByText('+ Warm-up', { exact: true }).count(), 0);
   await click('Set 1 options');
-  const tag=name=>page.locator('.set-types label').filter({hasText:name}).click();
+  const tag = (name) => page.locator('.set-types label').filter({ hasText: name }).click();
   await click('Insert warm-up before working sets');
-  assert.deepEqual(await page.locator('.set-options').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent.trim())),['W','1','2']);
+  assert.deepEqual(
+    await page
+      .locator('.set-options')
+      .evaluateAll((nodes) => nodes.map((n) => n.firstChild.textContent.trim())),
+    ['W', '1', '2']
+  );
   await page.getByLabel('Set 1 weight').fill('3,5');
   await click('Complete set 1');
-  const timer=(await data()).timer;
-  assert.equal(timer.end-timer.started,5000);
+  const timer = (await data()).timer;
+  assert.equal(timer.end - timer.started, 5000);
   await click('+30s');
   await click('−15s');
-  assert.equal((await data()).timer.end,timer.end+15000);
+  assert.equal((await data()).timer.end, timer.end + 15000);
   await click('−15s');
   await click('−15s');
   assert.ok(await page.locator('#shorten-rest').isHidden());
   assert.ok(await page.locator('#rest-progress').isHidden());
   await page.getByText('Extra rest +0:01').waitFor();
-  await page.evaluate(()=>{
+  await page.evaluate(() => {
     updateTimer();
     updateTimer();
   });
-  assert.equal(await page.evaluate(()=>window.alerts.length),1);
-  await page.setViewportSize({width:320,height:760});
+  assert.equal(await page.evaluate(() => window.alerts.length), 1);
+  await page.setViewportSize({ width: 320, height: 760 });
   await assertFit();
-  assert.ok(await page.locator('#timer').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  assert.ok(await page.locator('#timer').evaluate((el) => el.scrollWidth <= el.clientWidth));
   await click('+30s');
-  assert.ok(await page.getByRole('button',{name:'−15s'}).isVisible());
+  assert.ok(await page.getByRole('button', { name: '−15s' }).isVisible());
   assert.ok(await page.locator('#rest-progress').isVisible());
-  const restarted=(await data()).timer;
-  assert.equal(restarted.end-restarted.started,30000);
+  const restarted = (await data()).timer;
+  assert.equal(restarted.end - restarted.started, 30000);
   await click('−15s');
   await click('−15s');
   await page.locator('#timer.extra').waitFor();
-  await page.setViewportSize({width:430,height:760});
+  await page.setViewportSize({ width: 430, height: 760 });
   const weight = page.getByLabel('Set 2 weight');
   await weight.fill('6,25');
   await weight.blur();
-  await weight.tap({position:{x:4,y:20}});
+  await weight.tap({ position: { x: 4, y: 20 } });
   await page.waitForFunction(() => {
     const input = document.activeElement;
     return input.value === '6,25' && input.selectionStart === 4 && input.selectionEnd === 4;
@@ -289,93 +351,108 @@ async function run(browser) {
   await click('Set 2 options');
   await field('rir').selectOption('2');
   await tag('Failure');
-  assert.equal(await field('rir').inputValue(),'0');
+  assert.equal(await field('rir').inputValue(), '0');
   assert.ok(await field('rir').isDisabled());
   await tag('Normal');
-  assert.equal(await field('rir').inputValue(),'2');
+  assert.equal(await field('rir').inputValue(), '2');
   await tag('Failure');
   await click('Apply');
   await click('Complete set 2');
   assert.ok(await page.locator('#timer:not(.extra)').isVisible());
-  const nextRest=(await data()).timer;
-  assert.equal(nextRest.end-nextRest.started,5000);
+  const nextRest = (await data()).timer;
+  assert.equal(nextRest.end - nextRest.started, 5000);
   await click('Set 3 options');
   await click('Remove set');
   await click('Undo');
   await click('Set 3 options');
   await tag('Drop set');
   await click('Apply');
-  assert.deepEqual(await page.locator('.set-options').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent.trim())),['W','F','D']);
+  assert.deepEqual(
+    await page
+      .locator('.set-options')
+      .evaluateAll((nodes) => nodes.map((n) => n.firstChild.textContent.trim())),
+    ['W', 'F', 'D']
+  );
   await page.getByLabel('Set 3 weight').fill('7.5');
   await click('Notes');
   await page.locator('textarea').fill('test note');
   await page.locator('textarea').blur();
-  for(const width of [320,375,390,430]) {
-    await page.setViewportSize({width,height:812});
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 812 });
     await assertFit();
-    if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'workout'+width+'.png'),fullPage:true});
+    if (process.env.SHOTS)
+      await page.screenshot({
+        path: path.join(process.env.SHOTS, 'workout' + width + '.png'),
+        fullPage: true,
+      });
   }
-  const completionNotes=()=>page.evaluate(()=>window.tones.filter(hz=>hz!==880));
-  assert.deepEqual(await completionNotes(),[]);
+  const completionNotes = () => page.evaluate(() => window.tones.filter((hz) => hz !== 880));
+  assert.deepEqual(await completionNotes(), []);
   await click('Complete set 3');
-  assert.deepEqual(await completionNotes(),[659]);
-  assert.match(await page.locator('.current .card-title').innerText(),/Pec fly/);
-  await page.locator('.exercise-body[inert]').waitFor({state:'detached'});
-  assert.equal(await page.locator('.exercise-body').count(),1);
+  assert.deepEqual(await completionNotes(), [659]);
+  assert.match(await page.locator('.current .card-title').innerText(), /Pec fly/);
+  await page.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.exercise-body').count(), 1);
   await click('+30s');
   await click('Dismiss');
   await click('Finish workout');
   await respond('Save workout');
   await page.getByText('Workout complete').waitFor();
-  assert.deepEqual(await completionNotes(),[659,523,784]);
-  assert.match(await page.locator('.summary').innerText(),/120 kg/);
-  const first=(await data()).workouts[0];
-  assert.equal(first.items[0].sets[1].tag,'failure');
-  assert.equal(first.items[0].sets[2].tag,'drop');
-  assert.equal(first.items[0].sets[1].rir,0);
-  assert.match(await page.locator('#app').textContent(),/Failure.*Drop set/s);
-  assert.ok(await page.evaluate(()=>validBackup(db)));
-  assert.equal(first.items[0].sets[0].warmup,true);
+  assert.deepEqual(await completionNotes(), [659, 523, 784]);
+  assert.match(await page.locator('.summary').innerText(), /120 kg/);
+  const first = (await data()).workouts[0];
+  assert.equal(first.items[0].sets[1].tag, 'failure');
+  assert.equal(first.items[0].sets[2].tag, 'drop');
+  assert.equal(first.items[0].sets[1].rir, 0);
+  assert.match(await page.locator('#app').textContent(), /Failure.*Drop set/s);
+  assert.ok(await page.evaluate(() => validBackup(db)));
+  assert.equal(first.items[0].sets[0].warmup, true);
   await click('Done');
   await click('Statistics');
   await click('Overview');
-  const goalLine=page.locator('.goal-line');
-  assert.match(await goalLine.innerText(),/8 \/ 9 reps/);
+  const goalLine = page.locator('.goal-line');
+  assert.match(await goalLine.innerText(), /8 \/ 9 reps/);
   await click('Exercise');
-  const picker=page.locator('#progress-choice');
-  const mobileSize=page.viewportSize();
-  for (const size of [{width:1440,height:900},mobileSize]) {
+  const picker = page.locator('#progress-choice');
+  const mobileSize = page.viewportSize();
+  for (const size of [{ width: 1440, height: 900 }, mobileSize]) {
     await page.setViewportSize(size);
-    const icon=await picker.locator('svg').boundingBox();
-    assert.deepEqual([icon.width,icon.height],[18,18]);
-    assert.ok((await picker.boundingBox()).height<=48);
+    const icon = await picker.locator('svg').boundingBox();
+    assert.deepEqual([icon.width, icon.height], [18, 18]);
+    assert.ok((await picker.boundingBox()).height <= 48);
   }
   await picker.click();
-  const search=page.getByRole('searchbox',{name:'Search exercises'});
-  const muscle=page.locator('dialog .list-item').filter({hasText:'Single arm overhead'}).locator('small');
-  for (const width of [320,390,430]) {
-    await page.setViewportSize({...mobileSize,width});
-    assert.equal(await muscle.evaluate(el=>{
-      const range=document.createRange();
-      range.selectNodeContents(el);
-      return range.getClientRects().length;
-    }),1);
+  const search = page.getByRole('searchbox', { name: 'Search exercises' });
+  const muscle = page
+    .locator('dialog .list-item')
+    .filter({ hasText: 'Single arm overhead' })
+    .locator('small');
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ ...mobileSize, width });
+    assert.equal(
+      await muscle.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }),
+      1
+    );
   }
   await page.setViewportSize(mobileSize);
   await search.fill('no such exercise');
   await page.getByText('No matching exercises.').waitFor();
   await search.fill('RoWs');
-  await page.getByRole('button',{name:/Seated rows/}).click();
-  assert.equal(await picker.innerText(),'Seated rows');
-  assert.match(await goalLine.innerText(),/8 \/ 9 reps/);
+  await page.getByRole('button', { name: /Seated rows/ }).click();
+  assert.equal(await picker.innerText(), 'Seated rows');
+  assert.match(await goalLine.innerText(), /8 \/ 9 reps/);
   await assertFit();
   await click('Settings');
   await page.getByLabel('Completion sounds').uncheck();
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") button').click();
   await page.locator('.card-title').last().click();
-  await page.locator('.exercise-body[inert]').waitFor({state:'detached'});
-  assert.equal(await page.getByLabel('Set 1 weight').inputValue(),'7.5');
+  await page.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
+  assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '7.5');
   await page.getByLabel('Set 1 reps').fill('9');
   await click('Complete set 1');
   await click('Complete set 2');
@@ -383,160 +460,175 @@ async function run(browser) {
   await respond('Save workout');
   await page.getByText('+1 rep at the same weight').waitFor();
   await page.getByText('Goals reached').waitFor();
-  assert.deepEqual(await completionNotes(),[659,523,784]);
+  assert.deepEqual(await completionNotes(), [659, 523, 784]);
   await page.getByText(/personal records/).waitFor();
-  if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'summary.png'),fullPage:true});
+  if (process.env.SHOTS)
+    await page.screenshot({ path: path.join(process.env.SHOTS, 'summary.png'), fullPage: true });
   await click('Statistics');
   await click('Overview');
   await page.getByText('Reached ✓').waitFor();
-  const bests=page.locator('.personal-bests details').filter({hasText:'Seated rows'});
+  const bests = page.locator('.personal-bests details').filter({ hasText: 'Seated rows' });
   await bests.locator('summary .record-badge').waitFor();
   await bests.locator('summary').click();
-  assert.equal(await bests.locator('time').count(),4);
-  assert.match(await bests.innerText(),/9 reps/);
-  assert.equal(await bests.locator('.best-row .record-badge').count(),3);
+  assert.equal(await bests.locator('time').count(), 4);
+  assert.match(await bests.innerText(), /9 reps/);
+  assert.equal(await bests.locator('.best-row .record-badge').count(), 3);
   await assertFit();
-  if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'overview.png'),fullPage:true});
+  if (process.env.SHOTS)
+    await page.screenshot({ path: path.join(process.env.SHOTS, 'overview.png'), fullPage: true });
   await click('Exercise');
   await page.getByLabel('Period').selectOption('all');
   await page.getByLabel('Metric').selectOption('total');
   await picker.click();
   await search.fill('back');
-  await page.getByRole('button',{name:/Pull ups/}).click();
-  assert.equal(await page.getByLabel('Period').inputValue(),'all');
-  assert.equal(await page.getByLabel('Metric').inputValue(),'total');
+  await page.getByRole('button', { name: /Pull ups/ }).click();
+  assert.equal(await page.getByLabel('Period').inputValue(), 'all');
+  assert.equal(await page.getByLabel('Metric').inputValue(), 'total');
   await picker.click();
-  await page.getByRole('button',{name:/Seated rows/}).click();
+  await page.getByRole('button', { name: /Seated rows/ }).click();
   await page.getByText(/Latest: 17 reps/).waitFor();
   await assertFit();
   await click('Settings');
-  if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'settings.png'),fullPage:true});
+  if (process.env.SHOTS)
+    await page.screenshot({ path: path.join(process.env.SHOTS, 'settings.png'), fullPage: true });
   assert.ok(await page.locator('#sync-now').isHidden());
-  const badge=page.locator('#sync-status');
-  const statusColor=()=>page.locator('.cloud-status').evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
+  const badge = page.locator('#sync-status');
+  const statusColor = () =>
+    page.locator('.cloud-status').evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
   assert.ok(await badge.isHidden());
   await page.context().setOffline(true);
-  await badge.filter({hasText:'Offline'}).click();
-  assert.equal(await statusColor(),'rgb(255, 188, 116)');
+  await badge.filter({ hasText: 'Offline' }).click();
+  assert.equal(await statusColor(), 'rgb(255, 188, 116)');
   assert.ok(await page.locator('#sync-now').isDisabled());
-  failSync=true;
+  failSync = true;
   await page.context().setOffline(false);
-  await badge.filter({hasText:'Not synced'}).click();
-  assert.equal(await statusColor(),'rgb(255, 155, 155)');
-  failSync=false;
+  await badge.filter({ hasText: 'Not synced' }).click();
+  assert.equal(await statusColor(), 'rgb(255, 155, 155)');
+  failSync = false;
   await page.getByText(/Your changes sync automatically/).waitFor();
   await assertFit();
   await page.locator('#sync-now').click();
-  await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
+  await page.waitForFunction(() =>
+    document.querySelector('#sync-status').textContent.includes('Synced')
+  );
   assert.ok(await page.locator('#sync-now').isVisible());
   assert.ok(await badge.isHidden());
-  assert.match(await page.locator('.cloud-status').innerText(),/Synced/);
-  assert.equal(await statusColor(),'rgb(198, 250, 84)');
-  assert.equal(row.data.workouts.length,2);
-  assert.equal(row.data.measurements[0].v,32.5);
+  assert.match(await page.locator('.cloud-status').innerText(), /Synced/);
+  assert.equal(await statusColor(), 'rgb(198, 250, 84)');
+  assert.equal(row.data.workouts.length, 2);
+  assert.equal(row.data.measurements[0].v, 32.5);
   await page.reload();
   await page.getByText('Ready to train?').waitFor();
   await click('History');
-  const monthButton=page.locator('#history-month');
-  const originalMonth=await monthButton.innerText();
-  const calendar=page.locator('.calendar');
-  const originalDays=await calendar.innerHTML();
+  const monthButton = page.locator('#history-month');
+  const originalMonth = await monthButton.innerText();
+  const calendar = page.locator('.calendar');
+  const originalDays = await calendar.innerHTML();
   await monthButton.click();
-  await page.getByLabel('Year',{exact:true}).fill('2023');
+  await page.getByLabel('Year', { exact: true }).fill('2023');
   await click('Next year');
   await click('February');
-  assert.equal(await monthButton.innerText(),originalMonth);
-  assert.equal(await calendar.innerHTML(),originalDays);
+  assert.equal(await monthButton.innerText(), originalMonth);
+  assert.equal(await calendar.innerHTML(), originalDays);
   await click('Cancel');
-  assert.equal(await monthButton.innerText(),originalMonth);
+  assert.equal(await monthButton.innerText(), originalMonth);
   await monthButton.click();
-  await page.getByLabel('Year',{exact:true}).fill('2024');
+  await page.getByLabel('Year', { exact: true }).fill('2024');
   await click('February');
   await assertFit();
   await click('✓ Apply');
-  assert.match(await monthButton.innerText(),/February 2024/);
-  assert.equal(await calendar.locator('.day').last().innerText(),'29');
+  assert.match(await monthButton.innerText(), /February 2024/);
+  assert.equal(await calendar.locator('.day').last().innerText(), '29');
   await monthButton.click();
   await click('Previous year');
   await click('March');
   await page.keyboard.press('Escape');
-  assert.match(await monthButton.innerText(),/February 2024/);
-  const logs=page.locator('.history-card > details');
-  const headers=page.locator('.history-card > details > summary');
-  assert.equal(await logs.count(),0);
-  assert.equal(await page.locator('.month-total strong').innerText(),'0 workouts');
-  const touch=await page.context().newCDPSession(page);
+  assert.match(await monthButton.innerText(), /February 2024/);
+  const logs = page.locator('.history-card > details');
+  const headers = page.locator('.history-card > details > summary');
+  assert.equal(await logs.count(), 0);
+  assert.equal(await page.locator('.month-total strong').innerText(), '0 workouts');
+  const touch = await page.context().newCDPSession(page);
   async function swipeCalendar(direction) {
-    const box=await calendar.boundingBox();
-    const send=(type,offset)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[
-      {x:box.x+box.width*(0.5+direction*offset),y:box.y+box.height/2}
-    ]});
-    await send('touchStart',-0.25);
-    await send('touchMove',0);
-    await send('touchMove',0.25);
-    await send('touchEnd',0);
+    const box = await calendar.boundingBox();
+    const send = (type, offset) =>
+      touch.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd'
+            ? []
+            : [{ x: box.x + box.width * (0.5 + direction * offset), y: box.y + box.height / 2 }],
+      });
+    await send('touchStart', -0.25);
+    await send('touchMove', 0);
+    await send('touchMove', 0.25);
+    await send('touchEnd', 0);
     // Let Chrome finish the swipe before dispatching a separate touch gesture.
     await page.waitForTimeout(300);
   }
   await swipeCalendar(1);
-  await monthButton.filter({hasText:'January 2024'}).waitFor();
+  await monthButton.filter({ hasText: 'January 2024' }).waitFor();
   await swipeCalendar(-1);
-  await monthButton.filter({hasText:'February 2024'}).waitFor();
-  await calendar.getByText('29',{exact:true}).tap();
-  assert.equal(await calendar.locator('button').count(),0);
-  assert.equal((await data()).active,null);
+  await monthButton.filter({ hasText: 'February 2024' }).waitFor();
+  await calendar.getByText('29', { exact: true }).tap();
+  assert.equal(await calendar.locator('button').count(), 0);
+  assert.equal((await data()).active, null);
   await click('+ Log a past workout');
   await page.getByLabel('Workout date').waitFor();
-  assert.equal(await page.locator('#elapsed').count(),0);
-  assert.equal(await page.getByLabel('Duration (minutes)').inputValue(),'0');
-  const draft=(await data()).active;
+  assert.equal(await page.locator('#elapsed').count(), 0);
+  assert.equal(await page.getByLabel('Duration (minutes)').inputValue(), '0');
+  const draft = (await data()).active;
   await click('History');
   await click('+ Log a past workout');
-  await page.getByText('Workout in progress',{exact:true}).waitFor();
+  await page.getByText('Workout in progress', { exact: true }).waitFor();
   await respond('OK');
-  assert.deepEqual((await data()).active,draft);
+  assert.deepEqual((await data()).active, draft);
   await click('Workout');
   await click('Discard workout');
   await respond('Discard workout');
   await click('History');
   await click('This month');
-  assert.equal(await monthButton.innerText(),originalMonth);
-  assert.equal(await page.locator('.month-total strong').innerText(),'2 workouts');
-  assert.equal(await logs.count(),2);
-  assert.deepEqual(await page.locator('.history-card .logged-set small').allTextContents(),['Warm-up','Failure','Drop set']);
-  assert.equal(await page.locator('.history-card > details[open]').count(),0);
-  assert.match(await headers.first().innerText(),/working sets.*kg.*min/i);
+  assert.equal(await monthButton.innerText(), originalMonth);
+  assert.equal(await page.locator('.month-total strong').innerText(), '2 workouts');
+  assert.equal(await logs.count(), 2);
+  assert.deepEqual(await page.locator('.history-card .logged-set small').allTextContents(), [
+    'Warm-up',
+    'Failure',
+    'Drop set',
+  ]);
+  assert.equal(await page.locator('.history-card > details[open]').count(), 0);
+  assert.match(await headers.first().innerText(), /working sets.*kg.*min/i);
   await calendar.locator('.trained').tap();
-  assert.equal(await page.locator('.history-card > details[open]').count(),2);
+  assert.equal(await page.locator('.history-card > details[open]').count(), 2);
   await headers.last().click();
   await logs.first().locator('details summary').first().click();
   assert.ok(await logs.first().locator('.logged-set').first().isVisible());
   await headers.last().click();
-  assert.equal(await page.locator('.history-card > details[open]').count(),2);
+  assert.equal(await page.locator('.history-card > details[open]').count(), 2);
   await headers.last().click();
   assert.ok(await logs.last().locator('.row').isHidden());
   await assertFit();
-  await page.getByRole('button',{name:'Summary'}).first().click();
+  await page.getByRole('button', { name: 'Summary' }).first().click();
   await page.getByText('+1 rep at the same weight').waitFor();
   await click('Done');
-  await page.getByRole('button',{name:'Edit'}).first().click();
+  await page.getByRole('button', { name: 'Edit' }).first().click();
   await click('Save edited workout');
-  assert.equal((await data()).workouts.length,2);
+  assert.equal((await data()).workouts.length, 2);
   await click('Settings');
   await library.click();
   await page.getByLabel('Search library').fill('seated rows');
   await page.locator('.choices button:visible').click();
   await click('Delete exercise');
   await respond('Cancel');
-  assert.equal(await field('name').inputValue(),'Seated rows');
+  assert.equal(await field('name').inputValue(), 'Seated rows');
   await click('Delete exercise');
   await respond('Delete exercise');
-  assert.deepEqual((await data()).routines.at(-1).ids,['e4']);
+  assert.deepEqual((await data()).routines.at(-1).ids, ['e4']);
   await click('History');
-  await page.getByRole('button',{name:'Summary'}).first().click();
+  await page.getByRole('button', { name: 'Summary' }).first().click();
   await page.getByText('+1 rep at the same weight').waitFor();
   await click('Settings');
-  const backup=await data();
+  const backup = await data();
   await click('History');
   await click('+ Log a past workout');
   await date.fill('2024-02-29');
@@ -546,127 +638,160 @@ async function run(browser) {
   await page.locator('dialog .list-item:visible').click();
   await page.getByLabel('Set 1 weight').fill('20');
   await click('Complete set 1');
-  assert.equal(await page.locator('#elapsed').count(),0);
+  assert.equal(await page.locator('#elapsed').count(), 0);
   assert.ok(await page.locator('#timer').isHidden());
   await click('Finish workout');
   await respond('Save workout');
-  const logged=(await data()).workouts.at(-1);
-  assert.equal(logged.duration,2700);
-  assert.equal(logged.past,undefined);
+  const logged = (await data()).workouts.at(-1);
+  assert.equal(logged.duration, 2700);
+  assert.equal(logged.past, undefined);
   await click('Settings');
-  const backups=page.locator('#settings-backups summary');
+  const backups = page.locator('#settings-backups summary');
   assert.ok(await page.locator('[type=file]').isHidden());
   await backups.click();
-  for (const label of ['Export full backup (JSON)','Export workouts (Excel-compatible CSV)']) {
-    const [download]=await Promise.all([page.waitForEvent('download'),click(label)]);
-    assert.equal(await download.failure(),null);
+  for (const label of ['Export full backup (JSON)', 'Export workouts (Excel-compatible CSV)']) {
+    const [download] = await Promise.all([page.waitForEvent('download'), click(label)]);
+    assert.equal(await download.failure(), null);
     if (label.includes('CSV')) {
-      const csv=await require('node:fs/promises').readFile(await download.path(),'utf8');
-      assert.match(csv,/"Failure","0"/);
-      assert.match(csv,/"Drop set",""/);
-      assert.match(csv,/"Warm-up",""/);
+      const csv = await require('node:fs/promises').readFile(await download.path(), 'utf8');
+      assert.match(csv, /"Failure","0"/);
+      assert.match(csv, /"Drop set",""/);
+      assert.match(csv, /"Warm-up",""/);
     }
   }
   await backups.click();
   assert.ok(await page.locator('[type=file]').isHidden());
   await backups.click();
   await page.locator('[type=file]').setInputFiles({
-    name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))
+    name: 'test.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
   });
   await respond('Restore backup');
-  await page.waitForFunction(()=>document.querySelector('[type=file]').files.length===0);
-  assert.deepEqual(await data(),backup);
+  await page.waitForFunction(() => document.querySelector('[type=file]').files.length === 0);
+  assert.deepEqual(await data(), backup);
   await page.locator('[type=file]').setInputFiles({
-    name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))
+    name: 'legacy.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(legacy)),
   });
   await respond('Restore backup');
-  await page.waitForFunction(()=>document.querySelector('[type=file]').files.length===0);
-  assert.deepEqual(await data(),legacy);
+  await page.waitForFunction(() => document.querySelector('[type=file]').files.length === 0);
+  assert.deepEqual(await data(), legacy);
   await click('Workout');
   await page.locator('.routine:has-text("Lower body") button').click();
-  assert.equal(await page.getByLabel('Set 1 weight').inputValue(),'40');
+  assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '40');
   await click('Complete set 1');
   assert.ok(await page.locator('#timer').isVisible());
   await click('Settings');
-  const timerToggle=page.getByLabel('Enable rest timer');
-  assert.equal(await page.getByLabel('Completion sounds').isChecked(),false);
-  const sound=page.getByLabel('Rest completion alert');
+  const timerToggle = page.getByLabel('Enable rest timer');
+  assert.equal(await page.getByLabel('Completion sounds').isChecked(), false);
+  const sound = page.getByLabel('Rest completion alert');
   await trackSounds();
-  assert.ok(await page.evaluate(()=>{
-    const real=audioContext;
-    try{
-      let resumed=false;
-      audioContext={state:'interrupted',resume:async()=>{resumed=true}};
-      document.dispatchEvent(new Event('visibilitychange'));
-      return resumed;
-    }finally{audioContext=real}
-  }));
-  assert.equal(await page.getByRole('button',{name:/Test (rest|completion) sound/}).count(),0);
+  assert.ok(
+    await page.evaluate(() => {
+      const real = audioContext;
+      try {
+        let resumed = false;
+        audioContext = {
+          state: 'interrupted',
+          resume: async () => {
+            resumed = true;
+          },
+        };
+        document.dispatchEvent(new Event('visibilitychange'));
+        return resumed;
+      } finally {
+        audioContext = real;
+      }
+    })
+  );
+  assert.equal(await page.getByRole('button', { name: /Test (rest|completion) sound/ }).count(), 0);
   await page.getByLabel('Completion sounds').check();
-  assert.deepEqual(await page.evaluate(()=>window.tones),[659]);
-  await page.evaluate(()=>{window.tones=[]});
+  assert.deepEqual(await page.evaluate(() => window.tones), [659]);
+  await page.evaluate(() => {
+    window.tones = [];
+  });
   await page.getByLabel('Completion sounds').uncheck();
   await sound.uncheck();
-  assert.ok(await defaultRest.isVisible() && await defaultRest.isEnabled());
-  assert.ok((await defaultRest.boundingBox()).y<(await sound.boundingBox()).y);
+  assert.ok((await defaultRest.isVisible()) && (await defaultRest.isEnabled()));
+  assert.ok((await defaultRest.boundingBox()).y < (await sound.boundingBox()).y);
   await sound.check();
-  assert.ok((await sound.boundingBox()).x>(await timerToggle.boundingBox()).x);
-  assert.equal(reminders.length,0);
-  await page.evaluate(()=>{
-    window.PushManager=class {};
-    window.Notification={permission:'default',async requestPermission(){return this.permission='granted'}};
-    const sub={toJSON:()=>({endpoint:'https://web.push.apple.com/test'}),unsubscribe:async()=>true};
-    Object.defineProperty(navigator,'serviceWorker',{value:{getRegistration:async()=>({
-      active:true,pushManager:{subscribe:async()=>sub,getSubscription:async()=>sub}
-    })}});
+  assert.ok((await sound.boundingBox()).x > (await timerToggle.boundingBox()).x);
+  assert.equal(reminders.length, 0);
+  await page.evaluate(() => {
+    window.PushManager = class {};
+    window.Notification = {
+      permission: 'default',
+      async requestPermission() {
+        return (this.permission = 'granted');
+      },
+    };
+    const sub = {
+      toJSON: () => ({ endpoint: 'https://web.push.apple.com/test' }),
+      unsubscribe: async () => true,
+    };
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: {
+        getRegistration: async () => ({
+          active: true,
+          pushManager: { subscribe: async () => sub, getSubscription: async () => sub },
+        }),
+      },
+    });
     restPush.status();
   });
-  const push=page.getByLabel('Rest notifications on this device');
-  const reminderSent=()=>page.waitForFunction(()=>JSON.parse(localStorage.getItem('lockedin-rest-push'))?.pending===false);
+  const push = page.getByLabel('Rest notifications on this device');
+  const reminderSent = () =>
+    page.waitForFunction(
+      () => JSON.parse(localStorage.getItem('lockedin-rest-push'))?.pending === false
+    );
   await push.click();
   await reminderSent();
   assert.ok(await push.isChecked());
-  assert.equal(reminders.at(-1).end_ms,(await data()).timer.end);
+  assert.equal(reminders.at(-1).end_ms, (await data()).timer.end);
   await click('+30s');
   await reminderSent();
-  assert.equal(reminders.at(-1).end_ms,reminders[0].end_ms+30000);
-  assert.equal(await page.locator('#rest-push button').count(),0);
-  await page.evaluate(()=>{
-    const realNow=Date.now;
-    const before=window.alerts.length;
-    try{
-      Date.now=()=>db.timer.end+1;
+  assert.equal(reminders.at(-1).end_ms, reminders[0].end_ms + 30000);
+  assert.equal(await page.locator('#rest-push button').count(), 0);
+  await page.evaluate(() => {
+    const realNow = Date.now;
+    const before = window.alerts.length;
+    try {
+      Date.now = () => db.timer.end + 1;
       updateTimer();
       updateTimer();
-      if(window.alerts.length!==before+1)throw Error('Missing local alert with push enabled');
-    }finally{Date.now=realNow}
+      if (window.alerts.length !== before + 1) throw Error('Missing local alert with push enabled');
+    } finally {
+      Date.now = realNow;
+    }
   });
-  assert.deepEqual(await page.evaluate(()=>window.tones),[880,880]);
+  assert.deepEqual(await page.evaluate(() => window.tones), [880, 880]);
   await timerToggle.uncheck();
   await reminderSent();
-  assert.equal(reminders.at(-1).end_ms,null);
-  assert.equal(reminders.at(-1).sub,null);
+  assert.equal(reminders.at(-1).end_ms, null);
+  assert.equal(reminders.at(-1).sub, null);
   await timerToggle.check();
-  assert.equal((await data()).timer,null);
+  assert.equal((await data()).timer, null);
   await push.click();
   await reminderSent();
   await timerToggle.uncheck();
   assert.ok(await page.getByLabel('Completion sounds').isEnabled());
-  assert.ok(await sound.isVisible() && await sound.isDisabled());
-  assert.equal(await sound.isChecked(),false);
+  assert.ok((await sound.isVisible()) && (await sound.isDisabled()));
+  assert.equal(await sound.isChecked(), false);
   assert.ok(await page.locator('#timer').isHidden());
-  assert.ok(await defaultRest.isVisible() && await defaultRest.isDisabled());
-  assert.equal((await data()).timer,null);
+  assert.ok((await defaultRest.isVisible()) && (await defaultRest.isDisabled()));
+  assert.equal((await data()).timer, null);
   await page.reload();
   await page.getByText('Session details').waitFor();
-  assert.equal(await page.getByLabel('Set 1 reps').inputValue(),'12');
+  assert.equal(await page.getByLabel('Set 1 reps').inputValue(), '12');
   await click('Complete set 1');
   await click('Complete set 1');
-  assert.equal((await data()).timer,null);
-  assert.doesNotMatch(await page.locator('.current').innerText(),/\d:\d\d rest/);
+  assert.equal((await data()).timer, null);
+  assert.doesNotMatch(await page.locator('.current').innerText(), /\d:\d\d rest/);
   await click('Settings');
   await timerToggle.check();
-  assert.ok(await sound.isEnabled() && await sound.isChecked());
+  assert.ok((await sound.isEnabled()) && (await sound.isChecked()));
   assert.ok(await defaultRest.isEnabled());
   assert.ok(await page.locator('#timer').isHidden());
   await click('Workout');
@@ -676,39 +801,59 @@ async function run(browser) {
   await click('Discard workout');
   await page.getByRole('alertdialog').waitFor();
   await page.keyboard.press('Escape');
-  await page.getByRole('alertdialog').waitFor({state:'hidden'});
+  await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
   assert.ok((await data()).active);
   await click('Discard workout');
   await respond('Discard workout');
   await click('Settings');
-  if(await page.locator('#sync-now').isHidden()) await page.locator('#settings-account summary').click();
+  if (await page.locator('#sync-now').isHidden())
+    await page.locator('#settings-account summary').click();
   await page.locator('#sync-now').click();
-  await page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Synced'));
-  row={data:{...legacy,body:[{date:'2025-01-03',v:75}]},updated_at:'2026-01-02T00:00:00Z'};
+  await page.waitForFunction(() =>
+    document.querySelector('#sync-status').textContent.includes('Synced')
+  );
+  row = {
+    data: { ...legacy, body: [{ date: '2025-01-03', v: 75 }] },
+    updated_at: '2026-01-02T00:00:00Z',
+  };
   await page.locator('#sync-now').click();
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lockedin-v1')).body.length===1);
-  assert.deepEqual(await data(),row.data);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('lockedin-v1')).body.length === 1);
+  assert.deepEqual(await data(), row.data);
   await click('Settings');
-  if(await page.locator('#sync-now').isHidden()) await page.locator('#settings-account summary').click();
-  row={data:{...legacy,body:[{date:'2025-01-03',v:76}]},updated_at:'2026-01-03T00:00:00Z'};
-  await page.evaluate(()=>{db.body[0].v=77;save()});
+  if (await page.locator('#sync-now').isHidden())
+    await page.locator('#settings-account summary').click();
+  row = {
+    data: { ...legacy, body: [{ date: '2025-01-03', v: 76 }] },
+    updated_at: '2026-01-03T00:00:00Z',
+  };
+  await page.evaluate(() => {
+    db.body[0].v = 77;
+    save();
+  });
   assert.ok(await badge.isHidden());
   await page.locator('#sync-now').click();
-  await badge.filter({hasText:'Conflict'}).click();
-  assert.equal(await statusColor(),'rgb(255, 155, 155)');
-  await page.getByText('Sync conflict',{exact:true}).waitFor();
+  await badge.filter({ hasText: 'Conflict' }).click();
+  assert.equal(await statusColor(), 'rgb(255, 155, 155)');
+  await page.getByText('Sync conflict', { exact: true }).waitFor();
   assert.ok(await page.locator('#sync-now').isDisabled());
-  const saved=await page.evaluate(()=>JSON.stringify(localStorage));
-  await page.goto(site+'?test=other#type=invite&access_token=mock-link');
+  const saved = await page.evaluate(() => JSON.stringify(localStorage));
+  await page.goto(site + '?test=other#type=invite&access_token=mock-link');
   await page.getByLabel('New password').fill('demo-password');
   await page.getByLabel('Confirm password').fill('demo-password');
   await click('Set password');
   await page.getByText(/linked to another account/).waitFor();
-  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage)),saved);
-  assert.deepEqual(errors,[]);
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), saved);
+  assert.deepEqual(errors, []);
   console.log('Mobile workout, settings, statistics, backup, history and mock sync checks passed.');
 }
-(async()=>{
-  const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome',headless:true});
-  try {await run(browser)} finally {await browser.close()}
-})().catch(err=>{console.error(err);process.exitCode=1});
+(async () => {
+  const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', headless: true });
+  try {
+    await run(browser);
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
