@@ -109,7 +109,7 @@ async function run(browser) {
     id:'before',name:'Old lower day',date:'2025-01-02',started:100,duration:600,
     items:[{id:'e7',note:'Original',sets:[{kg:'40',reps:'12',done:true}]}]
   });
-  await page.evaluate(()=>{
+  const trackSounds=()=>page.evaluate(()=>{
     window.alerts=[];
     window.tones=[];
     const start=OscillatorNode.prototype.start;
@@ -119,6 +119,7 @@ async function run(browser) {
     };
     Object.defineProperty(navigator,'vibrate',{value:pattern=>window.alerts.push(pattern)});
   });
+  await trackSounds();
   await click('Settings');
   const defaultRest=page.getByRole('combobox',{name:'Default rest duration'});
   assert.equal(await defaultRest.inputValue(),'120');
@@ -590,6 +591,23 @@ async function run(browser) {
   const timerToggle=page.getByLabel('Enable rest timer');
   assert.equal(await page.getByLabel('Completion sounds').isChecked(),false);
   const sound=page.getByLabel('Rest completion alert');
+  await trackSounds();
+  assert.ok(await page.evaluate(()=>{
+    const real=audioContext;
+    try{
+      let resumed=false;
+      audioContext={state:'interrupted',resume:async()=>{resumed=true}};
+      document.dispatchEvent(new Event('visibilitychange'));
+      return resumed;
+    }finally{audioContext=real}
+  }));
+  await click('Test rest sound');
+  assert.deepEqual(await page.evaluate(()=>window.tones),[880,880]);
+  await page.getByLabel('Completion sounds').check();
+  await page.evaluate(()=>{window.tones=[]});
+  await click('Test completion sound');
+  assert.deepEqual(await page.evaluate(()=>window.tones),[523,784]);
+  await page.getByLabel('Completion sounds').uncheck();
   await sound.uncheck();
   assert.ok(await defaultRest.isVisible() && await defaultRest.isEnabled());
   assert.ok((await defaultRest.boundingBox()).y<(await sound.boundingBox()).y);
@@ -614,11 +632,27 @@ async function run(browser) {
   await click('+30s');
   await reminderSent();
   assert.equal(reminders.at(-1).end_ms,reminders[0].end_ms+30000);
+  await click('Test notification in 10 seconds');
+  assert.equal(reminders.length,2,'A notification test must not replace a real timer');
+  await page.evaluate(()=>{
+    const realNow=Date.now;
+    const before=window.alerts.length;
+    try{
+      Date.now=()=>db.timer.end+1;
+      updateTimer();
+      updateTimer();
+      if(window.alerts.length!==before+1)throw Error('Missing local alert with push enabled');
+    }finally{Date.now=realNow}
+  });
   await timerToggle.uncheck();
   await reminderSent();
   assert.equal(reminders.at(-1).end_ms,null);
   assert.equal(reminders.at(-1).sub,null);
   await timerToggle.check();
+  await click('Test notification in 10 seconds');
+  await reminderSent();
+  assert.ok(Math.abs(reminders.at(-1).end_ms-Date.now()-10000)<2500);
+  assert.equal((await data()).timer,null);
   await push.click();
   await reminderSent();
   await timerToggle.uncheck();

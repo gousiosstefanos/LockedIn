@@ -20,6 +20,8 @@ test('rest push shows a generic notification and reopens LockedIn',async()=>{
   await event.task;
   assert.equal(notifications[0].title,'Rest complete');
   assert.equal(notifications[0].options.tag,'lockedin-rest');
+  assert.equal(notifications[0].options.renotify,true);
+  assert.equal(notifications[0].options.silent,false);
   handlers.notificationclick(event);
   await event.task;
   assert.deepEqual(opened,[scope]);

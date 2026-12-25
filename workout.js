@@ -355,11 +355,19 @@ function prepareSound() {
   try {
     const Audio=window.AudioContext||window.webkitAudioContext;
     if (!Audio) return;
-    audioContext??=new Audio();
-    if (audioContext.state==='suspended') audioContext.resume().catch(()=>{});
+    if (!audioContext || audioContext.state==='closed') audioContext=new Audio();
+    if (audioContext.state!=='running') audioContext.resume().catch(()=>{});
     return audioContext;
   } catch { /* Audio is optional. */ }
 }
+// WebKit can leave the audio context interrupted after switching apps or a call.
+function resumeWorkoutAudio() {
+  if (!document.hidden && audioContext && audioContext.state!=='running' &&
+      (alertsEnabled() || workoutSoundsEnabled())) prepareSound();
+}
+document.addEventListener('visibilitychange',resumeWorkoutAudio);
+window.addEventListener('pageshow',resumeWorkoutAudio);
+document.addEventListener('click',resumeWorkoutAudio,true);
 function playCompletionSound(workout=false) {
   if (!workoutSoundsEnabled() || document.hidden) return;
   const ctx=prepareSound();
@@ -371,7 +379,7 @@ function playCompletionSound(workout=false) {
     const tone=ctx.createOscillator(),gain=ctx.createGain();
     tone.frequency.value=frequency;
     gain.gain.setValueAtTime(0,at);
-    gain.gain.linearRampToValueAtTime(0.035,at+0.012);
+    gain.gain.linearRampToValueAtTime(0.11,at+0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001,at+0.24);
     tone.connect(gain).connect(ctx.destination);
     tone.start(at);
@@ -381,12 +389,13 @@ function playCompletionSound(workout=false) {
 function restAlert() {
   if (!alertsEnabled()) return;
   navigator.vibrate?.([180,80,180]);
-  if (!audioContext) return;
-  const ctx=audioContext,t=ctx.currentTime;
+  const ctx=prepareSound();
+  if (!ctx) return;
+  const t=ctx.currentTime;
   for (const offset of [0,0.22]) {
     const tone=ctx.createOscillator(),gain=ctx.createGain();
     tone.frequency.value=880;
-    gain.gain.setValueAtTime(0.08,t+offset);
+    gain.gain.setValueAtTime(0.13,t+offset);
     gain.gain.exponentialRampToValueAtTime(0.001,t+offset+0.18);
     tone.connect(gain).connect(ctx.destination);
     tone.start(t+offset);
@@ -420,7 +429,7 @@ function updateTimer() {
   t.querySelector('strong').textContent=extra ? `Extra rest +${restLabel(-s)}` : `Rest ${restLabel(s)}`;
   if (extra && lastAlert!==db.timer.end) {
     lastAlert=db.timer.end;
-    if (left>-30000 && !restPush.scheduled(db.timer.end)) restAlert();
+    if (left>-30000 && !document.hidden) restAlert();
   }
 }
 function adjustRest(seconds) {
