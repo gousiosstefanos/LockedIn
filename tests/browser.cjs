@@ -630,8 +630,7 @@ async function run(browser) {
   await click('+30s');
   await reminderSent();
   assert.equal(reminders.at(-1).end_ms,reminders[0].end_ms+30000);
-  await click('Test notification in 10 seconds');
-  assert.equal(reminders.length,2,'A notification test must not replace a real timer');
+  assert.equal(await page.locator('#rest-push button').count(),0);
   await page.evaluate(()=>{
     const realNow=Date.now;
     const before=window.alerts.length;
@@ -648,9 +647,6 @@ async function run(browser) {
   assert.equal(reminders.at(-1).end_ms,null);
   assert.equal(reminders.at(-1).sub,null);
   await timerToggle.check();
-  await click('Test notification in 10 seconds');
-  await reminderSent();
-  assert.ok(Math.abs(reminders.at(-1).end_ms-Date.now()-10000)<2500);
   assert.equal((await data()).timer,null);
   await push.click();
   await reminderSent();

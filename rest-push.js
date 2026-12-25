@@ -7,17 +7,13 @@ const restPush=(()=>{
   const supported=()=>window.isSecureContext && 'Notification' in window &&
     'PushManager' in window && 'serviceWorker' in navigator;
   const enabled=()=>!!device?.sub && supported() && Notification.permission==='granted';
-  let testEnd=0;
   function status(){
     const box=document.querySelector('#rest-push');
     if(!box)return;
     const input=box.querySelector('input'),help=box.querySelector('small');
-    const button=box.querySelector('button');
-    button.hidden=!enabled();
-    button.disabled=busy||testEnd>Date.now();
     input.checked=enabled();
     input.disabled=busy||!supported()||!window.lockedInCloud;
-    help.textContent=message||(testEnd>Date.now()?'Switch apps now. Look for “Rest complete” in about 10 seconds.':!window.lockedInCloud?'Available in the signed-in app.':
+    help.textContent=message||(!window.lockedInCloud?'Available in the signed-in app.':
       !supported()?'On iPhone, add LockedIn to your Home Screen and open it there. Requires iOS 16.4 or later.':
       Notification.permission==='denied'?'Allow notifications for LockedIn in device settings.':
       'Get a notification even in another app. Requires internet. Delivery can be delayed.');
@@ -42,26 +38,13 @@ const restPush=(()=>{
   }
   function sync(force=false){
     if(!device||!window.lockedInCloud)return;
-    const timer=db.timer?.end;
-    if (!enabled()||!restTimerEnabled()||timer>Date.now())testEnd=0;
-    const end=enabled()&&restTimerEnabled()?(testEnd||timer||null):null;
+    const end=enabled()&&restTimerEnabled()?db.timer?.end||null:null;
     if(!force && device.end===end)return;
     device.version=Math.max(Date.now(),device.version+1);
     device.end=end;
     device.pending=true;
     saveDevice();
     return send();
-  }
-  async function test(){
-    if(!enabled()||busy||testEnd>Date.now())return;
-    if(db.timer?.end>Date.now())return notify('Wait for your rest to end or dismiss the timer first.');
-    testEnd=Date.now()+10000;
-    message='Scheduling test…';
-    status();
-    setTimeout(()=>{if(testEnd<=Date.now()){testEnd=0;status()}},11000);
-    await sync(true);
-    if(device.pending)testEnd=0;
-    status();
   }
   async function toggle(on){
     if(busy)return;
@@ -122,5 +105,5 @@ const restPush=(()=>{
   window.addEventListener('online',resume);
   window.addEventListener('pageshow',resume);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()});
-  return {sync,status,toggle,enabled,test};
+  return {sync,status,toggle,enabled};
 })();

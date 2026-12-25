@@ -51,7 +51,6 @@ function settings() {
         <div id="rest-push">
           <label class="check"><input type="checkbox" onchange="restPush.toggle(this.checked)">Rest notifications on this device</label>
           <small role="status"></small>
-          <button class="full compact" hidden onclick="restPush.test()">Test notification in 10 seconds</button>
         </div>
       </fieldset>
     </section>

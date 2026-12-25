@@ -8,7 +8,7 @@ The app expects a configured Supabase project, a sign-in account and the existin
 
 From this directory, run `python -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000`. Keep using the same address and browser to access that browser's saved data. No package installation or build is needed for the app.
 
-On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. By default, rest alerts use foreground audio and vibration. With the push backend configured, open **Settings → Rest timer → Rest notifications on this device** and allow notifications. On iPhone, use the Home Screen app on iOS 16.4 or newer. Push requires a connection and delivery can be delayed or silenced by Focus. The in-app alert still plays while LockedIn is visible. In Settings, try **Test notification in 10 seconds** with no running rest timer, then switch apps. Offline changes may leave an older alert pending.
+On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. By default, rest alerts use foreground audio and vibration. With the push backend configured, open **Settings → Rest timer → Rest notifications on this device** and allow notifications. On iPhone, use the Home Screen app on iOS 16.4 or newer. Push requires a connection and delivery can be delayed or silenced by Focus. The in-app alert still plays while LockedIn is visible. Offline changes may leave an older alert pending.
 
 ## Rest notifications setup
 
