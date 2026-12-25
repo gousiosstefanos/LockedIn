@@ -272,6 +272,20 @@ const assert = require('node:assert/strict');
     });
     await fit();
     assert.equal(await ev(() => completedLog().length), 500);
+    await p.clock.setFixedTime(await ev(() => new Date(2025, 11, 29, 12).getTime()));
+    await ev(() => {
+      const sample = db.workouts[0];
+      db.workouts = ['2025-12-28', '2025-12-29', '2025-12-30'].map((date) => ({
+        ...sample,
+        date,
+        id: uid(),
+      }));
+      render();
+    });
+    await p.getByText('29 Dec 2025 – 4 Jan 2026', { exact: true }).waitFor();
+    const summary = p.locator('.tiles').first().locator('.metric');
+    assert.equal(await summary.first().innerText(), '1');
+    assert.equal(await summary.nth(3).innerText(), '2 wk');
     await ev(() => {
       const sample = db.workouts[0];
       db.workouts = ['2023-02-01', '2023-02-01', '2023-01-03', '2024-02-29', '2024-03-01'].map(

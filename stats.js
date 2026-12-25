@@ -157,9 +157,17 @@ function goalCard(e, sets, showName = false) {
 let showAllBests = false;
 const latestBest = (entry) => Math.max(...Object.values(entry[1]).map((b) => Date.parse(b.date)));
 function overview() {
-  const all = ordered().filter((w) => w.date <= day());
-  const since = cutoff(7),
+  const today = day();
+  const all = ordered().filter((w) => w.date <= today);
+  const since = weekStart(today),
     week = all.filter((w) => w.date >= since);
+  const end = shiftDate(since, 6);
+  const startLabel = new Date(since).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: since.slice(0, 4) === end.slice(0, 4) ? undefined : 'numeric',
+    timeZone: 'UTC',
+  });
   const weekly = volumeTotals(week);
   const { log, highs } = recordHistory(all);
   const recentCount = week.reduce((n, w) => n + log.get(w.id).length, 0);
@@ -183,7 +191,8 @@ function overview() {
   const stalled = active.filter(
     (e) => e.kind !== 'timed' && plateau(all.map((w) => rows(w, e.id)).filter((s) => s.length))
   );
-  return `<p class="muted">Last 7 days · Working sets only</p>
+  return `<div class="between"><h2>This week</h2><small>Working sets only</small></div>
+    <small>${startLabel} – ${bestDate.format(new Date(end))}</small>
     <div class="tiles">
       ${tile('Workouts', week.length)}
       ${tile('Training volume', volumeLabel(weekly))}
