@@ -694,7 +694,7 @@ button.goal-card {
   min-width: 0;
   text-align: left;
 }
-#history-month {
+.month-controls {
   margin-bottom: 12px;
 }
 #month-picker input {
