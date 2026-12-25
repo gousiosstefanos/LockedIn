@@ -601,12 +601,10 @@ async function run(browser) {
       return resumed;
     }finally{audioContext=real}
   }));
-  await click('Test rest sound');
-  assert.deepEqual(await page.evaluate(()=>window.tones),[880,880]);
+  assert.equal(await page.getByRole('button',{name:/Test (rest|completion) sound/}).count(),0);
   await page.getByLabel('Completion sounds').check();
+  assert.deepEqual(await page.evaluate(()=>window.tones),[659]);
   await page.evaluate(()=>{window.tones=[]});
-  await click('Test completion sound');
-  assert.deepEqual(await page.evaluate(()=>window.tones),[523,784]);
   await page.getByLabel('Completion sounds').uncheck();
   await sound.uncheck();
   assert.ok(await defaultRest.isVisible() && await defaultRest.isEnabled());
@@ -644,6 +642,7 @@ async function run(browser) {
       if(window.alerts.length!==before+1)throw Error('Missing local alert with push enabled');
     }finally{Date.now=realNow}
   });
+  assert.deepEqual(await page.evaluate(()=>window.tones),[880,880]);
   await timerToggle.uncheck();
   await reminderSent();
   assert.equal(reminders.at(-1).end_ms,null);

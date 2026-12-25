@@ -48,7 +48,6 @@ function settings() {
         <small>Applies to all exercises unless you choose a custom duration in the exercise library.</small>
         <label class="check"><input type="checkbox" ${restTimerEnabled() && alertsEnabled()?'checked':''} onchange="setAlerts(this.checked)">Rest completion alert</label>
         <small>Play a sound and vibrate while LockedIn is open.</small>
-        <button class="full compact" onclick="restAlert()" ${alertsEnabled()?'':'disabled'} id="test-rest-sound">Test rest sound</button>
         <div id="rest-push">
           <label class="check"><input type="checkbox" onchange="restPush.toggle(this.checked)">Rest notifications on this device</label>
           <small role="status"></small>
@@ -59,7 +58,6 @@ function settings() {
     <section><h2>Workout sounds</h2>
       <label class="check"><input type="checkbox" ${workoutSoundsEnabled()?'checked':''} onchange="setWorkoutSounds(this.checked)">Completion sounds</label>
       <small>Play a chime when you finish an exercise or workout.</small>
-      <button class="full compact" onclick="playCompletionSound(true)" ${workoutSoundsEnabled()?'':'disabled'} id="test-completion">Test completion sound</button>
     </section>
     <section class="settings-group"><details id="settings-routines" ${keepOpen('settings-routines')}>
       <summary><h2>Routines</h2><small>${db.routines.length}</small></summary>
@@ -90,12 +88,10 @@ function settings() {
 }
 function setWorkoutSounds(enabled) {
   localStorage.setItem('lockedin-workout-sounds',enabled?'on':'off');
-  document.querySelector('#test-completion').disabled=!enabled;
   if (enabled) playCompletionSound();
 }
 function setAlerts(enabled) {
   localStorage.setItem('lockedin-alerts',enabled?'on':'off');
-  document.querySelector('#test-rest-sound').disabled=!enabled;
   if (enabled) prepareSound();
 }
 function filterList(input,group='all') {
