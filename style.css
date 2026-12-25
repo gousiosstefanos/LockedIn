@@ -500,6 +500,7 @@ section .tabs {
 }
 .set-options,
 .set-types b,
+.sets > small > .failure,
 .logged-set small {
   color: var(--tag, inherit);
 }

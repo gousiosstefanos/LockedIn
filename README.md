@@ -65,8 +65,8 @@ The sign-in screen can request recovery email through Supabase. Email delivery a
 
 - Open **Statistics → Overview → Targets** to set a weekly frequency and optional muscle targets. The default frequency is three workouts. Consistency uses the current target for each of the previous four complete weeks. You can include secondary muscle contributions using the percentages you set on library exercises. Month-to-date volume is scaled to seven days.
 - LockedIn Coach computes suggestions locally from your latest training. It has no external AI service. Average workout duration excludes zero-minute sessions.
-- **Overview → Failure training** shows this week’s failure counts by primary muscle and a four-week trend. Failure rate is the percentage of completed working sets tagged F. Older RIR values remain in backups and exports and do not influence suggestions or failure rates.
-- **Exercise** includes failure frequency for the chosen period, a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or use the slider to inspect a session. Tap the date button to open the workout. The blue average uses up to three consecutive entries. Weight and reps goal lines show each threshold separately.
+- In the **Last** column, F marks a previous working set tagged Failure. Older RIR values remain in backups and exports and do not influence suggestions.
+- **Exercise** includes a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or use the slider to inspect a session. Tap the date button to open the workout. The blue average uses up to three consecutive entries. Weight and reps goal lines show each threshold separately.
 - Monthly reports can be downloaded as PNG images. The volume comparison is omitted when totals are incomplete. Best 1RM gain compares the first and last measured sessions in the month. The yearly heatmap shows training days under Training consistency.
 - Replacing or removing a goal archives it. Current goals are evaluated against saved sessions. Archived goals retain their result when archived.
 

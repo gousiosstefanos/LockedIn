@@ -9,7 +9,7 @@ const src = ['training', 'validation', 'storage', 'insights']
   .join('\n');
 const model = vm.runInNewContext(
   src +
-    '\n({initial,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,failureStats,averageDuration,db,weekStart})',
+    '\n({initial,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart})',
   { localStorage: { getItem: () => null }, ex: (id) => model.db.exercises.find((e) => e.id === id) }
 );
 const set = (kg, reps, rir) => ({ kg, reps, rir, done: true });
@@ -69,25 +69,13 @@ test('relative load uses dated measurements and suggestions ignore old RIR targe
   assert.equal(model.weekStart('2026-01-01'), '2025-12-29');
 });
 
-test('failure rates only count tagged working sets, including per exercise', () => {
-  const failure = { ...set(50, 8, 0), tag: 'failure' };
-  const entries = [
-    {
-      items: [
-        {
-          id: 'e1',
-          sets: [failure, set(50, 8, 0), { ...failure, done: false }, { ...set(20, 5), warmup: true }],
-        },
-        { id: 'e2', sets: [{ ...set(20, 5), tag: 'drop' }, set(30, 8, 3)] },
-      ],
-    },
-  ];
-  const stats = model.failureStats(entries);
-  assert.equal(stats.total, 4);
-  assert.equal(stats.failed, 1);
-  assert.equal(stats.rate, 25);
-  assert.equal(stats.muscles.get('Back'), 1);
-  assert.equal(model.failureStats(entries, 'e1').rate, 50);
-  assert.equal(model.failureStats(entries, 'e2').rate, 0);
-  assert.equal(model.failureStats([]).rate, null);
+test('previous working sets retain explicit failure tags without inferring them from zero RIR', () => {
+  const d = log();
+  const w = d.workouts[0];
+  w.items[0].sets = [{ ...set(20, 5), warmup: true }, set(50, 8, 0), { ...set(50, 7, 0), tag: 'failure' }];
+  assert.ok(model.validBackup(d));
+  const previous = model.rows(w, 'e1');
+  assert.equal(previous.length, 2);
+  assert.equal(previous[0].tag, undefined);
+  assert.equal(previous[1].tag, 'failure');
 });

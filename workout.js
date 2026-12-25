@@ -149,7 +149,7 @@ function setRow(s, i, j, label, old, e) {
   return `<div class="sets ${setType(s)}">
     <button class="set-options" aria-label="Set ${j + 1} options" aria-description="${setTypes[setType(s)].name}" onclick="setOptions(${args})">${label}
       <small>⋯</small></button>
-    <small>${old ? `${esc(old.kg)} × ${esc(old.reps)}` : '—'}</small>
+    <small>${old ? `${esc(old.kg)} × ${esc(old.reps)}` : '—'}${old?.tag === 'failure' ? ' <strong class="failure" aria-label="Failure" title="Failure">F</strong>' : ''}</small>
     <div class="stepper">
       <button aria-label="Decrease weight by ${e.increment} kg" onclick="stepWeight(${args},-1)">−</button>
       <input aria-label="Set ${j + 1} weight" name="kg" type="text" inputmode="decimal" value="${esc(s.kg)}" oninput="editSet(${args},'kg',this.value)">

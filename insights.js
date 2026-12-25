@@ -88,60 +88,6 @@ function editTargets() {
     render();
   };
 }
-// Only an explicit failure tag counts. Legacy numeric effort entries are archival.
-function failureStats(workouts, id) {
-  const muscles = new Map();
-  let total = 0,
-    failed = 0;
-  for (const w of workouts)
-    for (const item of w.items) {
-      if (id && item.id !== id) continue;
-      for (const set of item.sets) {
-        if (!working(set)) continue;
-        total++;
-        if (set.tag !== 'failure') continue;
-        failed++;
-        const muscle = ex(item.id).muscle;
-        muscles.set(muscle, (muscles.get(muscle) || 0) + 1);
-      }
-    }
-  return { total, failed, rate: total ? (100 * failed) / total : null, muscles };
-}
-const failureRate = (stats) => (stats.rate === null ? '—' : fmt(stats.rate) + '%');
-function failureTrend(workouts, id) {
-  const start = weekStart(day());
-  return (
-    '<h3>Weekly failure rate</h3>' +
-    joinHTML([0, 1, 2, 3], (offset) => {
-      const from = shiftDate(start, -7 * offset),
-        to = shiftDate(from, 7);
-      const counts = failureStats(
-        workouts.filter((w) => w.date >= from && w.date < to),
-        id
-      );
-      return `<p class="between"><small>${offset ? 'Week of ' + friendlyDate(from) : 'This week'}</small><span>${counts.failed} / ${counts.total} · ${failureRate(counts)}</span></p>
- <div class="bar"><i style="width:${counts.rate ?? 0}%"></i></div>`;
-    })
-  );
-}
-function failurePanel(workouts, id) {
-  const current = id ? workouts : workouts.filter((w) => w.date >= weekStart(day()));
-  const stats = failureStats(current, id);
-  const muscles = [...stats.muscles].sort((a, b) => b[1] - a[1]);
-  return `<p class="between">Working sets<strong>${stats.total}</strong></p>
- <p class="between">Failure sets<strong>${stats.failed}</strong></p>
- <p class="between">Failure rate<strong class="accent">${failureRate(stats)}</strong></p>
- <small>Only completed working sets tagged F count as failures.</small>
- ${!id && muscles.length ? '<h3>Failure sets by primary muscle</h3>' + joinHTML(muscles, ([name, n]) => '<p class="between">' + esc(name) + '<strong>' + n + '</strong></p>') : ''}
- ${failureTrend(workouts, id)}`;
-}
-function failureOverview(all) {
-  return (
-    '<section><details><summary>Failure training · This week</summary>' +
-    failurePanel(all) +
-    '</details></section>'
-  );
-}
 function coach(all) {
   const lines = [];
   for (const e of db.exercises.filter((x) => !x.deleted && x.kind !== 'timed')) {

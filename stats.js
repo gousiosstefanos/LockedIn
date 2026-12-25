@@ -210,7 +210,6 @@ function overview() {
       }
     ${goalLog()}</section>
     ${musclePanel(all)}
-    ${failureOverview(all)}
     ${personalBests(showAllBests ? highs : new Map([...highs].sort((a, b) => latestBest(b) - latestBest(a)).slice(0, 3)), since)}
     ${
       stalled.length
@@ -334,8 +333,7 @@ function exerciseProgress() {
       ${tile(labels.strength, available.length ? fmt(Math.max(...available)) + ' kg' : '—')}
       ${tile('Sessions', all.length)}
     </div>
-    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley.${body ? ' Volume and 1RM use ' + bodyPercent(e) + '% of your latest bodyweight on or before each workout plus added weight. The 1RM shows only the extra kg.' : ''}</p>
-    <section><h2>Failure sets in period</h2>${failurePanel(recent, e.id)}</section>`
+    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley.${body ? ' Volume and 1RM use ' + bodyPercent(e) + '% of your latest bodyweight on or before each workout plus added weight. The 1RM shows only the extra kg.' : ''}</p>`
     }
     <h2>Session records</h2>${joinHTML(
       recent.reverse(),

@@ -143,8 +143,7 @@ const assert = require('node:assert/strict');
     assert.equal(await ev(() => volumeTotals([db.workouts.at(-1)]).kg), 0);
     assert.ok(await ev(() => validBackup(db)));
     await click('Statistics');
-    await p.locator('summary').filter({ hasText: 'Failure training' }).click();
-    await p.getByText('Failure sets by primary muscle').waitFor();
+    assert.doesNotMatch(await p.innerText('#app'), /Failure training|Failure rate/i);
     assert.doesNotMatch(await p.innerText('#app'), /RIR|reps in reserve/i);
     await click('Targets');
     await field('frequency').fill('4');
@@ -169,7 +168,6 @@ const assert = require('node:assert/strict');
       'LockedIn Coach',
       'Training goals',
       'Sets by muscle',
-      'Failure training',
       'Latest personal bests',
       'Training consistency',
       'Monthly report',

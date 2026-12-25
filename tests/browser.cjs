@@ -441,6 +441,7 @@ async function run(browser) {
   await search.fill('RoWs');
   await page.getByRole('button', { name: /Seated rows/ }).click();
   assert.equal(await picker.innerText(), 'Seated rows');
+  assert.doesNotMatch(await page.innerText('#app'), /Failure sets in period|Failure rate/i);
   assert.match(await goalLine.innerText(), /8 \/ 9 reps/);
   await assertFit();
   await click('Settings');
@@ -450,6 +451,9 @@ async function run(browser) {
   await page.locator('.card-title').last().click();
   await page.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '7.5');
+  const lastColumn = page.locator('.current .sets > small');
+  assert.match(await lastColumn.first().textContent(), /7[.,]5 × 8 F/);
+  assert.equal(await lastColumn.locator('strong.failure').count(), 1);
   await page.getByLabel('Set 1 reps').fill('9');
   await click('Complete set 1');
   await click('Complete set 2');
