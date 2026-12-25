@@ -148,11 +148,24 @@ async function deleteRoutine(i) {
   render();
 }
 
+function muscleOptions(current) {
+  const groups=new Set([...seed.map(([,muscle])=>muscle),'Core','Forearms','Hip abductors',
+    'Hip adductors','Lats','Lower back','Obliques','Traps','Full body']);
+  for (const e of db.exercises) {
+    if (!e.deleted && e.muscle.trim()) groups.add(e.muscle);
+  }
+  return joinHTML([...groups].sort((a,b)=>a.localeCompare(b)),muscle=>
+    `<option value="${esc(muscle)}" ${muscle===current?'selected':''}>${esc(muscle)}</option>`);
+}
+
 function exerciseEditor(i=-1) {
   const e=db.exercises[i]||{name:'',muscle:'',kind:'weight',category:'both',sets:3,min:8,max:12,rest:120,increment:2.5};
   openEditor(i===-1?'Create exercise':'Edit exercise',`<form onsubmit="saveExercise(event,${i})">
     <label>Name<input name="name" value="${esc(e.name)}" required maxlength="100"></label>
-    <label>Primary muscle<input name="muscle" value="${esc(e.muscle)}" required maxlength="80" placeholder="Chest"></label>
+    <label>Primary muscle<select name="muscle" required>
+      <option value="" disabled ${e.muscle?'':'selected'}>Select muscle group</option>
+      ${muscleOptions(e.muscle)}
+    </select></label>
     ${i<0?`<label>Load type<select name="kind" onchange="this.form.elements.bodyPercent.disabled=this.form.elements.bodyPercent.parentElement.hidden=this.value!=='bodyweight'"><option value="weight">External weight</option>
       <option value="bodyweight">Bodyweight + added kg</option></select></label>`:''}
     <label ${e.kind==='bodyweight'?'':'hidden'}>Bodyweight lifted (%) for volume and 1RM
@@ -187,8 +200,8 @@ function updateMemberships(select) {
 function saveExercise(event,i) {
   event.preventDefault();
   const f=new FormData(event.target);
-  const name=f.get('name').trim(),muscle=f.get('muscle').trim(),inc=normalizeWeight(f.get('increment'));
-  if (!name||!muscle) return showNotice('Check exercise details','Enter a name and primary muscle.');
+  const name=f.get('name').trim(),muscle=(f.get('muscle')||'').trim(),inc=normalizeWeight(f.get('increment'));
+  if (!name||!muscle) return showNotice('Check exercise details','Enter a name and select a primary muscle.');
   if (!isWeight(inc)||!Number.isFinite(+inc)||+inc<=0) return showNotice('Check exercise details','Enter a positive increment.');
   if (+f.get('min')>+f.get('max')) return showNotice('Check exercise details','Minimum reps cannot exceed maximum reps.');
   const e=db.exercises[i]||{id:uid(),kind:f.get('kind')};
