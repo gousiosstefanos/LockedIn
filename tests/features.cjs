@@ -169,7 +169,7 @@ const assert = require('node:assert/strict');
       'Training goals',
       'Sets by muscle',
       'Latest personal bests',
-      'Training consistency',
+      'Activity calendar',
       'Monthly report',
     ];
     let previous = -1;
@@ -272,6 +272,22 @@ const assert = require('node:assert/strict');
     });
     await fit();
     assert.equal(await ev(() => completedLog().length), 500);
+    await ev(() => {
+      const sample = db.workouts[0];
+      db.workouts = ['2023-02-01', '2023-02-01', '2023-01-03', '2024-02-29', '2024-03-01'].map(
+        (date) => ({ ...sample, date, id: uid() })
+      );
+      render();
+    });
+    const year = p.getByLabel('Activity year');
+    const metrics = p.locator('.activity-summary dd');
+    await year.selectOption('2023');
+    assert.deepEqual(await metrics.allTextContents(), ['3', '2', 'February']);
+    await year.selectOption('2024');
+    assert.deepEqual(await metrics.allTextContents(), ['2', '2', 'Feb, Mar']);
+    assert.equal(await p.locator('.heatmap .once').count(), 2);
+    assert.doesNotMatch(await p.innerText('#app'), /of 4 full weeks/);
+    await fit();
     assert.deepEqual(errors, []);
     console.log(
       'Routine plans, supersets, undo, timers, equipment, recovery, reporting and history passed.'

@@ -2,20 +2,24 @@
 let reportMonth = day().slice(0, 7),
   activityYear = day().slice(0, 4);
 function activity(all) {
-  const counts = new Map();
-  for (const w of all) counts.set(w.date, (counts.get(w.date) || 0) + 1);
   const years = [...new Set([day().slice(0, 4), ...all.map((w) => w.date.slice(0, 4))])]
     .sort()
     .reverse();
   if (!years.includes(activityYear)) activityYear = years[0];
-  const first = activityYear + '-01-01',
-    yearCount = all.filter((w) => w.date.startsWith(activityYear)).length;
-  const target = db.weekTarget || 3;
-  let onTarget = 0;
-  for (let i = 1; i <= 4; i++) {
-    const start = shiftDate(weekStart(day()), -7 * i);
-    if (all.filter((w) => w.date >= start && w.date < shiftDate(start, 7)).length >= target) onTarget++;
+  const first = activityYear + '-01-01';
+  const counts = new Map();
+  const monthly = Array(12).fill(0);
+  let yearCount = 0;
+  for (const { date } of all) {
+    if (!date.startsWith(activityYear + '-')) continue;
+    yearCount++;
+    counts.set(date, (counts.get(date) || 0) + 1);
+    monthly[Number(date.slice(5, 7)) - 1]++;
   }
+  const peak = Math.max(...monthly);
+  const busiest = calendarMonths.filter((_, i) => peak && monthly[i] === peak);
+  const monthLabel =
+    busiest.length > 1 ? busiest.map((name) => name.slice(0, 3)).join(', ') : busiest[0] || '—';
   let cells = '<i></i>'.repeat((new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7);
   for (let i = 0; i < 366; i++) {
     const date = shiftDate(first, i);
@@ -30,12 +34,16 @@ function activity(all) {
       (count > 1 ? 'multiple' : count ? 'once' : date > day() ? 'later' : '') +
       '"></i>';
   }
-  return `<section><div class="between"><h2>Training consistency</h2><button class="compact" onclick="editTargets()">Edit target</button></div>
- <p>${onTarget} of 4 full weeks at ${target}+ workouts</p><div class="bar"><i style="width:${onTarget * 25}%"></i></div>
+  return `<section><h2>Activity calendar</h2>
  <label>Activity year<select onchange="activityYear=this.value;render()">${joinHTML(years, (y) => '<option ' + (y === activityYear ? 'selected' : '') + '>' + y + '</option>')}</select></label>
+ <dl class="activity-summary">
+   <div><dt>Total workouts</dt><dd>${yearCount}</dd></div>
+   <div><dt>Active days</dt><dd>${counts.size}</dd></div>
+   <div><dt>Most active month${busiest.length > 1 ? 's' : ''}</dt><dd>${monthLabel}</dd></div>
+ </dl>
  <div class="between"><small>Jan</small><small>Apr</small><small>Jul</small><small>Oct</small><small>Dec</small></div>
  <div class="heatmap" role="img" aria-label="${yearCount} workouts during ${activityYear}">${cells}</div>
- <small>${yearCount} workouts · Green = one session · Lime = two or more</small></section>`;
+ <small>Green = one session · Lime = two or more</small></section>`;
 }
 function monthlyData(all, month, log) {
   const entries = all.filter((w) => w.date.slice(0, 7) === month),
