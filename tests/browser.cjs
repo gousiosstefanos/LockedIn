@@ -276,6 +276,8 @@ async function run(browser) {
   await page.locator('[name=arm]').fill('32,5');
   await click('Save measurements');
   await page.locator('#app select').selectOption('arm');
+  await page.locator('.progress-chart').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Expand chart' }).count(), 0);
   assert.equal((await data()).measurements[0].v, 32.5);
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") button').click();

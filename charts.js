@@ -1,12 +1,12 @@
 'use strict';
 let chartState,
   chartAverage = false;
-function graph(points, suffix = '', goal, large = false) {
+function graph(points, suffix = '', goal) {
   if (!points.length) {
     chartState = null;
     return '<p class="muted">No data for this period yet.</p>';
   }
-  chartState = { points, suffix, goal };
+  chartState = { points, suffix };
   const last = points.at(-1),
     first = points[0],
     values = points.map((p) => p.v);
@@ -47,13 +47,12 @@ function graph(points, suffix = '', goal, large = false) {
  <small>Tap a point · dates MM-DD${points.some((p) => p.pr) ? ' · Gold = PR' : ''}${goal > 0 ? ' · Dashed = goal ' + fmt(goal) : ''}</small>
  <input type="range" min="0" max="${points.length - 1}" value="${points.length - 1}" aria-label="Chart entry" oninput="chartEntry(this.closest('.chart-wrap'),+this.value)">
  <div class="chart-detail" role="status">${chartLabel(last, suffix)}</div>
- <label class="check"><input type="checkbox" ${chartAverage ? 'checked' : ''} onchange="chartAverage=this.checked;redrawChart(${large})">3-entry average · blue</label>
- ${large ? '' : '<button class="full" onclick="redrawChart(true)">Expand chart</button>'}</div>`;
+ <label class="check"><input type="checkbox" ${chartAverage ? 'checked' : ''} onchange="chartAverage=this.checked;render()">3-entry average · blue</label></div>`;
 }
 function chartLabel(p, suffix) {
   const label = p.d + ' · ' + fmt(p.v) + ' ' + suffix;
   return p.id
-    ? `<button class="full" onclick="dialog.close();openSummary('${p.id}')">${label} · Open workout</button>`
+    ? `<button class="full" onclick="openSummary('${p.id}')">${label} · Open workout</button>`
     : label;
 }
 function chartEntry(box, index) {
@@ -83,19 +82,9 @@ function inspectChart(event) {
   });
   if (event.target.hasAttribute('data-point')) index = +event.target.dataset.point;
   if (box.dataset.index === String(index) && points[index].id) {
-    dialog.close();
     openSummary(points[index].id);
     return;
   }
   box.dataset.index = index;
   chartEntry(box, index);
-}
-function redrawChart(large) {
-  if (!large) return render();
-  const { points, suffix, goal } = chartState;
-  openEditor('Progress', graph(points, suffix, goal, true));
-  dialog.onclose = () => {
-    dialog.onclose = null;
-    if (tab === 'Statistics') render();
-  };
 }
