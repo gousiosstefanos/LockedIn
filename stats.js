@@ -12,7 +12,7 @@ function graph(points,suffix='') {
   const x=(p,i)=>55+250*(start===end ? i/(points.length-1) : (Date.parse(p.d)-start)/(end-start));
   const y=p=>hi===lo ? 75 : 125-(p.v-lo)/(hi-lo)*100;
   const lines=hi===lo ? [hi] : [hi,lo];
-  return `<svg viewBox="0 0 320 155" role="img" aria-label="Progress from ${fmt(first.v)} to ${fmt(last.v)} ${suffix}">
+  return `<svg class="progress-chart" viewBox="0 0 320 155" role="img" aria-label="Progress from ${fmt(first.v)} to ${fmt(last.v)} ${suffix}">
     ${joinHTML(lines,v=>`<path d="M55 ${y({v})} H305" stroke="#444"/>
       <text x="0" y="${y({v})+3}" fill="#aaa" font-size="10">${fmt(v)}</text>`)}
     <polyline fill="none" stroke="#c6fa54" stroke-width="2.5" points="${joinHTML(points,(p,i)=>`${x(p,i)},${y(p)} `)}"/>
@@ -196,6 +196,17 @@ function saveGoal(event) {
   render();
 }
 
+function progressName(e) {
+  return esc(e.name)+(e.deleted?' (deleted)':'');
+}
+function pickProgressExercise() {
+  openEditor('Choose exercise',`
+    <input type="search" autofocus placeholder="Search name or muscle" aria-label="Search exercises" oninput="filterList(this)">
+    <div class="choices">${joinHTML(progressExercises(),e=>`<button class="list-item" value="${esc(e.id)}"
+      aria-current="${e.id===selected}" onclick="selected=this.value;dialog.close();render();document.getElementById('progress-choice').focus()">
+      <span>${progressName(e)}${e.id===selected?' ✓':''}</span><small>${esc(e.muscle)}</small></button>`)}
+      <p class="muted" role="status" hidden>No matching exercises.</p></div>`);
+}
 function exerciseProgress() {
   const choices=progressExercises(),e=choices.find(x=>x.id===selected)||choices[0];
   if (!e) return '<p>Create an exercise in Settings to get started.</p>';
@@ -211,8 +222,9 @@ function exerciseProgress() {
   const change=points.length>1?percentage(points.at(-1).v,points[0].v):'—';
   const allSets=all.flatMap(w=>rows(w,e.id));
   const options=(list,value)=>joinHTML(list,([v,n])=>`<option value="${v}" ${value===v?'selected':''}>${n}</option>`);
-  return `<label>Exercise<select onchange="selected=this.value;render()">
-      ${joinHTML(choices,x=>`<option value="${x.id}" ${x===e?'selected':''}>${esc(x.name)}${x.deleted?' (deleted)':''}</option>`)}</select></label>
+  return `<label>Exercise<button id="progress-choice" class="full between" aria-haspopup="dialog" onclick="pickProgressExercise()">
+      <span>${progressName(e)}</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button></label>
     <div class="row">
       <label>Period<select onchange="period=this.value;render()">${options([['30','30 days'],['90','90 days'],['180','6 months'],['365','1 year'],['all','All time']],period)}</select></label>
       <label>Metric<select onchange="metric=this.value;render()">${options(Object.entries(labels),metric)}</select></label>

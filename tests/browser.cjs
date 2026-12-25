@@ -305,7 +305,21 @@ async function run(browser) {
   const goalLine=page.locator('.goal-line');
   assert.match(await goalLine.innerText(),/8 \/ 9 reps/);
   await click('Exercise');
-  await page.locator('#app select').first().selectOption('e1');
+  const picker=page.locator('#progress-choice');
+  const mobileSize=page.viewportSize();
+  for (const size of [{width:1440,height:900},mobileSize]) {
+    await page.setViewportSize(size);
+    const icon=await picker.locator('svg').boundingBox();
+    assert.deepEqual([icon.width,icon.height],[18,18]);
+    assert.ok((await picker.boundingBox()).height<=48);
+  }
+  await picker.click();
+  const search=page.getByRole('searchbox',{name:'Search exercises'});
+  await search.fill('no such exercise');
+  await page.getByText('No matching exercises.').waitFor();
+  await search.fill('RoWs');
+  await page.getByRole('button',{name:/Seated rows/}).click();
+  assert.equal(await picker.innerText(),'Seated rows');
   assert.match(await goalLine.innerText(),/8 \/ 9 reps/);
   await assertFit();
   await click('Settings');
@@ -337,8 +351,15 @@ async function run(browser) {
   await assertFit();
   if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'overview.png'),fullPage:true});
   await click('Exercise');
-  await page.locator('#app select').first().selectOption('e1');
-  await page.locator('#app select').last().selectOption('total');
+  await page.getByLabel('Period').selectOption('all');
+  await page.getByLabel('Metric').selectOption('total');
+  await picker.click();
+  await search.fill('back');
+  await page.getByRole('button',{name:/Pull ups/}).click();
+  assert.equal(await page.getByLabel('Period').inputValue(),'all');
+  assert.equal(await page.getByLabel('Metric').inputValue(),'total');
+  await picker.click();
+  await page.getByRole('button',{name:/Seated rows/}).click();
   await page.getByText(/Latest: 17 reps/).waitFor();
   await assertFit();
   await click('Settings');

@@ -76,6 +76,8 @@ button.compact, .order-controls button {font-size:14px; padding:6px 10px; min-wi
 input, select, textarea {font-size:16px}
 label {display:block; color:var(--muted); font-size:14px; margin:10px 0}
 label input, label select, label textarea {display:block; color:#fff; margin-top:5px}
+#progress-choice {margin-top:5px; color:#fff; font:inherit; font-size:16px; text-align:left}
+#progress-choice svg {flex:none; color:var(--muted)}
 textarea {resize:vertical}
 .row, .tabs, .order-controls, .cloud-actions, .badges {display:flex; align-items:center; gap:8px}
 .row>* , .tabs>* {flex:1; min-width:0}
@@ -215,7 +217,7 @@ button.goal-card {display:block; padding-block:14px}
 .history-overview strong {font-size:18px}
 .history-overview .between small {flex-shrink:0}
 .history-overview > small {display:block; margin-top:4px}
-svg {width:100%; height:auto}
+.progress-chart {width:100%; height:auto}
 nav, #timer, #toast {
   position:fixed;
   left:50%;
