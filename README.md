@@ -67,7 +67,7 @@ The sign-in screen can request recovery email through Supabase. Email delivery a
 - Open **Statistics → Overview → Targets** to set a weekly frequency and optional muscle targets. The default frequency is three workouts. You can include secondary muscle contributions using the percentages you set on library exercises. Month-to-date volume is scaled to seven days.
 - LockedIn Coach computes suggestions locally from your latest training. It has no external AI service. Average workout duration excludes zero-minute sessions.
 - In the **Last** column, F marks a previous working set tagged Failure. Older RIR values remain in backups and exports and do not influence suggestions.
-- **Exercise** includes a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or use the slider to inspect a session. Tap the date button to open the workout. The blue average uses up to three consecutive entries. Weight and reps goal lines show each threshold separately.
+- **Exercise** includes a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or use the slider to inspect a session. Tap the date button to open the workout. Weight and reps goal lines show each threshold separately.
 - Choose **Week**, **Month** or **Year** at the top of Overview. Use the arrows to browse, tap the date to jump to a period, or tap **Today** to return to the current period. For a week, choose any date within it. The weekly streak is measured as of the selected period’s end or today.
 - Replacing or removing a goal archives it. Current goals are evaluated against saved sessions. Archived goals retain their result when archived.
 
