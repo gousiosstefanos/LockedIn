@@ -179,7 +179,6 @@ function overview() {
         ) || '<p class="muted">Pick a weight and reps to hit in one working set.</p>'
       }
     ${goalLog()}</section>
-    ${musclePanel(all)}
     ${personalBests(showAllBests ? highs : new Map([...highs].sort((a, b) => latestBest(b) - latestBest(a)).slice(0, 3)), since)}
     ${
       stalled.length
@@ -189,7 +188,8 @@ function overview() {
     </section>`
         : ''
     }
-    ${activity(all)}`;
+    ${activity(all)}
+    ${musclePanel(all)}`;
 }
 
 function goalEditor(id) {

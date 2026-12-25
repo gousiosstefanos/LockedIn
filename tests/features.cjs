@@ -167,9 +167,9 @@ const assert = require('node:assert/strict');
       'Weekly training streak',
       'LockedIn Coach',
       'Training goals',
-      'Sets by muscle',
       'Latest personal bests',
       'Activity calendar',
+      'Sets by muscle',
     ];
     let previous = -1;
     for (const heading of order) {
@@ -179,7 +179,11 @@ const assert = require('node:assert/strict');
     }
     await fit();
     assert.equal(await p.locator('.monthly-report').count(), 0);
-    await click('Month');
+    for (const period of ['Week', 'Year', 'Month']) {
+      await click(period);
+      const content = await p.innerText('#app');
+      assert.ok(content.indexOf('Sets by muscle') > content.indexOf('Activity calendar'), period);
+    }
     assert.equal(await p.locator('.overview-report .metric').first().innerText(), '2');
     assert.match(await p.locator('#report-date').innerText(), /[A-Za-z]+ \d{4}/);
     const details = p.locator('.overview-report details');
