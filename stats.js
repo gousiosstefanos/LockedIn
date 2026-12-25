@@ -188,7 +188,6 @@ function overview() {
     </section>`
         : ''
     }
-    ${activity(all)}
     ${musclePanel(all)}`;
 }
 

@@ -178,6 +178,7 @@ function openEditor(title, content) {
   dialog.scrollTop = 0;
 }
 function changeTab(next) {
+  if (next === 'History') historyPeriod = 'Month';
   tab = next;
   summaryId = null;
   render();

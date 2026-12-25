@@ -91,7 +91,21 @@ function moveMonth(delta) {
     showHistory();
   }
 }
+let historyPeriod = 'Month';
+function switchHistoryPeriod(period) {
+  historyPeriod = period;
+  showHistory();
+  app.querySelector('.summary-period [aria-pressed="true"]').focus({ preventScroll: true });
+}
 function showHistory() {
+  const header = `<h1>History</h1>
+    <div class="summary-period" role="group" aria-label="History period">
+      ${joinHTML(['Month', 'Year'], (period) => `<button aria-pressed="${historyPeriod === period}" onclick="switchHistoryPeriod('${period}')">${period}</button>`)}
+    </div>`;
+  if (historyPeriod === 'Year') {
+    app.innerHTML = header + activity(completedLog());
+    return;
+  }
   const [yr, mo] = month.split('-').map(Number);
   const first = new Date(month + '-01T00:00:00Z');
   const start = (first.getUTCDay() + 6) % 7;
@@ -101,7 +115,7 @@ function showHistory() {
     current = today.slice(0, 7);
   const workouts = ordered(db.workouts.filter((w) => w.date.startsWith(month + '-'))).reverse();
   const trained = new Set(workouts.map((w) => w.date));
-  app.innerHTML = `<h1>History</h1>
+  app.innerHTML = `${header}
     <section><div class="between month-controls"><button aria-label="Previous month" onclick="moveMonth(-1)">‹</button><button id="history-month" class="between full" aria-haspopup="dialog" onclick="pickHistoryMonth()">
       <small>Calendar month</small><span>${calendarMonths[mo - 1]} ${yr}</span></button><button aria-label="Next month" onclick="moveMonth(1)">›</button></div>
     <div class="calendar">${joinHTML([...'MTWTFSS'], (d) => `<small>${d}</small>`)}${'<span></span>'.repeat(start)}

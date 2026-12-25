@@ -161,14 +161,13 @@ const assert = require('node:assert/strict');
     assert.match(await p.innerText('.chart-detail'), /42 s/);
     await click('Overview');
     assert.equal(await p.locator('#timeline').count(), 0);
-    await p.locator('.heatmap').waitFor();
+    await p.getByText('Sets by muscle', { exact: true }).first().waitFor();
     const overview = await p.innerText('#app');
     const order = [
       'Weekly training streak',
       'LockedIn Coach',
       'Training goals',
       'Latest personal bests',
-      'Activity calendar',
       'Sets by muscle',
     ];
     let previous = -1;
@@ -185,7 +184,8 @@ const assert = require('node:assert/strict');
       const content = await p.innerText('#app');
       assert.doesNotMatch(content, /Save report image/);
       assert.equal(await p.locator('.overview-report .metric').count(), 6);
-      assert.ok(content.indexOf('Sets by muscle') > content.indexOf('Activity calendar'), period);
+      assert.doesNotMatch(content, /Activity calendar/);
+      assert.ok(content.indexOf('Sets by muscle') > content.indexOf('Latest personal bests'), period);
     }
     assert.equal(await p.locator('.overview-report .metric').first().innerText(), '2');
     assert.match(await p.locator('#report-date').innerText(), /[A-Za-z]+ \d{4}/);
@@ -334,6 +334,12 @@ const assert = require('node:assert/strict');
     await click('Next week');
     await click('Today');
     assert.ok(await p.getByRole('button', { name: 'Next week' }).isDisabled());
+    await click('History');
+    await p.locator('.calendar').waitFor();
+    assert.equal(await p.locator('.heatmap').count(), 0);
+    await click('Year');
+    await p.locator('.heatmap').waitFor();
+    assert.equal(await p.locator('.calendar').count(), 0);
     await p.getByLabel('Activity year').selectOption('2025');
     assert.deepEqual(await p.locator('.activity-summary dd').allTextContents(), [
       '2',
@@ -363,6 +369,13 @@ const assert = require('node:assert/strict');
     assert.equal(await p.locator('.heatmap .once').count(), 2);
     assert.doesNotMatch(await p.innerText('#app'), /of 4 full weeks/);
     await fit();
+    await click('Month');
+    await p.locator('.calendar').waitFor();
+    await click('Year');
+    assert.equal(await year.inputValue(), '2024');
+    await click('Statistics');
+    await click('History');
+    await p.locator('.calendar').waitFor();
     assert.deepEqual(errors, []);
     console.log(
       'Routine plans, supersets, undo, timers, equipment, recovery, reporting and history passed.'
