@@ -170,7 +170,6 @@ const assert = require('node:assert/strict');
       'Sets by muscle',
       'Latest personal bests',
       'Activity calendar',
-      'Monthly report',
     ];
     let previous = -1;
     for (const heading of order) {
@@ -179,19 +178,18 @@ const assert = require('node:assert/strict');
       previous = current;
     }
     await fit();
-    await p.locator('.monthly-report').scrollIntoViewIfNeeded();
-    assert.equal(await p.locator('.report-totals strong').first().innerText(), '2');
-    assert.match(
-      await p.getByLabel('Report month').locator('option:checked').innerText(),
-      /[A-Za-z]+ \d{4}/
-    );
-    const details = p.locator('.monthly-report details');
+    assert.equal(await p.locator('.monthly-report').count(), 0);
+    await click('Month');
+    assert.equal(await p.locator('.overview-report .metric').first().innerText(), '2');
+    assert.match(await p.locator('#report-date').innerText(), /[A-Za-z]+ \d{4}/);
+    const details = p.locator('.overview-report details');
     assert.equal(await details.evaluate((el) => el.open), false);
     await details.locator('summary').click();
     assert.match(await details.innerText(), /Compared with/);
     const report = p.waitForEvent('download');
     await click('Save report image');
-    assert.match((await report).suggestedFilename(), /png$/);
+    assert.match((await report).suggestedFilename(), /LockedIn-\d{4}-\d{2}\.png$/);
+    await click('Week');
     await click('Workout');
     await click('Start workout');
     await click('Exercise history');
@@ -285,17 +283,62 @@ const assert = require('node:assert/strict');
     await p.clock.setFixedTime(await ev(() => new Date(2025, 11, 29, 12).getTime()));
     await ev(() => {
       const sample = db.workouts[0];
-      db.workouts = ['2025-12-28', '2025-12-29', '2025-12-30'].map((date) => ({
-        ...sample,
-        date,
-        id: uid(),
-      }));
+      db.workouts = ['2025-12-28', '2025-12-29', '2025-12-30', '2025-11-02', '2024-12-01'].map(
+        (date) => ({
+          ...sample,
+          date,
+          id: uid(),
+        })
+      );
       render();
     });
     await p.getByText('29 Dec 2025 – 4 Jan 2026', { exact: true }).waitFor();
     const summary = p.locator('.tiles').first().locator('.metric');
     assert.equal(await summary.first().innerText(), '1');
     assert.equal(await summary.nth(3).innerText(), '2 wk');
+    await click('Month');
+    assert.equal(await summary.first().innerText(), '2');
+    const dateButton = p.locator('#report-date');
+    await click('Previous month');
+    assert.equal(await dateButton.innerText(), 'November 2025');
+    await click('Next month');
+    assert.ok(await p.getByRole('button', { name: 'Next month' }).isDisabled());
+    await dateButton.click();
+    await field('month').selectOption('11');
+    await click('Apply');
+    assert.equal(await summary.first().innerText(), '1');
+    await click('Year');
+    assert.equal(await summary.first().innerText(), '3');
+    await click('Previous year');
+    assert.equal(await dateButton.innerText(), '2024');
+    assert.equal(await summary.first().innerText(), '1');
+    await dateButton.click();
+    await field('year').fill('2023');
+    await click('Apply');
+    assert.equal(await summary.first().innerText(), '0');
+    await click('Next year');
+    await click('Today');
+    assert.ok(await p.getByRole('button', { name: 'Next year' }).isDisabled());
+    await details.evaluate((el) => (el.open = true));
+    assert.match(await details.innerText(), /Compared with 2024/);
+    const yearly = p.waitForEvent('download');
+    await click('Save report image');
+    assert.equal((await yearly).suggestedFilename(), 'LockedIn-2025.png');
+    await click('Week');
+    assert.equal(await summary.first().innerText(), '1');
+    await ev(() => {
+      db.workouts = db.workouts.slice(0, 3);
+      render();
+    });
+    await click('Previous week');
+    assert.equal(await dateButton.innerText(), '22 Dec – 28 Dec 2025');
+    await dateButton.click();
+    await field('date').fill('2025-11-02');
+    await click('Apply');
+    assert.equal(await dateButton.innerText(), '27 Oct – 2 Nov 2025');
+    await click('Next week');
+    await click('Today');
+    assert.ok(await p.getByRole('button', { name: 'Next week' }).isDisabled());
     await p.getByLabel('Activity year').selectOption('2025');
     assert.deepEqual(await p.locator('.activity-summary dd').allTextContents(), [
       '2',

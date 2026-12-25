@@ -159,53 +159,14 @@ const latestBest = (entry) => Math.max(...Object.values(entry[1]).map((b) => Dat
 function overview() {
   const today = day();
   const all = ordered().filter((w) => w.date <= today);
-  const since = weekStart(today),
-    week = all.filter((w) => w.date >= since);
-  const end = shiftDate(since, 6);
-  const startLabel = new Date(since).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: since.slice(0, 4) === end.slice(0, 4) ? undefined : 'numeric',
-    timeZone: 'UTC',
-  });
-  const weekly = volumeTotals(week);
+  const since = weekStart(today);
   const { log, highs } = recordHistory(all);
-  const recentCount = week.reduce((n, w) => n + log.get(w.id).length, 0);
-  const weeks = new Set(
-    all.map((w) => {
-      const d = new Date(w.date + 'T12:00:00');
-      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-      return day(d);
-    })
-  );
-  const d = new Date();
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  let streak = 0;
-  if (!weeks.has(day(d))) d.setDate(d.getDate() - 7);
-  while (weeks.has(day(d))) {
-    streak++;
-    d.setDate(d.getDate() - 7);
-  }
   const active = db.exercises.filter((e) => !e.deleted);
   const goals = active.filter((e) => e.goal);
   const stalled = active.filter(
     (e) => e.kind !== 'timed' && plateau(all.map((w) => rows(w, e.id)).filter((s) => s.length))
   );
-  return `<div class="between"><h2>This week</h2><small>Working sets only</small></div>
-    <small>${startLabel} – ${bestDate.format(new Date(end))}</small>
-    <div class="tiles">
-      ${tile('Workouts', week.length)}
-      ${tile('Training volume', volumeLabel(weekly))}
-      ${tile('New records', recentCount)}
-      ${tile('Weekly training streak', streak + ' wk')}
-      ${tile('Training time', Math.round(week.reduce((n, w) => n + w.duration, 0) / 60) + ' min')}
-      ${tile(
-        'Working sets',
-        week.reduce((n, w) => n + count(w), 0)
-      )}
-    </div>
-    ${weekly.incomplete ? volumeNotice : ''}
-
+  return `${overviewReport(all, log)}
     ${coach(all)}
     <section><div class="between"><h2>Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
       ${
@@ -228,7 +189,7 @@ function overview() {
     </section>`
         : ''
     }
-    ${activity(all)}${monthlyReport(all, log)}`;
+    ${activity(all)}`;
 }
 
 function goalEditor(id) {
