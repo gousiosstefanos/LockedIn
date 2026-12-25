@@ -73,24 +73,24 @@ function exerciseCard(item,i) {
   if (!open) return `<section class="exercise">${heading}</section>`;
   const p=previous(item.id,w),old=rows(p,item.id),hint=suggestion(e,old);
   const previousNote=p?.items.find(x=>x.id===item.id)?.note;
-  let index=0;
+  let normal=0,work=0;
   return `<section class="exercise current">${heading}<div class="exercise-body">
     <p class="muted">${esc(e.muscle)} · ${e.min===e.max?e.min:e.min+'–'+e.max} reps${restTimerEnabled()?' · '+restLabel(restSeconds(e))+' rest':''}${e.kind==='bodyweight'?' · Added kg':''}</p>
     ${hint?`<p class="accent">${hint}</p>`:''}
     ${e.goal?`<p class="muted">Goal · ${goalLabel(e.goal)}</p>`:''}
     <div class="sets captions"><span>Set</span><span>Last</span><span>kg</span><span>Reps</span><span>Done</span></div>
-    ${joinHTML(item.sets,(s,j)=>setRow(s,i,j,s.warmup ? 'W' : ++index,s.warmup?null:old[index-1],e))}
-    <div class="row"><button onclick="addSet(${i})">+ Set</button><button onclick="addSet(${i},true)">+ Warm-up</button></div>
+    ${joinHTML(item.sets,(s,j)=>setRow(s,i,j,setTypes[setType(s)].code||++normal,s.warmup?null:old[work++],e))}
+    <button class="full" onclick="addSet(${i})">+ Set</button>
     <div class="row tools"><button onclick="toggleNotes(${i})">Notes${item.note||previousNote?' •':''}</button>
       <button onclick="pickExercise(${i})">Swap</button><button onclick="exerciseTools(${i})">More ⋯</button></div>
     ${notesOpen.has(item.id)?`${previousNote?`<p class="muted">Last time · ${esc(previousNote)}</p>`:''}
       <label>Exercise notes<textarea rows="2" oninput="db.active.items[${i}].note=this.value;save()">${esc(item.note)}</textarea></label>`:''}
-    <small>Tap a set number for warm-up, RIR or removal.</small></div></section>`;
+    <small>Tap a set number or tag to change its type, edit RIR or remove it.</small></div></section>`;
 }
 function setRow(s,i,j,label,old,e) {
   const args=`${i},${j}`;
-  return `<div class="sets ${s.warmup?'warmup':''}">
-    <button class="set-options" aria-label="Set ${j+1} options" onclick="setOptions(${args})">${label}
+  return `<div class="sets ${setType(s)}">
+    <button class="set-options" aria-label="Set ${j+1} options" aria-description="${setTypes[setType(s)].name}" onclick="setOptions(${args})">${label}
       ${s.rir!=null && s.rir!==''?`<small>${esc(s.rir)} RIR</small>`:'<small>⋯</small>'}</button>
     <small>${old?`${esc(old.kg)} × ${esc(old.reps)}`:'—'}</small>
     <div class="stepper">
@@ -217,21 +217,47 @@ function addSet(i,warmup=false) {
   render();
 }
 function setOptions(i,j) {
-  const s=db.active.items[i].sets[j];
+  const s=db.active.items[i].sets[j],type=setType(s);
   openEditor('Set '+(j+1),`<form onsubmit="saveSetOptions(event,${i},${j})">
-    <label>Set type<select name="type"><option value="work">Working set</option>
-      <option value="warmup" ${s.warmup?'selected':''}>Warm-up</option></select></label>
-    <p class="muted">Warm-ups stay in History and are excluded from records, volume and targets.</p>
-    <label>Reps in reserve (RIR) · optional<select name="rir"><option value="">Untracked</option>
+    <fieldset class="set-types" onchange="updateSetType(this.form)">
+      <legend>Set type</legend>
+      ${joinHTML(Object.entries(setTypes),([key,t])=>`<label class="${key}">
+        <input type="radio" name="type" value="${key}" ${key===type?'checked':''}>
+        <b aria-hidden="true">${t.code||'#'}</b>${t.name}</label>`)}
+    </fieldset>
+    <p class="muted" id="type-hint" aria-live="polite"></p>
+    <label>Reps in reserve (RIR)<select name="rir"><option value="">Untracked</option>
       ${joinHTML(Array.from({length:11},(_,n)=>n),n=>`<option value="${n}" ${String(s.rir)===String(n)?'selected':''}>${n}</option>`)}</select></label>
     <button class="primary full">Apply</button></form>
+    <button class="full insert-warmup" onclick="dialog.close();addSet(${i},true)">Insert warm-up before working sets</button>
     <button class="danger full plain" onclick="removeSet(${i},${j})">Remove set</button>`);
+  updateSetType(dialog.querySelector('form'));
+}
+function updateSetType(form) {
+  const type=form.elements.type.value,rir=form.elements.rir;
+  if (type==='failure') {
+    rir.dataset.previous=rir.value;
+    rir.value='0';
+    rir.disabled=true;
+  } else if (rir.disabled) {
+    rir.disabled=false;
+    rir.value=rir.dataset.previous;
+  }
+  form.querySelector('#type-hint').textContent={
+    normal:'Counts toward volume, records and targets.',
+    warmup:'Saved in History and excluded from volume, records and targets.',
+    failure:'Counts as a working set with 0 reps in reserve.',
+    drop:'A working set at a reduced weight. Enter the weight you used.'
+  }[type];
 }
 function saveSetOptions(event,i,j) {
   event.preventDefault();
-  const data=new FormData(event.target),s=db.active.items[i].sets[j];
-  s.warmup=data.get('type')==='warmup';
-  if (data.get('rir')==='') delete s.rir; else s.rir=+data.get('rir');
+  const data=new FormData(event.target),s=db.active.items[i].sets[j],type=data.get('type');
+  s.warmup=type==='warmup';
+  if (type==='failure'||type==='drop') s.tag=type; else delete s.tag;
+  if (type==='failure') s.rir=0;
+  else if (data.get('rir')==='') delete s.rir;
+  else s.rir=+data.get('rir');
   dialog.close();
   save();
   render();

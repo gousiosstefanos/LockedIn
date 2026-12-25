@@ -31,7 +31,12 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(db));window.lockedIn
 const ex=id=>db.exercises.find(e=>e.id===id);
 const setCount=(n,working=false)=>`${n} ${working?'working ':''}set${n===1?'':'s'}`;
 const joinHTML=(list,fn)=>list.map(fn).join('');
-const labelSets=sets=>joinHTML(sets,s=>`<div class="logged-set">${s.warmup ? '<small>Warm-up</small> ' : ''}${esc(s.kg)} kg × ${esc(s.reps)}${s.rir != null && s.rir !== '' ? ' · '+esc(s.rir)+' RIR':''}</div>`);
+const setTypes={
+  normal:{name:'Normal'},warmup:{name:'Warm-up',code:'W'},
+  failure:{name:'Failure',code:'F'},drop:{name:'Drop set',code:'D'}
+};
+const setType=s=>s.warmup?'warmup':s.tag||'normal';
+const labelSets=sets=>joinHTML(sets,s=>`<div class="logged-set">${setType(s)==='normal'?'':`<small class="${setType(s)}">${setTypes[setType(s)].name}</small> `}${esc(s.kg)} kg × ${esc(s.reps)}${s.rir != null && s.rir !== '' ? ' · '+esc(s.rir)+' RIR':''}</div>`);
 // Compare date-only values so daylight saving changes never shorten a calendar day.
 function friendlyDate(date,today=day()) {
   const days=(Date.parse(today)-Date.parse(date))/86400000;
@@ -233,7 +238,7 @@ function exportJSON(){download('LockedIn-'+day()+'.json',JSON.stringify(db,null,
 function exportCSV() {
   const cells=[['Date','Workout','Exercise','Muscle','Set','Weight kg','Reps','Notes','Duration seconds','Set type','RIR']];
   for (const w of ordered()) for (const x of w.items) x.sets.filter(valid).forEach((s,i)=>
-    cells.push([w.date,w.name,ex(x.id).name,ex(x.id).muscle,i+1,s.kg,s.reps,x.note,w.duration,s.warmup?'Warm-up':'Working',s.rir??'']));
+    cells.push([w.date,w.name,ex(x.id).name,ex(x.id).muscle,i+1,s.kg,s.reps,x.note,w.duration,setType(s)==='normal'?'Working':setTypes[setType(s)].name,s.rir??'']));
   const quote=x=>'"'+String(x??'').replace(/^[=+@\-]/,"'$&").replace(/"/g,'""')+'"';download('LockedIn-'+day()+'.csv','\ufeff'+cells.map(r=>r.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
 
 function validBackup(d) {
@@ -246,6 +251,7 @@ function validBackup(d) {
   const ids=new Set(d.exercises.map(e=>e.id));
   const validSet=s=>s && typeof s.done==='boolean' && ['number','string'].includes(typeof s.kg) &&
     ['number','string'].includes(typeof s.reps) && (s.warmup==null || typeof s.warmup==='boolean') &&
+    (s.tag==null || (!s.warmup && (s.tag==='drop' || (s.tag==='failure' && s.rir===0)))) &&
     (s.rir==null || s.rir==='' || (Number.isInteger(+s.rir) && +s.rir>=0 && +s.rir<=10));
   const validW=w=>w && safeId(w.id) && date(w.date) && Array.isArray(w.items) &&
     w.items.every(x=>ids.has(x.id) && Array.isArray(x.sets) && x.sets.every(validSet));

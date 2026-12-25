@@ -162,7 +162,18 @@ section .tabs {background:#15161a}
 .sets input::-webkit-inner-spin-button {appearance:none}
 .set-options {font-size:14px; border:none; background:#24252c}
 .set-options small {display:block; font-size:10px}
-.warmup .set-options {color:#ffc873}
+.warmup {--tag:#ffc873}
+.failure {--tag:#ff9595}
+.drop {--tag:#8bc5ff}
+.set-options, .set-types b, .logged-set small {color:var(--tag,inherit)}
+.set-types {border:0; padding:0; margin:0; min-width:0; display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.set-types legend {padding:0 0 8px; color:var(--muted); font-size:14px}
+.set-types label {position:relative; display:flex; align-items:center; gap:8px; margin:0; padding:8px; min-height:46px; background:#282930; border:1px solid #3c3e47; border-radius:10px; cursor:pointer; color:inherit}
+.set-types input {position:absolute; opacity:0; width:1px; height:1px; margin:0}
+.set-types label:has(:checked) {border-color:var(--tag,var(--lime)); background:color-mix(in srgb,var(--tag,var(--lime)) 10%,var(--card))}
+.set-types label:has(:focus-visible) {outline:2px solid white; outline-offset:2px}
+.set-types b {text-align:center; width:18px}
+.insert-warmup {margin-top:10px; font-size:14px}
 .stepper {display:grid; grid-template-columns:1fr 1.65fr 1fr; background:#282930; border:1px solid #3c3e47; border-radius:10px}
 .stepper button, .stepper input {min-height:44px; background:none; border:none}
 .stepper input {background:#202127; border-radius:0}

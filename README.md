@@ -35,7 +35,8 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 - Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
 - Enter a weight with a comma or a dot, or use the minus and plus buttons for the exercise's configured increment. For pull-ups, enter only added weight and use zero for unweighted sets.
-- Tap a set number to change its type, record optional reps in reserve (RIR) from 0 to 10, or remove it. Undo is available briefly after removal. Use **+ Warm-up** to insert a warm-up before the working sets.
+- Use **+ Set** to append a normal set. Tap a set number or tag to choose Normal, Warm-up (W), Failure (F) or Drop set (D), record optional reps in reserve (RIR) from 0 to 10, or remove the set. Undo is available briefly after removal. Choose **Insert warm-up before working sets** in the same menu to keep all planned sets.
+- Failure sets automatically record 0 RIR. Failure and drop sets count as working sets. For a drop set, enter the reduced weight you used.
 - **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. **More** moves or removes an exercise.
 - Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. History shows the selected month's workouts and count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Use **Log a past workout** to add a session and select its date. Past entries skip automatic timers. Enter the duration in minutes under Session details or leave it at zero.
 

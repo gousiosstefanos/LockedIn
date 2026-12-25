@@ -235,7 +235,11 @@ async function run(browser) {
   assert.equal((await data()).active.items[0].id,'e3');
   assert.equal((await data()).routines.at(-1).ids[0],'e4');
   await page.locator('.card-title').last().click();
-  await click('+ Warm-up');
+  assert.equal(await page.getByText('+ Warm-up',{exact:true}).count(),0);
+  await click('Set 1 options');
+  const tag=name=>page.locator('.set-types label').filter({hasText:name}).click();
+  await click('Insert warm-up before working sets');
+  assert.deepEqual(await page.locator('.set-options').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent.trim())),['W','1','2']);
   await page.getByLabel('Set 1 weight').fill('3,5');
   await click('Complete set 1');
   const timer=(await data()).timer;
@@ -275,7 +279,13 @@ async function run(browser) {
   });
   await page.getByLabel('Increase weight by 1.25 kg').nth(1).click();
   await click('Set 2 options');
-  await field('rir').selectOption('0');
+  await field('rir').selectOption('2');
+  await tag('Failure');
+  assert.equal(await field('rir').inputValue(),'0');
+  assert.ok(await field('rir').isDisabled());
+  await tag('Normal');
+  assert.equal(await field('rir').inputValue(),'2');
+  await tag('Failure');
   await click('Apply');
   await click('Complete set 2');
   assert.ok(await page.locator('#timer:not(.extra)').isVisible());
@@ -284,6 +294,10 @@ async function run(browser) {
   await click('Set 3 options');
   await click('Remove set');
   await click('Undo');
+  await click('Set 3 options');
+  await tag('Drop set');
+  await click('Apply');
+  assert.deepEqual(await page.locator('.set-options').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent.trim())),['W','F','D']);
   await page.getByLabel('Set 3 weight').fill('7.5');
   await click('Notes');
   await page.locator('textarea').fill('test note');
@@ -308,7 +322,11 @@ async function run(browser) {
   assert.deepEqual(await completionNotes(),[659,523,784]);
   assert.match(await page.locator('.summary').innerText(),/120 kg/);
   const first=(await data()).workouts[0];
+  assert.equal(first.items[0].sets[1].tag,'failure');
+  assert.equal(first.items[0].sets[2].tag,'drop');
   assert.equal(first.items[0].sets[1].rir,0);
+  assert.match(await page.locator('#app').textContent(),/Failure.*Drop set/s);
+  assert.ok(await page.evaluate(()=>validBackup(db)));
   assert.equal(first.items[0].sets[0].warmup,true);
   await click('Done');
   await click('Statistics');
@@ -477,6 +495,7 @@ async function run(browser) {
   assert.equal(await monthButton.innerText(),originalMonth);
   assert.equal(await page.locator('.month-total strong').innerText(),'2 workouts');
   assert.equal(await logs.count(),2);
+  assert.deepEqual(await page.locator('.history-card .logged-set small').allTextContents(),['Warm-up','Failure','Drop set']);
   assert.equal(await page.locator('.history-card > details[open]').count(),0);
   assert.match(await headers.first().innerText(),/working sets.*kg.*min/i);
   await calendar.locator('.trained').tap();
@@ -533,6 +552,12 @@ async function run(browser) {
   for (const label of ['Export full backup (JSON)','Export workouts (Excel-compatible CSV)']) {
     const [download]=await Promise.all([page.waitForEvent('download'),click(label)]);
     assert.equal(await download.failure(),null);
+    if (label.includes('CSV')) {
+      const csv=await require('node:fs/promises').readFile(await download.path(),'utf8');
+      assert.match(csv,/"Failure","0"/);
+      assert.match(csv,/"Drop set",""/);
+      assert.match(csv,/"Warm-up",""/);
+    }
   }
   await backups.click();
   assert.ok(await page.locator('[type=file]').isHidden());
