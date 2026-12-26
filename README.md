@@ -64,7 +64,7 @@ The sign-in screen can request recovery email through Supabase. Email delivery a
 
 ## Reports and insights
 
-- Open **Statistics → Overview → Targets** to set a weekly frequency and optional muscle targets. The default frequency is three workouts. You can include secondary muscle contributions using the percentages you set on library exercises. Month-to-date volume is scaled to seven days.
+- Open **Statistics → Overview → Targets** to set a weekly frequency and optional muscle targets. The default frequency is three workouts. Choose up to three secondary muscles per exercise in Settings. Enable **Include secondary muscle estimates** in **Sets by muscle** to count each working set as one set for the primary muscle and half a set for each secondary muscle. This applies to past workouts too, regardless of earlier percentages. Month-to-date volume is scaled to seven days.
 - LockedIn Coach computes suggestions locally from your latest training. It has no external AI service. Average workout duration excludes zero-minute sessions.
 - In the **Last** column, F marks a previous working set tagged Failure. Older RIR values remain in backups and exports and do not influence suggestions.
 - **Exercise** includes a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or drag across an Exercise or Body chart to inspect entries. Use the arrow keys to step through points. On Exercise charts, tap **Open workout** or press Enter to view the selected session. Weight and reps goal lines show each threshold separately.

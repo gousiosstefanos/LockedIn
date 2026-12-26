@@ -13,6 +13,7 @@ function averageDuration(ws) {
 }
 let musclePeriod = 'week',
   includeSecondary = false;
+const secondarySetCredit = 0.5;
 function muscleCounts(ws, secondary = false) {
   const counts = new Map();
   function add(m, n) {
@@ -23,7 +24,7 @@ function muscleCounts(ws, secondary = false) {
       const e = ex(x.id),
         n = x.sets.filter(working).length;
       add(e.muscle, n);
-      if (secondary) for (const s of e.secondary || []) add(s.name, (n * s.share) / 100);
+      if (secondary) for (const s of e.secondary || []) add(s.name, n * secondarySetCredit);
     }
   return counts;
 }
@@ -42,7 +43,7 @@ function musclePanel(all) {
   return `<section><div class="between"><h2>Sets by muscle</h2><button class="compact" onclick="editTargets()">Targets</button></div>
  <label>Volume period<select onchange="musclePeriod=this.value;render()">${joinHTML(Object.entries({ week: 'This week', previous: 'Last week', rolling: 'Last 7 days', month: 'Month to date · weekly average' }), ([key, name]) => '<option value="' + key + '" ' + (musclePeriod === key ? 'selected' : '') + '>' + name + '</option>')}</select></label>
  <label class="check"><input type="checkbox" ${includeSecondary ? 'checked' : ''} onchange="includeSecondary=this.checked;render()">Include secondary muscle estimates</label>
- <small>${includeSecondary ? 'Shares are set per exercise in Settings.' : 'Primary muscles only.'} Unset targets use the busiest muscle as the scale.</small>
+ <small>${includeSecondary ? 'Each secondary muscle counts for half a set per working set.' : 'Primary muscles only.'} Unset targets use the busiest muscle as the scale.</small>
  ${
    joinHTML([...names], (m) => {
      const n = (counts.get(m) || 0) * factor,

@@ -9,7 +9,7 @@ const src = ['training', 'validation', 'storage', 'insights']
   .join('\n');
 const model = vm.runInNewContext(
   src +
-    '\n({initial,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart})',
+    '\n({initial,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts})',
   { localStorage: { getItem: () => null }, ex: (id) => model.db.exercises.find((e) => e.id === id) }
 );
 const set = (kg, reps, rir) => ({ kg, reps, rir, done: true });
@@ -78,4 +78,24 @@ test('previous working sets retain explicit failure tags without inferring them 
   assert.equal(previous.length, 2);
   assert.equal(previous[0].tag, undefined);
   assert.equal(previous[1].tag, 'failure');
+});
+
+test('secondary muscles each get half credit even for legacy percentages', () => {
+  const d = log();
+  const e = d.exercises.find((x) => x.id === 'e1');
+  e.secondary = [{ name: 'Biceps', share: 30 }, { name: 'Forearms', share: 80 }];
+  d.workouts[0].items[0].sets.push(set(50, 7), set(50, 6), { ...set(20, 8), warmup: true });
+  assert.ok(model.validBackup(d));
+  const previous = model.db.exercises;
+  try {
+    model.db.exercises = d.exercises;
+    assert.deepEqual(Object.fromEntries(model.muscleCounts(d.workouts)), { Back: 3 });
+    assert.deepEqual(Object.fromEntries(model.muscleCounts(d.workouts, true)), {
+      Back: 3,
+      Biceps: 1.5,
+      Forearms: 1.5,
+    });
+  } finally {
+    model.db.exercises = previous;
+  }
 });

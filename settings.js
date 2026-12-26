@@ -265,8 +265,8 @@ function exerciseEditor(i = -1, addToSession = false, profile = -1) {
       <input name="bodyPercent" type="number" min="1" max="100" step="any" required value="${bodyPercent(e)}" ${e.kind === 'bodyweight' ? '' : 'disabled'}>
       <small>Use 100 for pull-ups. For push-ups, enter the share you lift. Applies to all sessions.</small></label>
     <label>Machine settings<input name="machine" placeholder="Gym, seat, pin or handle" maxlength="160" value="${esc(e.machine)}"></label>
- <details><summary>Secondary muscles</summary><small>Optional percentage of a working set for each muscle.</small>
- ${[0, 1, 2].map((j) => `<div class="row"><label>Muscle<select name="secondary"><option value="">None</option>${muscleOptions(e.secondary?.[j]?.name)}</select></label><label>Share (%)<input type="number" min="1" max="100" name="share" value="${e.secondary?.[j]?.share ?? 50}"></label></div>`).join('')}</details>
+ <details><summary>Secondary muscles</summary><small>Choose up to three muscles. Each gets half a set per working set when secondary estimates are enabled.</small>
+ ${[0, 1, 2].map((j) => `<label>Secondary muscle ${j + 1}<select name="secondary"><option value="">None</option>${muscleOptions(e.secondary?.[j]?.name)}</select></label>`).join('')}</details>
  ${i >= 0 ? `<button type="button" class="full" onclick="exerciseEditor(-1,false,${i})">+ Equipment profile</button><small>Save a named variant for another gym or machine with separate records and settings.</small>` : ''}
  <label>Workout category<select name="category" onchange="updateMemberships(this)">${categoryOptions(category(e))}</select></label>
     <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
@@ -339,8 +339,9 @@ function saveExercise(event, i, addToSession = false, profile = -1) {
     );
   const secondary = f
     .getAll('secondary')
-    .map((name, j) => ({ name, share: +f.getAll('share')[j] || 50 }))
-    .filter((s) => s.name);
+    .filter(Boolean)
+    // Keep the percentage field for compatibility with existing backups and clients.
+    .map((name) => ({ name, share: secondarySetCredit * 100 }));
   if (new Set([muscle, ...secondary.map((s) => s.name)]).size !== secondary.length + 1)
     return showNotice('Check muscles', 'Choose each muscle only once.');
   e.secondary = secondary;

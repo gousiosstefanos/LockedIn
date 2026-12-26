@@ -215,11 +215,15 @@ async function run(browser) {
   assert.ok(await primaryMuscle.evaluate((el) => el.validity.valueMissing));
   await field('name').fill('Wrist curl');
   await primaryMuscle.selectOption('Forearms');
+  await page.getByText('Secondary muscles', { exact: true }).click();
+  assert.equal(await field('share').count(), 0);
+  await field('secondary').first().selectOption('Biceps');
   await click('Create exercise');
   assert.equal((await data()).exercises.at(-1).muscle, 'Forearms');
   await page.getByLabel('Search library').fill('Wrist curl');
   await page.locator('.choices button:visible').click();
   assert.equal(await primaryMuscle.inputValue(), 'Forearms');
+  assert.equal(await field('secondary').first().inputValue(), 'Biceps');
   await click('Close');
   await page.getByLabel('Search library').fill('seated rows');
   await page.locator('.choices button:visible').click();
