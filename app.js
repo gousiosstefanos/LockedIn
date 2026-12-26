@@ -9,6 +9,18 @@ document.addEventListener(
   { passive: false }
 );
 
+// Mobile browsers may otherwise keep the dropdown focused until touch release.
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    const active = document.activeElement;
+    if (event.isPrimary && active instanceof HTMLSelectElement && !active.contains(event.target)) {
+      active.blur();
+    }
+  },
+  true
+);
+
 document.addEventListener('focusin', ({ target }) => {
   if (
     target.type !== 'text' ||

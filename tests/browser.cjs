@@ -217,6 +217,18 @@ async function run(browser) {
   await primaryMuscle.selectOption('Forearms');
   const secondary = page.locator('#add-secondary');
   assert.ok(await secondary.isVisible());
+  const touch = await page.context().newCDPSession(page);
+  const pickerFocused = () => secondary.evaluate((el) => el === document.activeElement);
+  await secondary.focus();
+  assert.ok(await pickerFocused());
+  const hint = await page.locator('#secondary-hint').boundingBox();
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: hint.x + 10, y: hint.y + 5 }],
+  });
+  const heldFocus = await pickerFocused();
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(heldFocus, false, 'Dropdown focus should clear before the tap ends');
   assert.ok(await secondary.locator('[value="Forearms"]').isDisabled());
   assert.equal(await field('share').count(), 0);
   await secondary.selectOption('Biceps');
@@ -226,7 +238,6 @@ async function run(browser) {
   assert.ok(await secondary.isHidden());
   await page.getByRole('button', { name: 'Remove Traps' }).tap();
   assert.ok(await secondary.isVisible());
-  const pickerFocused = () => secondary.evaluate((el) => el === document.activeElement);
   assert.equal(await pickerFocused(), false);
   await page.getByRole('button', { name: 'Remove Core' }).tap();
   await page.getByRole('button', { name: 'Remove Biceps' }).tap();
@@ -284,7 +295,6 @@ async function run(browser) {
   await checkEditorSpacing();
   await click('Close');
   await click('Statistics');
-  const touch = await page.context().newCDPSession(page);
   async function swipeUp(x) {
     for (const [type, y] of [
       ['touchStart', 410],

@@ -141,6 +141,13 @@ button {
   font-weight: 550;
   line-height: 1.2;
 }
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+select:focus,
+select:active {
+  border-color: var(--lime);
+}
 button:active {
   filter: brightness(1.25);
 }
