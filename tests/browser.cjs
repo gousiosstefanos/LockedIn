@@ -265,6 +265,28 @@ async function run(browser) {
   await checkEditorSpacing();
   await click('Close');
   await click('Statistics');
+  const touch = await page.context().newCDPSession(page);
+  async function swipeUp(x) {
+    for (const [type, y] of [
+      ['touchStart', 410],
+      ['touchMove', 350],
+      ['touchMove', 280],
+      ['touchEnd', 0],
+    ]) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      });
+    }
+    await page.waitForTimeout(300);
+  }
+  await click('+ Goal');
+  const backgroundY = await page.evaluate(() => window.scrollY);
+  await swipeUp(3);
+  assert.equal(await page.evaluate(() => window.scrollY), backgroundY, 'Goal backdrop scrolled');
+  await click('Close');
+  await swipeUp(3);
+  await page.waitForFunction((y) => window.scrollY > y, backgroundY);
   await click('+ Goal');
   await field('exercise').selectOption('e1');
   await field('kg').fill('7,5');
@@ -554,7 +576,6 @@ async function run(browser) {
   const headers = page.locator('.history-card > details > summary');
   assert.equal(await logs.count(), 0);
   assert.equal(await page.locator('.month-total strong').innerText(), '0 workouts');
-  const touch = await page.context().newCDPSession(page);
   async function swipeCalendar(direction) {
     const box = await calendar.boundingBox();
     const send = (type, offset) =>

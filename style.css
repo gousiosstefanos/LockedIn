@@ -865,6 +865,7 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog::backdrop {
+  touch-action: none;
   background: #000a;
 }
 #notice {
@@ -911,6 +912,7 @@ dialog::backdrop {
     }
   }
 }
+html:has(dialog[open]),
 body:has(dialog[open]) {
   overflow: hidden;
 }
