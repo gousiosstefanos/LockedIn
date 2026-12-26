@@ -33,6 +33,15 @@ function saveDefaultRest(seconds) {
 function settings() {
   const keepOpen = (id) => (app.querySelector('#' + id)?.open ? 'open' : '');
   const durations = [...new Set([60, 90, 120, 150, 180, defaultRest()])].sort((a, b) => a - b);
+  const library = db.exercises.filter((e) => !e.deleted);
+  const muscles = new Set(library.map((e) => e.muscle.trim()).filter(Boolean));
+  const filters = [
+    ['all', 'All muscles'],
+    ['upper', 'Upper body'],
+    ['lower', 'Lower body'],
+    ...[...muscles].sort((a, b) => a.localeCompare(b)).map((name) => ['muscle:' + name, name]),
+  ];
+  if (!filters.some(([value]) => value === libraryGroup)) libraryGroup = 'all';
   const routines = joinHTML(
     db.routines,
     (r, i) => `<button class="list-item" onclick="routineEditor(${i})">
@@ -77,23 +86,25 @@ function settings() {
       ${routines}
     </details></section>
     <section class="settings-group"><details id="settings-library" ${keepOpen('settings-library')}>
-      <summary><h2>Exercise library</h2><small>${db.exercises.filter((e) => !e.deleted).length}</small></summary>
+      <summary><h2>Exercise library</h2><small>${library.length}</small></summary>
       <button class="full" onclick="exerciseEditor()">+ Exercise</button>
-      <input type="search" aria-label="Search library" placeholder="Search name or muscle" value="${esc(libraryQuery)}"
-        oninput="libraryQuery=this.value;filterList(this,libraryGroup)">
-      <div class="tabs">${joinHTML(
-        ['all', 'upper', 'lower'],
-        (g) => `<button aria-pressed="${libraryGroup === g}"
-        onclick="libraryGroup='${g}';render()">${g[0].toUpperCase() + g.slice(1)}</button>`
-      )}</div>
+      <div class="library-filters">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" aria-label="Search library" placeholder="Search by name" value="${esc(libraryQuery)}"
+          oninput="libraryQuery=this.value;filterLibrary()">
+        <label for="library-muscle" hidden>Filter by muscle</label>
+        <select id="library-muscle" onchange="libraryGroup=this.value;filterLibrary()">
+          ${joinHTML(filters, ([value, label]) => `<option value="${esc(value)}" ${value === libraryGroup ? 'selected' : ''}>${esc(label)}</option>`)}
+        </select>
+      </div>
       <div class="choices">${joinHTML(db.exercises, (e, i) =>
         e.deleted
           ? ''
           : `
-        <button class="list-item" data-category="${category(e)}" onclick="exerciseEditor(${i})">
+        <button class="list-item" value="${i}" onclick="exerciseEditor(${i})">
           ${esc(e.name)}<small>${esc(e.muscle)} ›</small></button>`
       )}
-        <p hidden class="muted">No matching exercises.</p></div>
+        <p hidden class="muted" role="status">No matching exercises.</p></div>
     </details></section>
     <section class="settings-group"><details id="settings-backups" ${keepOpen('settings-backups')}>
       <summary><h2>Data and backups</h2></summary>
@@ -103,7 +114,7 @@ function settings() {
       <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
     </details></section>`;
   restPush.status();
-  filterList(app.querySelector('input[type=search]'), libraryGroup);
+  filterLibrary();
 }
 function setWorkoutSounds(enabled) {
   localStorage.setItem('lockedin-workout-sounds', enabled ? 'on' : 'off');
@@ -113,13 +124,27 @@ function setAlerts(enabled) {
   localStorage.setItem('lockedin-alerts', enabled ? 'on' : 'off');
   if (enabled) prepareSound();
 }
-function filterList(input, group = 'all') {
-  const list = input.parentElement.querySelector('.choices');
+function filterLibrary() {
+  const query = libraryQuery.trim().toLowerCase();
+  filterChoices(app.querySelector('#settings-library'), (button) => {
+    const e = db.exercises[button.value];
+    return (
+      e.name.toLowerCase().includes(query) &&
+      (libraryGroup.startsWith('muscle:')
+        ? libraryGroup === 'muscle:' + e.muscle.trim()
+        : allowed(e, libraryGroup))
+    );
+  });
+}
+function filterList(input) {
+  const query = input.value.trim().toLowerCase();
+  filterChoices(input.parentElement, (button) => button.textContent.toLowerCase().includes(query));
+}
+function filterChoices(container, matchesFilter) {
+  const list = container.querySelector('.choices');
   let matches = 0;
   for (const button of list.querySelectorAll('.list-item')) {
-    button.hidden =
-      !(group === 'all' || [group, 'both'].includes(button.dataset.category)) ||
-      !button.textContent.toLowerCase().includes(input.value.trim().toLowerCase());
+    button.hidden = !matchesFilter(button);
     if (!button.hidden) matches++;
   }
   list.querySelector('p').hidden = matches > 0;

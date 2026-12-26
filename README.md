@@ -43,7 +43,9 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Open **Edit → Plan & superset** under a selected exercise. Enable customization to change the number and types of sets, target range, rest duration and increment for just that routine. A planned warm-up uses one of the specified set slots. Reorder exercises before pairing each partner with the previous exercise. During a workout, **More** also lets you create or break a superset. Rest starts after the last available partner in the round.
 
-In **Settings → Exercise library**, choose a timed exercise for holds or intervals. Enter whole seconds or start the stopwatch and tap **Stop & complete**. Timed exercises have longest-set and total-time records. They count toward working sets but contribute no kilograms.
+In **Settings → Exercise library**, search by exercise name and use **All muscles** to filter by workout category or primary muscle. The dropdown lists only primary muscles used by exercises in your library. For example, choose **Chest** and search for **press** to narrow the list to chest presses.
+
+Choose a timed exercise for holds or intervals. Enter whole seconds or start the stopwatch and tap **Stop & complete**. Timed exercises have longest-set and total-time records. They count toward working sets but contribute no kilograms.
 
 Save details like seat height, pin position or handle choice in **Settings → Exercise library → select an exercise → Machine settings**. During a workout, expand the exercise and tap **More → Machine settings** to update the reminder for future sessions. To track different machines separately, create a regular exercise for each one and give them distinct names.
 

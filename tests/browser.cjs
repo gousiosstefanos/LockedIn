@@ -212,10 +212,40 @@ async function run(browser) {
     }
   }
   const library = page.locator('#settings-library summary');
+  const librarySearch = page.getByLabel('Search library');
+  const libraryResults = page.locator('#settings-library .choices button:visible');
+  const muscleFilter = trigger('Filter by muscle');
   const routines = page.locator('#settings-routines summary');
-  assert.ok(await page.getByLabel('Search library').isHidden());
+  assert.ok(await librarySearch.isHidden());
   assert.ok(await page.getByText('+ Routine', { exact: true }).isHidden());
   await library.click();
+  assert.equal(await muscleFilter.innerText(), 'All muscles');
+  for (const width of [320, 390, 375]) {
+    await page.setViewportSize({ width, height: 760 });
+    const box = await librarySearch.boundingBox();
+    const filter = await muscleFilter.boundingBox();
+    assert.equal(box.y, filter.y);
+    assert.ok(box.x + box.width < filter.x && filter.x + filter.width <= width);
+  }
+  await open('Filter by muscle');
+  const options = await menu.locator('button').allTextContents();
+  const used = new Set((await data()).exercises.map((e) => e.muscle));
+  assert.deepEqual(options, ['All muscles', 'Upper body', 'Lower body', ...[...used].sort()]);
+  await page.keyboard.press('Escape');
+  await librarySearch.fill('Chest');
+  assert.equal(await libraryResults.count(), 0);
+  assert.ok(await page.locator('#settings-library .choices [role=status]').isVisible());
+  await librarySearch.fill('  PrEsS  ');
+  await pick('Filter by muscle', 'Chest');
+  assert.equal(await libraryResults.count(), 2);
+  assert.equal(await libraryResults.filter({ hasText: /bench press/i }).count(), 2);
+  await pick('Filter by muscle', 'Lower body');
+  assert.match(await libraryResults.innerText(), /Machine leg press/);
+  await pick('Filter by muscle', 'Upper body');
+  assert.equal(await libraryResults.count(), 3);
+  await pick('Filter by muscle', 'All muscles');
+  assert.equal(await libraryResults.count(), 4);
+  await librarySearch.fill('');
   await click('+ Exercise');
   await checkEditorSpacing();
   assert.equal(await field('restMode').inputValue(), 'default');
@@ -285,13 +315,21 @@ async function run(browser) {
   await pick('Secondary muscles', 'Biceps');
   await click('Create exercise');
   assert.equal((await data()).exercises.at(-1).muscle, 'Forearms');
-  await page.getByLabel('Search library').fill('Wrist curl');
-  await page.locator('.choices button:visible').click();
+  await librarySearch.fill('Wrist curl');
+  await pick('Filter by muscle', 'Biceps');
+  assert.equal(await libraryResults.count(), 0, 'Secondary muscles do not match the filter');
+  await pick('Filter by muscle', 'Forearms');
+  await libraryResults.click();
   assert.equal(await primaryMuscle.inputValue(), 'Forearms');
   assert.ok(await page.getByRole('button', { name: 'Remove Biceps' }).isVisible());
-  await click('Close');
-  await page.getByLabel('Search library').fill('seated rows');
-  await page.locator('.choices button:visible').click();
+  await click('Delete exercise');
+  await respond('Delete exercise');
+  assert.equal(await muscleFilter.innerText(), 'All muscles');
+  await open('Filter by muscle');
+  assert.equal(await option('Forearms').count(), 0);
+  await page.keyboard.press('Escape');
+  await librarySearch.fill('seated rows');
+  await libraryResults.click();
   assert.equal(await field('restMode').inputValue(), 'default');
   assert.equal(await primaryMuscle.inputValue(), 'Back');
   await pick('Rest duration', 'Custom');
@@ -387,6 +425,8 @@ async function run(browser) {
   }
   await page.locator('#workout-info summary').click();
   await click('Swap');
+  await page.getByLabel('Search exercises').fill('Chest');
+  assert.ok(await page.locator('#editor .list-item').filter({ hasText: 'Pec fly' }).isVisible());
   await page.getByLabel('Search exercises').fill('Pec fly');
   await page.locator('dialog .list-item:visible').click();
   assert.equal((await data()).active.items[0].id, 'e3');

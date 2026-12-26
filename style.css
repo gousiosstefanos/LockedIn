@@ -113,6 +113,40 @@ h2 {
 .settings-group button.full {
   margin-bottom: 12px;
 }
+.library-filters {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(120px, 42%, 168px);
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.library-filters svg {
+  position: absolute;
+  left: 10px;
+  align-self: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+.library-filters input {
+  padding-left: 34px;
+}
+.library-filters input::placeholder {
+  color: var(--muted);
+  font-size: 14px;
+}
+.library-filters .picker-trigger {
+  margin-top: 0;
+  font-size: 14px;
+  padding-inline: 9px;
+}
+@media (max-width: 359px) {
+  .library-filters svg {
+    display: none;
+  }
+  .library-filters input {
+    padding-inline: 8px 4px;
+  }
+}
 p {
   margin: 12px 0;
 }
