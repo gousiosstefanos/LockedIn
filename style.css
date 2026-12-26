@@ -144,8 +144,7 @@ button {
 select {
   -webkit-tap-highlight-color: transparent;
 }
-select:focus,
-select:active {
+select:open {
   border-color: var(--lime);
 }
 button:active {
