@@ -108,6 +108,14 @@ const assert = require('node:assert/strict');
     await click('Complete set 1');
     assert.equal(await ev(() => expanded), 'e0');
     assert.ok(await ev(() => !!db.timer));
+    const loggedItems = await ev(() => db.active.items);
+    await click('More ⋯');
+    assert.doesNotMatch(await p.innerText('#editor'), /Equipment profiles/i);
+    await click('Machine settings');
+    await field('machine').fill('Rack 3');
+    await click('Save settings');
+    assert.deepEqual(await ev(() => db.active.items), loggedItems);
+    assert.match(await p.innerText('.current'), /Rack 3/);
     await p.click('.undo-action');
     assert.equal(await ev(() => expanded), 'e1');
     assert.equal(await ev(() => db.timer), null);
@@ -234,12 +242,21 @@ const assert = require('node:assert/strict');
     await click('Workout');
     await click('Start workout');
     await click('Exercise history');
+    assert.match(await p.innerText('#editor'), /Rack 3/);
     await click('Close');
     await click('Discard workout');
     await answer();
     await p.waitForSelector('.routine');
     await sync();
     assert.equal(row.data.workouts.length, 2);
+    // A previous app version stored a second machine as a linked exercise.
+    row.data.exercises.push({
+      ...row.data.exercises[0],
+      id: 'gym-b',
+      name: 'Pull ups · Gym B',
+      machine: 'Rack 5',
+      profileOf: 'e0',
+    });
     const dataBefore = JSON.stringify(row);
     for (const value of [null, '{invalid']) {
       await ev(() => localStorage.removeItem(KEY));
@@ -251,6 +268,8 @@ const assert = require('node:assert/strict');
       await p.getByRole('button', { name: /Restore cloud/ }).click();
       await sync();
       assert.equal(await ev(() => db.workouts.length), 2);
+      assert.equal(await ev(() => 'profileOf' in ex('gym-b')), false);
+      assert.equal(JSON.stringify(row), dataBefore);
     }
     await click('Settings');
     await p.click('#settings-backups summary');
@@ -259,13 +278,18 @@ const assert = require('node:assert/strict');
     await click('Close');
     await p.click('#settings-library summary');
     await p.locator('#settings-library .list-item').first().click();
-    await click('+ Equipment profile');
-    await field('name').fill('Pull ups · Gym B');
-    await field('machine').fill('Rack 3');
-    await click('Create exercise');
-    assert.equal(await ev(() => db.exercises.at(-1).profileOf), 'e0');
+    assert.doesNotMatch(await p.innerText('#editor'), /Equipment profile/i);
+    assert.equal(await field('machine').inputValue(), 'Rack 3');
+    await click('Close');
+    await p.locator('#settings-library .list-item').filter({ hasText: 'Gym B' }).click();
+    assert.equal(await field('machine').inputValue(), 'Rack 5');
+    await field('machine').fill('Rack 6');
+    await click('Save exercise');
+    assert.equal(await ev(() => ex('e0').machine), 'Rack 3');
     assert.ok(await ev(() => validBackup(db)));
     await sync();
+    assert.equal(row.data.exercises.at(-1).machine, 'Rack 6');
+    assert.ok(!('profileOf' in row.data.exercises.at(-1)));
     const second = await b.newPage({ serviceWorkers: 'block' });
     await second.route('https://test.supabase.co/**', cloud);
     await second.route(site + '**', serve);
@@ -419,7 +443,7 @@ const assert = require('node:assert/strict');
     await p.locator('.calendar').waitFor();
     assert.deepEqual(errors, []);
     console.log(
-      'Routine plans, supersets, undo, timers, equipment, recovery, reporting and history passed.'
+      'Routine plans, supersets, undo, timers, machine settings, recovery, reporting and history passed.'
     );
   } finally {
     await b.close();

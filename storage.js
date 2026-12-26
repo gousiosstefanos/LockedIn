@@ -49,6 +49,11 @@ const initial = () => ({
   active: null,
   timer: null,
 });
+// Former equipment profiles already have their own IDs, settings and workout history.
+function removeLegacyProfileLinks(log) {
+  if (!Array.isArray(log?.exercises)) return;
+  for (const exercise of log.exercises) delete exercise?.profileOf;
+}
 let storageProblem = '',
   db;
 try {
@@ -57,6 +62,7 @@ try {
   else {
     db = JSON.parse(raw);
     if (!validBackup(db)) throw Error('Invalid local log');
+    removeLegacyProfileLinks(db);
   }
 } catch {
   storageProblem = 'unreadable';

@@ -232,25 +232,22 @@ function muscleOptions(current) {
   );
 }
 
-function exerciseEditor(i = -1, addToSession = false, profile = -1) {
-  const source = db.exercises[profile];
-  const e = db.exercises[i] ||
-    (source ? { ...source, name: source.name + ' · ', machine: '', id: undefined } : null) || {
-      name: '',
-      muscle: '',
-      kind: 'weight',
-      category: 'both',
-      sets: 3,
-      min: 8,
-      max: 12,
-      rest: 120,
-      increment: 2.5,
-    };
+function exerciseEditor(i = -1, addToSession = false) {
+  const e = db.exercises[i] || {
+    name: '',
+    muscle: '',
+    kind: 'weight',
+    category: 'both',
+    sets: 3,
+    min: 8,
+    max: 12,
+    rest: 120,
+    increment: 2.5,
+  };
   openEditor(
     i === -1 ? 'Create exercise' : 'Edit exercise',
-    `<form onsubmit="saveExercise(event,${i},${addToSession},${profile})">
-    ${source ? '<p class="notice">New profile for ' + esc(source.name) + '. Give it a distinct name, then select it with Swap or add it to a routine.</p>' : ''}
- <label>Name<input name="name" value="${esc(e.name)}" required maxlength="100"></label>
+    `<form onsubmit="saveExercise(event,${i},${addToSession})">
+    <label>Name<input name="name" value="${esc(e.name)}" required maxlength="100"></label>
     <label>Primary muscle<select name="muscle" required>
       <option value="" disabled ${e.muscle ? '' : 'selected'}>Select muscle group</option>
       ${muscleOptions(e.muscle)}
@@ -264,7 +261,7 @@ function exerciseEditor(i = -1, addToSession = false, profile = -1) {
       <small id="secondary-hint">Choose up to 3. Each counts as half a set when estimates are enabled.</small>
     </div>
     ${
-      i < 0 && !source
+      i < 0
         ? `<label>Load type<select name="kind" onchange="changeLoadType(this)"><option value="weight">External weight</option>
       <option value="bodyweight">Bodyweight + added kg</option><option value="timed">Timed exercise</option></select></label>`
         : ''
@@ -273,7 +270,6 @@ function exerciseEditor(i = -1, addToSession = false, profile = -1) {
       <input name="bodyPercent" type="number" min="1" max="100" step="any" required value="${bodyPercent(e)}" ${e.kind === 'bodyweight' ? '' : 'disabled'}>
       <small>Use 100 for pull-ups. For push-ups, enter the share you lift. Applies to all sessions.</small></label>
     <label>Machine settings<input name="machine" placeholder="Gym, seat, pin or handle" maxlength="160" value="${esc(e.machine)}"></label>
- ${i >= 0 ? `<button type="button" class="full" onclick="exerciseEditor(-1,false,${i})">+ Equipment profile</button><small>Save a named variant for another gym or machine with separate records and settings.</small>` : ''}
  <label>Workout category<select name="category" onchange="updateMemberships(this)">${categoryOptions(category(e))}</select></label>
     <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
       <label><span class="min-label">${e.kind === 'timed' ? 'Min seconds' : 'Min reps'}</span><input name="min" type="number" min="1" required value="${e.min}"></label>
@@ -357,7 +353,7 @@ function changeLoadType(input) {
   f.elements.min.value = timed ? 30 : 8;
   f.elements.max.value = timed ? 60 : 12;
 }
-function saveExercise(event, i, addToSession = false, profile = -1) {
+function saveExercise(event, i, addToSession = false) {
   event.preventDefault();
   const f = new FormData(event.target);
   const name = f.get('name').trim(),
@@ -369,13 +365,7 @@ function saveExercise(event, i, addToSession = false, profile = -1) {
     return showNotice('Check exercise details', 'Enter a positive increment.');
   if (+f.get('min') > +f.get('max'))
     return showNotice('Check exercise details', 'Minimum reps cannot exceed maximum reps.');
-  const source = db.exercises[profile],
-    e = db.exercises[i] || { id: uid(), kind: source?.kind || f.get('kind') };
-  if (source) {
-    if (db.exercises.some((x) => !x.deleted && x.name.toLowerCase() === name.toLowerCase()))
-      return showNotice('Name your equipment', 'Choose a different name for this machine or gym.');
-    e.profileOf = source.profileOf || source.id;
-  }
+  const e = db.exercises[i] || { id: uid(), kind: f.get('kind') };
   if (
     addToSession &&
     !allowed({ id: e.id, category: f.get('category'), muscle }, workoutType(db.active))

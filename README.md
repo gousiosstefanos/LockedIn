@@ -39,13 +39,13 @@ Before the first invitation, verify these settings in the production project.
 
 Use a separate browser profile for each person. Signing out leaves a cached copy of the training log on the device. For expired or interrupted invitations, check the account in Supabase Authentication → Users before retrying. The tool never resets an existing account's password.
 
-## Routines and equipment
+## Routines and machine settings
 
 The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Open **Edit → Plan & superset** under a selected exercise. Enable customization to change the number and types of sets, target range, rest duration and increment for just that routine. A planned warm-up uses one of the specified set slots. Reorder exercises before pairing each partner with the previous exercise. During a workout, **More** also lets you create or break a superset. Rest starts after the last available partner in the round.
 
 In **Settings → Exercise library**, choose a timed exercise for holds or intervals. Enter whole seconds or start the stopwatch and tap **Stop & complete**. Timed exercises have longest-set and total-time records. They count toward working sets but contribute no kilograms.
 
-Open a library exercise and choose **+ Equipment profile** to create a named variant with its own settings and records. Select it in a routine or use **More → Equipment profiles** to switch in a session. Switching replaces the current exercise, so do it before logging sets. You can edit seat and pin notes from the same menu.
+Save details like seat height, pin position or handle choice in **Settings → Exercise library → select an exercise → Machine settings**. During a workout, expand the exercise and tap **More → Machine settings** to update the reminder for future sessions. To track different machines separately, create a regular exercise for each one and give them distinct names.
 
 The sign-in screen can request recovery email through Supabase. Email delivery and an allowed return URL are needed for **Forgot password?**. Manual invitation links still work independently.
 

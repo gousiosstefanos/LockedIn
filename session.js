@@ -9,21 +9,6 @@ function previousPlan(id, w) {
       .find((x) => x.routineId === w.routineId && before(x, w) && rows(x, id).length) || recent
   );
 }
-function equipmentChooser(index) {
-  const e = ex(db.active.items[index].id),
-    family = e.profileOf || e.id;
-  const options = available(db.active).filter((x) => (x.profileOf || x.id) === family);
-  openEditor(
-    'Equipment profiles',
-    '<p>Each machine has separate records and settings.</p>' +
-      joinHTML(
-        options,
-        (item) =>
-          `<button class="list-item" onclick="chooseExercise('${item.id}',${index})">${esc(item.name)}<small>${esc(item.machine)}</small></button>`
-      ) +
-      `<button class="full spaced" onclick="editMachine(${index})">Edit machine settings</button>`
-  );
-}
 function editMachine(index) {
   const e = ex(db.active.items[index].id);
   openEditor(

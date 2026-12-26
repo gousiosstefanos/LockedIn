@@ -104,7 +104,6 @@ function validBackup(d) {
           optional(e.goal, validGoal) &&
           optional(e.bodyPercent, (n) => positive(n) && n <= 100) &&
           optional(e.machine, (x) => typeof x === 'string') &&
-          optional(e.profileOf, (id) => ids.has(id)) &&
           optional(
             e.secondary,
             (list) =>

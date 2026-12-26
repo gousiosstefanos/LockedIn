@@ -140,15 +140,23 @@ async function run(browser) {
   await page.waitForFunction(() =>
     document.querySelector('#sync-status').textContent.includes('Synced')
   );
-  // Preserve the original data shape for a pre-upgrade restore and sync check.
+  // Restore a former profile as a standalone exercise, retaining its original ID.
   const legacy = structuredClone(row.data);
+  legacy.exercises.push({
+    ...legacy.exercises[7],
+    id: 'gym-b',
+    name: 'Leg press · Gym B',
+    machine: 'Seat 4',
+    goal: { kg: 55, reps: 12 },
+  });
+  legacy.routines[1].ids[0] = 'gym-b';
   legacy.workouts.push({
     id: 'before',
     name: 'Old lower day',
     date: '2025-01-02',
     started: 100,
     duration: 600,
-    items: [{ id: 'e7', note: 'Original', sets: [{ kg: '40', reps: '12', done: true }] }],
+    items: [{ id: 'gym-b', note: 'Original', sets: [{ kg: '40', reps: '12', done: true }] }],
   });
   const trackSounds = () =>
     page.evaluate(() => {
@@ -762,16 +770,23 @@ async function run(browser) {
   await respond('Restore backup');
   await page.waitForFunction(() => document.querySelector('[type=file]').files.length === 0);
   assert.deepEqual(await data(), backup);
+  const linkedBackup = structuredClone(legacy);
+  linkedBackup.exercises.at(-1).profileOf = 'e7';
   await page.locator('[type=file]').setInputFiles({
     name: 'legacy.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(legacy)),
+    buffer: Buffer.from(JSON.stringify(linkedBackup)),
   });
   await respond('Restore backup');
   await page.waitForFunction(() => document.querySelector('[type=file]').files.length === 0);
   assert.deepEqual(await data(), legacy);
+  assert.equal(
+    await page.evaluate(() => recordHistory(db.workouts).highs.get('gym-b').weight.value),
+    40
+  );
   await click('Workout');
   await page.locator('.routine:has-text("Lower body") button').click();
+  assert.match(await page.innerText('.current'), /Seat 4/);
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '40');
   await click('Complete set 1');
   assert.ok(await page.locator('#timer').isVisible());

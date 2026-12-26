@@ -110,6 +110,7 @@ function backupPreview(d) {
 }
 function persistRestored(d) {
   const restored = structuredClone(d);
+  removeLegacyProfileLinks(restored);
   restored.timer = null;
   for (const item of restored.active?.items || []) for (const s of item.sets) delete s.clock;
   try {
