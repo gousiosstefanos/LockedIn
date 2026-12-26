@@ -84,9 +84,9 @@ const server = http.createServer((req, res) => {
     await p.click('#notice button[value=accept]');
     await p.waitForSelector('.summary');
     await click('Settings');
-    const { trigger, menu } = require('./picker.cjs')(p);
-    await trigger('Default rest duration').tap();
-    await menu.getByText('Cancel').tap();
+    const { open, menu } = require('./picker.cjs')(p);
+    await open('Default rest duration');
+    await p.touchscreen.tap(2, 2);
     assert.ok(await menu.isHidden());
     await p.click('#settings-backups summary');
     await p.waitForFunction(async () => (await copiesFor(archiveOwner())).length > 0);

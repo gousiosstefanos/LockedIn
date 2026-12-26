@@ -163,7 +163,7 @@ async function run(browser) {
     });
   await trackSounds();
   await click('Settings');
-  const { menu, trigger, option, pick } = require('./picker.cjs')(page);
+  const { menu, trigger, option, open, pick } = require('./picker.cjs')(page);
   const defaultRest = trigger('Default rest duration');
   assert.equal(await defaultRest.innerText(), '2:00');
   await pick('Default rest duration', 'Custom\u2026');
@@ -219,8 +219,12 @@ async function run(browser) {
   const touch = await page.context().newCDPSession(page);
   await click('Create exercise');
   assert.equal(await primary.getAttribute('aria-invalid'), 'true');
-  await primary.tap();
-  await menu.getByRole('button', { name: 'Cancel' }).tap();
+  const dropdown = await open('Primary muscle');
+  const anchor = await primary.boundingBox();
+  assert.ok(dropdown.y > anchor.y + anchor.height);
+  assert.equal(dropdown.width, anchor.width);
+  await page.touchscreen.tap(2, 2);
+  assert.ok(await menu.isHidden());
   assert.equal(await primaryMuscle.inputValue(), '');
   assert.equal(await field('name').inputValue(), 'Wrist curl');
   for (const muscle of ['Abs', 'Back', 'Abs', 'Forearms']) {
@@ -231,6 +235,17 @@ async function run(browser) {
   }
   await primary.press('Enter');
   assert.equal(await option('Forearms').getAttribute('aria-pressed'), 'true');
+  const portrait = page.viewportSize();
+  await page.setViewportSize({ width: 680, height: 320 });
+  await page.waitForFunction(() => {
+    const field = document.querySelector('.picker-trigger[aria-expanded=true]').getBoundingClientRect();
+    const list = document.querySelector('#choice-picker').getBoundingClientRect();
+    return list.top >= 0 && list.bottom < field.top && field.top - list.bottom <= 8;
+  });
+  const flipped = await menu.boundingBox();
+  const selected = await option('Forearms').boundingBox();
+  assert.ok(selected.y >= flipped.y && selected.y + selected.height <= flipped.y + flipped.height);
+  await page.setViewportSize(portrait);
   await page.keyboard.press('Home');
   assert.ok(await option('Abs').evaluate((el) => el === document.activeElement));
   await page.keyboard.press('Escape');

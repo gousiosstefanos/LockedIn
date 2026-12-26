@@ -1,7 +1,7 @@
 'use strict';
 
 // Use the original select for form values, constraints and existing change handlers.
-// Only the button and the shared dialog are interactive.
+// The shared dropdown uses the top layer so it can extend beyond a scrolling form.
 const pickerDialog = document.querySelector('#choice-picker');
 const pickerList = pickerDialog.querySelector('.picker-list');
 const pickerButtons = new WeakMap();
@@ -47,13 +47,49 @@ function setupPickers(root) {
   }
 }
 
+function positionPicker() {
+  const trigger = pickerButtons.get(pickerSource);
+  if (!trigger?.isConnected) return closePicker();
+  const rect = trigger.getBoundingClientRect();
+  // The keyboard can change the visible area while the picker is opening.
+  const view = window.visualViewport;
+  const styles = getComputedStyle(pickerDialog);
+  const edge = (side) => Math.max(8, parseFloat(styles.getPropertyValue('--safe-' + side)) || 0);
+  const left = (view?.offsetLeft || 0) + edge('left');
+  const right = (view?.offsetLeft || 0) + (view?.width || innerWidth) - edge('right');
+  const top = (view?.offsetTop || 0) + edge('top');
+  const bottom = (view?.offsetTop || 0) + (view?.height || innerHeight) - edge('bottom');
+  const gap = 6;
+  const below = bottom - rect.bottom - gap;
+  const above = rect.top - gap - top;
+  const width = Math.min(Math.max(rect.width, 210), right - left);
+  const style = pickerDialog.style;
+  style.width = width + 'px';
+  style.left = Math.max(left, Math.min(rect.left, right - width)) + 'px';
+  style.maxHeight = '';
+  const height = pickerDialog.offsetHeight;
+  const flip = below < height && above > below;
+  const available = Math.min(height, flip ? above : below, bottom - top);
+  style.maxHeight = available + 'px';
+  const y = flip ? rect.top - gap - available : rect.bottom + gap;
+  style.top = Math.max(top, Math.min(y, bottom - available)) + 'px';
+
+  // Keep the focused choice in view after rotation without scrolling the form.
+  const row = pickerList.querySelector(':focus');
+  if (row) {
+    const rowsAbove = Math.floor(pickerDialog.clientHeight / row.offsetHeight / 2);
+    pickerDialog.scrollTop =
+      row.offsetTop - pickerList.firstElementChild.offsetTop - rowsAbove * row.offsetHeight;
+  }
+}
+
 function openPicker(field) {
   if (pickerDialog.open || field.matches(':disabled')) return;
   const trigger = pickerButtons.get(field);
   const owner = trigger.closest('dialog, main');
   pickerSource = field;
   trigger.setAttribute('aria-expanded', 'true');
-  pickerDialog.querySelector('h2').textContent = trigger.dataset.title;
+  pickerDialog.setAttribute('aria-label', trigger.dataset.title);
   for (const option of field.options) {
     if (option.hidden || (option.disabled && !option.value)) continue;
     const row = document.createElement('button');
@@ -85,20 +121,25 @@ function openPicker(field) {
   const current =
     pickerList.querySelector('[aria-pressed=true]:enabled') || pickerList.querySelector(':enabled');
   current?.focus({ preventScroll: true });
-  current?.scrollIntoView({ block: 'nearest' });
+  positionPicker();
+  window.addEventListener('resize', positionPicker);
+  window.visualViewport?.addEventListener('resize', positionPicker);
+  window.visualViewport?.addEventListener('scroll', positionPicker);
 }
 
 function closePicker() {
   if (!pickerSource) return;
   const trigger = pickerButtons.get(pickerSource);
   pickerSource = null;
+  window.removeEventListener('resize', positionPicker);
+  window.visualViewport?.removeEventListener('resize', positionPicker);
+  window.visualViewport?.removeEventListener('scroll', positionPicker);
   trigger.setAttribute('aria-expanded', 'false');
   pickerDialog.close();
   pickerList.replaceChildren();
   trigger.focus({ preventScroll: true });
 }
 
-pickerDialog.querySelector('.picker-cancel').onclick = closePicker;
 pickerDialog.oncancel = (event) => {
   event.preventDefault();
   closePicker();
