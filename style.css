@@ -144,9 +144,16 @@ button {
 select {
   -webkit-tap-highlight-color: transparent;
 }
-select:focus,
-select:active {
+select:not([data-touch-picker]):is(:focus, :active) {
   border-color: var(--lime);
+}
+/* Keep the touch highlight outside the field that iOS snapshots for its menu. */
+select[data-touch-picker='choosing']:is(:focus, :active) {
+  outline: 1px solid var(--lime);
+  outline-offset: 1px;
+}
+select[data-touch-picker='chosen'] {
+  outline: none;
 }
 button:active {
   filter: brightness(1.25);

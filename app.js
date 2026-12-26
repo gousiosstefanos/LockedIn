@@ -13,13 +13,33 @@ document.addEventListener(
 document.addEventListener(
   'pointerdown',
   (event) => {
+    if (!event.isPrimary) return;
+    const field = event.target;
+    if (field instanceof HTMLSelectElement && event.pointerType === 'touch') {
+      field.dataset.touchPicker = 'choosing';
+    }
     const active = document.activeElement;
-    if (event.isPrimary && active instanceof HTMLSelectElement && !active.contains(event.target)) {
+    if (active instanceof HTMLSelectElement && !active.contains(field)) {
       active.blur();
     }
   },
   true
 );
+
+// The native menu may keep focus during dismissal. Clear the visual cue at
+// the first selection event, before even a change handler that resets the value.
+function finishTouchSelection({ target }) {
+  if (target instanceof HTMLSelectElement && target.dataset.touchPicker === 'choosing') {
+    target.dataset.touchPicker = 'chosen';
+  }
+}
+function resetTouchSelection({ target }) {
+  if (target instanceof HTMLSelectElement) delete target.dataset.touchPicker;
+}
+document.addEventListener('input', finishTouchSelection, true);
+document.addEventListener('change', finishTouchSelection, true);
+document.addEventListener('blur', resetTouchSelection, true);
+document.addEventListener('keydown', resetTouchSelection, true);
 
 document.addEventListener('focusin', ({ target }) => {
   if (

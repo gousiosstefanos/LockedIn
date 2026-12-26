@@ -214,7 +214,31 @@ async function run(browser) {
   assert.equal(await primaryMuscle.inputValue(), '');
   assert.ok(await primaryMuscle.evaluate((el) => el.validity.valueMissing));
   await field('name').fill('Wrist curl');
-  await primaryMuscle.selectOption('Forearms');
+  // Check the paint state inside the selection event, before blur or any rerender.
+  async function checkTouchChoice(field, choice) {
+    const idle = await field.evaluate((el) => getComputedStyle(el).borderTopColor);
+    await field.tap();
+    await field.focus();
+    await field.evaluate((el) => {
+      if (getComputedStyle(el).outlineStyle !== 'solid') throw Error('Missing touch highlight');
+      el.addEventListener(
+        'input',
+        () => {
+          const style = getComputedStyle(el);
+          el.dataset.atSelection = [style.borderTopColor, style.outlineStyle].join('/');
+        },
+        { once: true }
+      );
+    });
+    await field.selectOption(choice);
+    assert.equal(await field.getAttribute('data-at-selection'), idle + '/none');
+  }
+  await checkTouchChoice(primaryMuscle, 'Abs');
+  await checkTouchChoice(primaryMuscle, 'Forearms');
+  await primaryMuscle.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  assert.ok(await primaryMuscle.evaluate((el) => el.matches(':focus-visible')));
+  assert.equal(await primaryMuscle.evaluate((el) => getComputedStyle(el).outlineStyle), 'solid');
   const secondary = page.locator('#add-secondary');
   assert.ok(await secondary.isVisible());
   const touch = await page.context().newCDPSession(page);
@@ -231,7 +255,7 @@ async function run(browser) {
   assert.equal(heldFocus, false, 'Dropdown focus should clear before the tap ends');
   assert.ok(await secondary.locator('[value="Forearms"]').isDisabled());
   assert.equal(await field('share').count(), 0);
-  await secondary.selectOption('Biceps');
+  await checkTouchChoice(secondary, 'Biceps');
   assert.ok(await secondary.locator('[value="Biceps"]').isDisabled());
   await secondary.selectOption('Traps');
   await secondary.selectOption('Core');
