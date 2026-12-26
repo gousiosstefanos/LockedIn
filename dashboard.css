@@ -97,9 +97,6 @@ nav button {
   touch-action: none;
   cursor: grab;
   color: var(--muted);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
   scroll-margin-bottom: 125px;
 }
 .routine-grip svg {
@@ -296,7 +293,6 @@ nav button {
   display: block;
   cursor: crosshair;
   touch-action: pan-y;
-  user-select: none;
   margin: 8px 0;
 }
 .chart-value {

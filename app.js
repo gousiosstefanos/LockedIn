@@ -9,6 +9,15 @@ document.addEventListener(
   { passive: false }
 );
 
+// Some mobile browsers also fire a context menu on a long press, even on links and images.
+document.addEventListener('contextmenu', (event) => {
+  const held =
+    event.pointerType === 'touch' ||
+    event.pointerType === 'pen' ||
+    event.sourceCapabilities?.firesTouchEvents;
+  if (held && !event.target.matches(':read-write')) event.preventDefault();
+});
+
 document.addEventListener('focusin', ({ target }) => {
   if (
     target.type !== 'text' ||

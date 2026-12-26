@@ -85,6 +85,17 @@ async function run(browser) {
     ]);
   };
   const field = (name) => page.locator('dialog [name="' + name + '"]');
+  async function checkLongPress(locator, editable) {
+    const result = await locator.evaluate((el) => {
+      const event = new PointerEvent('contextmenu', {
+        pointerType: 'touch',
+        bubbles: true,
+        cancelable: true,
+      });
+      return [getComputedStyle(el).userSelect, el.dispatchEvent(event)];
+    });
+    assert.deepEqual(result, [editable ? 'text' : 'none', editable]);
+  }
   const data = () => page.evaluate(() => JSON.parse(localStorage.getItem('lockedin-v1')));
   const assertFit = async () =>
     assert.ok(
@@ -122,10 +133,15 @@ async function run(browser) {
   await click('Continue');
   await page.getByText('Invitation unavailable').waitFor();
   await click('Return to LockedIn');
+  await checkLongPress(page.locator('[name=password]'), true);
   await page.locator('[name=email]').fill('demo@example.org');
   await page.locator('[name=password]').fill('mock');
   await click('Sign in');
   await page.getByText('Ready to train?').waitFor();
+  await checkLongPress(page.locator('header img'), false);
+  await checkLongPress(page.locator('.routine a').first(), false);
+  await page.locator('#app h1').dblclick({ position: { x: 16, y: 16 } });
+  assert.equal(await page.evaluate(() => getSelection().toString()), '');
   assert.deepEqual(
     await page.evaluate(() => [
       friendlyDate('2026-01-01', '2026-01-01'),
@@ -253,6 +269,8 @@ async function run(browser) {
   assert.equal(await primaryMuscle.inputValue(), '');
   assert.ok(await primaryMuscle.evaluate((el) => el.validity.valueMissing));
   await field('name').fill('Wrist curl');
+  await checkLongPress(page.locator('#editor-title'), false);
+  await checkLongPress(field('name'), true);
   const primary = trigger('Primary muscle');
   const touch = await page.context().newCDPSession(page);
   await click('Create exercise');
@@ -549,6 +567,7 @@ async function run(browser) {
   await page.locator('#timer.extra').waitFor();
   await page.setViewportSize({ width: 430, height: 760 });
   const weight = page.getByLabel('Set 2 weight');
+  await checkLongPress(weight, true);
   await weight.fill('6,25');
   await weight.blur();
   await weight.tap({ position: { x: 4, y: 20 } });
@@ -579,8 +598,12 @@ async function run(browser) {
   );
   await page.getByLabel('Set 3 weight').fill('7.5');
   await click('Notes');
-  await page.locator('textarea').fill('test note');
-  await page.locator('textarea').blur();
+  const notes = page.locator('textarea');
+  await checkLongPress(notes, true);
+  await notes.fill('test note');
+  await notes.press('ControlOrMeta+a');
+  assert.deepEqual(await notes.evaluate((el) => [el.selectionStart, el.selectionEnd]), [0, 9]);
+  await notes.blur();
   for (const width of [320, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 812 });
     await assertFit();

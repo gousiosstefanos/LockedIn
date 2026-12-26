@@ -26,6 +26,19 @@ html {
   box-sizing: border-box;
   touch-action: pan-y;
   scrollbar-width: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Keep native selection, caret placement and paste inside editable fields. */
+:read-write {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+a,
+img {
+  -webkit-user-drag: none;
 }
 [hidden] {
   display: none !important;
