@@ -74,36 +74,70 @@ const assert = require('node:assert/strict');
     await sync();
     await p.locator('.routine a').first().click();
     await click('Edit routine');
-    const plans = p.locator('.routine-order .plan');
-    const customize = plans.first().getByRole('switch', { name: 'Customize exercise', exact: true });
-    const superset = plans.nth(1).getByRole('switch', { name: 'Superset with Pull ups', exact: true });
-    assert.ok(await plans.first().locator('[name=link]').isHidden());
-    assert.ok(await plans.first().getByText('Only applies to this routine').isVisible());
-    assert.ok(await field('sets').isHidden());
-    await customize.check();
+    const optionsFor = (name) => click('Options for ' + name);
+    const plan = p.locator('.routine-order .plan');
+    const summaries = p.locator('.routine-order .plan-summary:visible');
+    assert.equal(await plan.count(), 0);
+    assert.equal(await summaries.count(), 0);
+    await optionsFor('Pull ups');
+    await click('Customize exercise');
+    assert.ok(await plan.getByText('Only applies to this routine').isVisible());
     await field('sets').fill('2');
-    await plans.nth(0).locator('.picker-trigger').first().tap();
-    await menu.getByText('Failure', { exact: true }).tap();
-    assert.equal(await plans.nth(0).locator('.picker-trigger').first().innerText(), 'Failure');
-    await plans.nth(0).locator('.picker-trigger').first().tap();
-    await menu.getByText('Normal', { exact: true }).tap();
+    await pick('Set 1', 'Failure');
+    assert.equal(await trigger('Set 1').innerText(), 'Failure');
+    await pick('Set 1', 'Normal');
     assert.equal(await field('rir').count(), 0);
     await field('increment').fill('1.5');
     await field('rest').fill('45');
-    await superset.check();
-    assert.ok(await plans.nth(1).locator('fieldset').isHidden());
+    await click('Done');
+    assert.equal(await plan.count(), 0);
+    assert.equal(await summaries.innerText(), '2 × 6 reps · 45s rest');
+    const reorderPullUps = p.getByRole('button', { name: 'Reorder Pull ups' });
+    await reorderPullUps.press('ArrowDown');
+    assert.match(
+      await p.locator('.routine-order').nth(1).locator('.plan-summary').innerText(),
+      /45s rest/
+    );
+    await reorderPullUps.press('ArrowUp');
+    await optionsFor('Seated rows');
+    await click('Superset with Pull ups');
+    assert.equal(await summaries.last().innerText(), 'Superset with Pull ups');
     await click('Save routine');
     assert.equal(await ev(() => db.routines[0].plans.e0.rest), 45);
     assert.equal(await ev(() => ex('e0').rest), 120);
     await p.locator('.routine a').first().click();
     await click('Edit routine');
-    assert.ok(await superset.isChecked());
-    assert.ok(await customize.isChecked());
+    assert.equal(await plan.count(), 0);
+    assert.deepEqual(await summaries.allInnerTexts(), [
+      '2 × 6 reps · 45s rest',
+      'Superset with Pull ups',
+    ]);
+    await optionsFor('Pull ups');
+    await click('Customize exercise');
     assert.equal(await field('rest').inputValue(), '45');
-    await customize.uncheck();
-    assert.ok(await field('sets').isHidden());
-    assert.ok(await superset.isChecked());
+    await field('rest').fill('75');
+    await click('+ Add exercises');
+    const choices = p.locator('.routine-chooser .list-item');
+    assert.equal(await choices.filter({ hasText: 'Machine leg press' }).count(), 0);
+    await choices.filter({ hasText: 'Hammer curls' }).tap();
+    await choices.filter({ hasText: 'Shoulder press' }).tap();
+    await click('Add selected (2)');
+    assert.deepEqual((await p.locator('.routine-name').allTextContents()).slice(-2), [
+      'Hammer curls',
+      'Shoulder press',
+    ]);
+    assert.equal(await field('rest').inputValue(), '75');
+    await click('Cancel');
+    assert.equal(await summaries.first().innerText(), '2 × 6 reps · 45s rest');
+    await optionsFor('Pull ups');
+    await click('Use exercise defaults');
+    assert.equal(await summaries.innerText(), 'Superset with Pull ups');
+    await optionsFor('Seated rows');
+    await click('Remove superset');
+    assert.equal(await summaries.count(), 0);
+    // Closing the routine without saving discards additions and plan changes.
     await click('Close');
+    assert.equal(await ev(() => db.routines[0].ids.length), 7);
     await click('Start workout');
     await p.click('#workout-info summary');
     const today = await ev(() => day());

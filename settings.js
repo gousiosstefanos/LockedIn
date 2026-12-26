@@ -34,14 +34,7 @@ function settings() {
   const keepOpen = (id) => (app.querySelector('#' + id)?.open ? 'open' : '');
   const durations = [...new Set([60, 90, 120, 150, 180, defaultRest()])].sort((a, b) => a - b);
   const library = db.exercises.filter((e) => !e.deleted);
-  const muscles = new Set(library.map((e) => e.muscle.trim()).filter(Boolean));
-  const filters = [
-    ['all', 'All muscles'],
-    ['upper', 'Upper body'],
-    ['lower', 'Lower body'],
-    ...[...muscles].sort((a, b) => a.localeCompare(b)).map((name) => ['muscle:' + name, name]),
-  ];
-  if (!filters.some(([value]) => value === libraryGroup)) libraryGroup = 'all';
+
   const routines = joinHTML(
     db.routines,
     (r, i) => `<button class="list-item" onclick="routineEditor(${i})">
@@ -88,15 +81,7 @@ function settings() {
     <section class="settings-group"><details id="settings-library" ${keepOpen('settings-library')}>
       <summary><h2>Exercise library</h2><small>${library.length}</small></summary>
       <button class="full" onclick="exerciseEditor()">+ Exercise</button>
-      <div class="library-filters">
-        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        <input type="search" aria-label="Search library" placeholder="Search by name" value="${esc(libraryQuery)}"
-          oninput="libraryQuery=this.value;filterLibrary()">
-        <label for="library-muscle" hidden>Filter by muscle</label>
-        <select id="library-muscle" onchange="libraryGroup=this.value;filterLibrary()">
-          ${joinHTML(filters, ([value, label]) => `<option value="${esc(value)}" ${value === libraryGroup ? 'selected' : ''}>${esc(label)}</option>`)}
-        </select>
-      </div>
+      ${libraryFilters(library, 'library', libraryQuery, libraryGroup)}
       <div class="choices">${joinHTML(db.exercises, (e, i) =>
         e.deleted
           ? ''
@@ -114,7 +99,7 @@ function settings() {
       <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
     </details></section>`;
   restPush.status();
-  filterLibrary();
+  setupLibraryFilters(app.querySelector('#settings-library'), db.exercises, true);
 }
 function setWorkoutSounds(enabled) {
   localStorage.setItem('lockedin-workout-sounds', enabled ? 'on' : 'off');
@@ -124,17 +109,43 @@ function setAlerts(enabled) {
   localStorage.setItem('lockedin-alerts', enabled ? 'on' : 'off');
   if (enabled) prepareSound();
 }
-function filterLibrary() {
-  const query = libraryQuery.trim().toLowerCase();
-  filterChoices(app.querySelector('#settings-library'), (button) => {
-    const e = db.exercises[button.value];
-    return (
-      e.name.toLowerCase().includes(query) &&
-      (libraryGroup.startsWith('muscle:')
-        ? libraryGroup === 'muscle:' + e.muscle.trim()
-        : allowed(e, libraryGroup))
-    );
-  });
+function libraryFilters(items, id, query = '', group = 'all') {
+  const muscles = new Set(items.map((e) => e.muscle.trim()).filter(Boolean));
+  const filters = [
+    ['all', 'All muscles'],
+    ['upper', 'Upper body'],
+    ['lower', 'Lower body'],
+    ...[...muscles].sort((a, b) => a.localeCompare(b)).map((name) => ['muscle:' + name, name]),
+  ];
+  return `<div class="library-filters">
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" aria-label="Search ${id}" placeholder="Search by name" value="${esc(query)}">
+    <label for="${id}-muscle" hidden>${id === 'library' ? 'Filter by muscle' : 'Filter exercises by muscle'}</label>
+    <select id="${id}-muscle">
+      ${joinHTML(filters, ([value, label]) => `<option value="${esc(value)}" ${value === group ? 'selected' : ''}>${esc(label)}</option>`)}
+    </select>
+  </div>`;
+}
+function setupLibraryFilters(container, items, remember = false) {
+  const search = container.querySelector('input[type=search]');
+  const select = container.querySelector('.library-filters select');
+  function filter() {
+    const query = search.value.trim().toLowerCase();
+    const group = select.value;
+    if (remember) {
+      libraryQuery = search.value;
+      libraryGroup = group;
+    }
+    filterChoices(container, (button) => {
+      const e = items[button.value];
+      return (
+        e.name.toLowerCase().includes(query) &&
+        (group.startsWith('muscle:') ? group === 'muscle:' + e.muscle.trim() : allowed(e, group))
+      );
+    });
+  }
+  search.oninput = select.onchange = filter;
+  filter();
 }
 function filterList(input) {
   const query = input.value.trim().toLowerCase();
@@ -153,50 +164,89 @@ function filterChoices(container, matchesFilter) {
 function routineEditor(i = -1) {
   const r = db.routines[i] || { name: '', ids: [] };
   const fixed = ['upper', 'lower'].includes(r.id);
-  const items = [...r.ids.map(ex), ...db.exercises.filter((e) => !r.ids.includes(e.id))].filter(
-    (e) => e && !e.deleted && allowed(e, r.id)
-  );
+  const library = db.exercises.filter((e) => !e.deleted && allowed(e, r.id));
   openEditor(
     i === -1 ? 'Create routine' : 'Edit routine',
     `<form novalidate onsubmit="saveRoutine(event,${i})">
     <label>Name<input name="name" required maxlength="80" placeholder="Upper A" value="${esc(r.name)}"></label>
-    <p class="muted">Check exercises to include. Use the arrows to set their order.</p>
-    <div class="routine-list">${
-      joinHTML(
-        items,
-        (
-          e
-        ) => `<div class="between routine-order" data-types="${esc(JSON.stringify(r.plans?.[e.id]?.types || []))}">
-      <label class="check"><input type="checkbox" name="exercise" value="${e.id}" ${r.ids.includes(e.id) ? 'checked' : ''}
-        onchange="selectRoutineItem(this)">${esc(e.name)}</label>
-      <div class="order-controls">
-        <button type="button" aria-label="Move up" onclick="reorderRoutine(this,-1)">↑</button>
-        <button type="button" aria-label="Move down" onclick="reorderRoutine(this,1)">↓</button>
-      </div>${routinePlanFields(e, r)}</div>`
-      ) || '<p>Create an exercise in the library first.</p>'
-    }
-    </div>
+    <p class="muted routine-hint">Drag the handles to reorder. Tap ⋯ for options.</p>
+    <div class="routine-list"></div>
+    <button class="full routine-add" type="button">+ Add exercises</button>
     <div class="dialog-actions"><button class="primary full">Save routine</button>
       ${i >= 0 && !fixed ? `<button type="button" class="danger plain full" onclick="deleteRoutine(${i})">Delete routine</button>` : ''}
     </div></form>`
   );
-  setupPlans(r.groups);
+  const list = dialog.querySelector('.routine-list');
+  for (const id of r.ids) {
+    const exercise = ex(id);
+    if (library.includes(exercise)) appendRoutineExercise(list, exercise, r.plans?.[id]);
+  }
+  updateSupersetOptions(r.groups);
+  setupRoutineDrag(list);
+  dialog.querySelector('.routine-add').onclick = () => chooseRoutineExercises(list, library);
 }
-function selectRoutineItem(input) {
-  const row = input.closest('.routine-order'),
-    list = row.parentElement;
-  row.querySelector('fieldset').disabled =
-    !input.checked || !row.querySelector('[name=override]').checked;
-  const firstUnchecked = [...list.children].find((x) => x !== row && !x.querySelector('input').checked);
-  list.insertBefore(row, firstUnchecked || null);
-  updateSupersetOptions();
-}
-function reorderRoutine(button, direction) {
-  const row = button.closest('.routine-order');
-  if (direction < 0) row.previousElementSibling?.before(row);
-  else if (row.nextElementSibling?.querySelector('input').checked) row.nextElementSibling.after(row);
-  updateSupersetOptions();
-  row.scrollIntoView({ block: 'nearest' });
+
+function chooseRoutineExercises(list, library) {
+  const included = new Set([...list.children].map((row) => routineDrafts.get(row).exercise));
+  const available = library.filter((e) => !included.has(e));
+  if (!available.length) {
+    return showNotice(
+      'Add exercises',
+      library.length
+        ? 'This routine already includes all available exercises.'
+        : 'Create an exercise in the library first.'
+    );
+  }
+  // Keep the original form, including unsaved edits, while the picker occupies the editor.
+  const previous = [...dialog.children];
+  const scroll = dialog.scrollTop;
+  const selected = new Set();
+  openEditor(
+    'Add exercises',
+    `<div class="routine-chooser">
+    ${libraryFilters(available, 'exercises')}
+    <div class="choices">${joinHTML(
+      available,
+      (e, i) => `
+      <button class="list-item" value="${i}" aria-pressed="false">
+        <span>${esc(e.name)}<small>${esc(e.muscle)}</small></span><span class="choice-number" aria-hidden="true"></span>
+      </button>`
+    )}
+      <p hidden class="muted" role="status">No matching exercises.</p>
+    </div>
+    <div class="dialog-actions"><button class="primary full" disabled>Add selected</button></div>
+  </div>`
+  );
+  const chooser = dialog.querySelector('.routine-chooser');
+  setupLibraryFilters(chooser, available);
+  const add = chooser.querySelector('.primary');
+  function back(event) {
+    event.preventDefault();
+    dialog.oncancel = null;
+    dialog.replaceChildren(...previous);
+    dialog.scrollTop = scroll;
+    dialog.querySelector('.routine-add').focus({ preventScroll: true });
+  }
+  const close = dialog.querySelector('[aria-label="Close"]');
+  close.onclick = dialog.oncancel = back;
+  close.focus({ preventScroll: true });
+  chooser.querySelector('.choices').onclick = (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (!selected.delete(button)) selected.add(button);
+    button.setAttribute('aria-pressed', String(selected.has(button)));
+    button.querySelector('.choice-number').textContent = '';
+    let n = 0;
+    for (const item of selected) item.querySelector('.choice-number').textContent = ++n;
+    add.disabled = !n;
+    add.textContent = n ? `Add selected (${n})` : 'Add selected';
+  };
+  add.onclick = (event) => {
+    back(event);
+    for (const item of selected) appendRoutineExercise(list, available[item.value]);
+    updateSupersetOptions();
+    dialog.scrollTop = dialog.scrollHeight;
+  };
 }
 function saveRoutine(event, i) {
   event.preventDefault();

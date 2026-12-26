@@ -5,7 +5,7 @@
 const pickerDialog = document.querySelector('#choice-picker');
 const pickerList = pickerDialog.querySelector('.picker-list');
 const pickerButtons = new WeakMap();
-let pickerSource = null;
+let pickerTrigger = null;
 
 function syncPicker(field) {
   const button = pickerButtons.get(field);
@@ -48,7 +48,7 @@ function setupPickers(root) {
 }
 
 function positionPicker() {
-  const trigger = pickerButtons.get(pickerSource);
+  const trigger = pickerTrigger;
   if (!trigger?.isConnected) return closePicker();
   const rect = trigger.getBoundingClientRect();
   // The keyboard can change the visible area while the picker is opening.
@@ -62,10 +62,12 @@ function positionPicker() {
   const gap = 6;
   const below = bottom - rect.bottom - gap;
   const above = rect.top - gap - top;
-  const width = Math.min(Math.max(rect.width, 210), right - left);
+  const alignEnd = trigger.dataset.align === 'end';
+  const width = Math.min(Math.max(rect.width, alignEnd ? 248 : 210), right - left);
+  const x = alignEnd ? rect.right - width : rect.left;
   const style = pickerDialog.style;
   style.width = width + 'px';
-  style.left = Math.max(left, Math.min(rect.left, right - width)) + 'px';
+  style.left = Math.max(left, Math.min(x, right - width)) + 'px';
   style.maxHeight = '';
   const height = pickerDialog.offsetHeight;
   const flip = below < height && above > below;
@@ -84,36 +86,45 @@ function positionPicker() {
 }
 
 function openPicker(field) {
-  if (pickerDialog.open || field.matches(':disabled')) return;
+  if (field.matches(':disabled')) return;
   const trigger = pickerButtons.get(field);
   const owner = trigger.closest('dialog, main');
-  pickerSource = field;
+  const options = [...field.options].filter((o) => !o.hidden && !(o.disabled && !o.value));
+  showPickerChoices(trigger, options, (option) => {
+    if (option.selected || !field.isConnected) return;
+    field.selectedIndex = option.index;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    // Some selections reset to a placeholder or replace the entire form.
+    if (field.isConnected) {
+      syncPicker(field);
+    } else if (document.activeElement === document.body || document.activeElement === owner) {
+      const replacement = [...owner.querySelectorAll('.picker-trigger')].find(
+        (button) => button.dataset.title === trigger.dataset.title
+      );
+      replacement?.focus({ preventScroll: true });
+    }
+  });
+}
+
+// Action menus share the same positioning, dismissal and keyboard controls as selects.
+function showPickerChoices(trigger, choices, choose) {
+  if (pickerDialog.open || trigger.matches(':disabled')) return;
+  pickerTrigger = trigger;
   trigger.setAttribute('aria-expanded', 'true');
-  pickerDialog.setAttribute('aria-label', trigger.dataset.title);
-  for (const option of field.options) {
-    if (option.hidden || (option.disabled && !option.value)) continue;
+  pickerDialog.setAttribute('aria-label', trigger.dataset.title || trigger.getAttribute('aria-label'));
+  for (const option of choices) {
     const row = document.createElement('button');
     row.type = 'button';
     row.textContent = option.label;
-    row.disabled = option.disabled;
-    row.setAttribute('aria-pressed', String(option.selected));
-    row.autofocus = option.selected;
+    if (option.disabled) row.disabled = true;
+    if (option.selected != null) {
+      row.setAttribute('aria-pressed', String(option.selected));
+      row.autofocus = option.selected;
+    }
     row.onclick = () => {
-      const changed = !option.selected;
       closePicker();
-      if (!changed || !field.isConnected) return;
-      field.selectedIndex = option.index;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-      field.dispatchEvent(new Event('change', { bubbles: true }));
-      // Some selections reset to a placeholder or replace the entire form.
-      if (field.isConnected) {
-        syncPicker(field);
-      } else if (document.activeElement === document.body || document.activeElement === owner) {
-        const replacement = [...owner.querySelectorAll('.picker-trigger')].find(
-          (button) => button.dataset.title === trigger.dataset.title
-        );
-        replacement?.focus({ preventScroll: true });
-      }
+      if (trigger.isConnected) choose(option);
     };
     pickerList.append(row);
   }
@@ -128,9 +139,9 @@ function openPicker(field) {
 }
 
 function closePicker() {
-  if (!pickerSource) return;
-  const trigger = pickerButtons.get(pickerSource);
-  pickerSource = null;
+  if (!pickerTrigger) return;
+  const trigger = pickerTrigger;
+  pickerTrigger = null;
   window.removeEventListener('resize', positionPicker);
   window.visualViewport?.removeEventListener('resize', positionPicker);
   window.visualViewport?.removeEventListener('scroll', positionPicker);

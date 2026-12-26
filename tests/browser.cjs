@@ -363,22 +363,85 @@ async function run(browser) {
   await click('Save routine');
   await respond('OK');
   assert.equal(await field('name').inputValue(), 'Upper A');
-  await page.getByLabel('Seated rows', { exact: true }).check();
-  const links = page.locator('.routine-order [name=link]:visible');
-  assert.equal(await links.count(), 0);
-  const fly = page.getByRole('checkbox', { name: 'Pec fly', exact: true });
-  await fly.check();
-  await page.getByLabel('Lateral raises', { exact: true }).check();
-  await page.getByRole('switch', { name: 'Superset with Pec fly' }).check();
-  await fly.uncheck();
-  assert.equal(await links.count(), 1);
-  const pair = page.getByRole('switch', { name: 'Superset with Seated rows' });
-  assert.ok(!(await pair.isChecked()), 'Removing a partner must not pair with a different exercise');
-  await pair.check();
-  await page.locator('.routine-order').nth(1).getByRole('button', { name: 'Move up' }).click();
-  assert.equal(await links.count(), 1);
-  assert.ok(await pair.isHidden());
-  assert.ok(!(await page.getByRole('switch', { name: 'Superset with Lateral raises' }).isChecked()));
+  const names = () => page.locator('.routine-name').allTextContents();
+  const choice = (name) => page.locator('.routine-chooser .list-item').filter({ hasText: name });
+  const routineSearch = page.getByLabel('Search exercises', { exact: true });
+  assert.deepEqual(await names(), []);
+  await click('+ Add exercises');
+  await choice('Pull ups').tap();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await names(), []);
+  assert.equal(await field('name').inputValue(), 'Upper A');
+  await click('+ Add exercises');
+  await routineSearch.fill('rows');
+  await choice('Seated rows').tap();
+  await pick('Filter exercises by muscle', 'Chest');
+  assert.ok(await page.locator('.routine-chooser [role=status]').isVisible());
+  await routineSearch.fill('');
+  await choice('Pec fly').tap();
+  await pick('Filter exercises by muscle', 'All muscles');
+  await choice('Pull ups').tap();
+  await choice('Lateral raises').tap();
+  await choice('Pull ups').tap();
+  assert.equal(await choice('Lateral raises').locator('.choice-number').innerText(), '3');
+  await click('Add selected (3)');
+  assert.deepEqual(await names(), ['Seated rows', 'Pec fly', 'Lateral raises']);
+  await click('+ Add exercises');
+  assert.equal(await choice('Pec fly').count(), 0);
+  await click('Close');
+  assert.equal(await librarySearch.inputValue(), 'seated rows');
+  const more = (name) => page.getByRole('button', { name: 'Options for ' + name, exact: true });
+  assert.equal(await page.locator('.routine-more:visible').count(), 3);
+  assert.equal(await page.locator('.routine-order [role=switch]').count(), 0);
+  await more('Seated rows').tap();
+  assert.deepEqual(await menu.locator('button').allTextContents(), [
+    'Customize exercise',
+    'Remove from routine',
+  ]);
+  await page.touchscreen.tap(2, 2);
+  assert.ok(await menu.isHidden());
+  await more('Lateral raises').tap();
+  await option('Superset with Pec fly').tap();
+  const summaries = page.locator('.routine-order .plan-summary:visible');
+  assert.equal(await summaries.innerText(), 'Superset with Pec fly');
+  await more('Pec fly').tap();
+  await option('Remove from routine').tap();
+  assert.equal(await summaries.count(), 0, 'Removing a partner must not create another pair');
+  await more('Lateral raises').tap();
+  await option('Superset with Seated rows').tap();
+  const grip = page.getByRole('button', { name: 'Reorder Lateral raises' });
+  const handle = await grip.boundingBox();
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  async function dragUp(end) {
+    for (const [type, dy] of [
+      ['touchStart', 0],
+      ['touchMove', -12],
+      ['touchMove', -58],
+      [end, 0],
+    ]) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === end ? [] : [{ x, y: y + dy }],
+      });
+    }
+  }
+  await dragUp('touchCancel');
+  assert.deepEqual(await names(), ['Seated rows', 'Lateral raises']);
+  assert.equal(await summaries.innerText(), 'Superset with Seated rows');
+  await dragUp('touchEnd');
+  assert.deepEqual(await names(), ['Lateral raises', 'Seated rows']);
+  assert.ok(await menu.isHidden());
+  assert.equal(await summaries.count(), 0);
+  await grip.tap();
+  await option('Move down').tap();
+  assert.deepEqual(await names(), ['Seated rows', 'Lateral raises']);
+  await grip.press('ArrowUp');
+  assert.deepEqual(await names(), ['Lateral raises', 'Seated rows']);
+  await more('Seated rows').press('Enter');
+  assert.ok(await option('Superset with Lateral raises').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(await more('Seated rows').evaluate((el) => el === document.activeElement));
   await click('Save routine');
   assert.deepEqual((await data()).routines.at(-1).ids, ['e4', 'e1']);
   assert.deepEqual((await data()).routines.at(-1).groups, {});

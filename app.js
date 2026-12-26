@@ -172,6 +172,7 @@ function showNotice(title, message, action, destructive = false) {
   });
 }
 function openEditor(title, content) {
+  dialog.oncancel = null;
   dialog.innerHTML = `<div class="between"><h2 id="editor-title">${esc(title)}</h2>
     <button class="compact" aria-label="Close" onclick="dialog.close()">✕</button></div>${content}`;
   setupPickers(dialog);

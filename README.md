@@ -41,10 +41,15 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 ## Routines and machine settings
 
-The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Select an exercise in the routine editor to see its options.
+The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. In the routine editor, tap **+ Add exercises** to search by name or filter by muscle. Tap the exercises in the order you want, then tap **Add selected**. Drag the handles to reorder, or tap a handle to move an exercise one place. You can also use the up and down arrow keys while the handle has focus.
 
-- Turn on **Customize exercise** to change the number and types of sets, target range, rest duration and weight increment for this routine only. A planned warm-up uses one of the specified set slots. Turn customization off to use the exercise library defaults.
-- To pair two exercises, put them next to each other. Under the second exercise, turn on **Superset with** followed by the first exercise’s name. For example, if Pull ups comes before Seated rows, turn on **Superset with Pull ups** under Seated rows. The app alternates between them and starts the rest timer after each round. Changing the preceding exercise clears the pairing. During a workout, **More** also lets you create or break a superset.
+Tap **⋯** next to an exercise for options. Lime text under the exercise shows any custom settings and superset partner.
+
+- Choose **Customize exercise** to change sets, set types, target range, rest and weight increment for this routine only. A warm-up uses one set slot. Tap **Done** to close the fields or **Cancel** to discard those edits. To remove an existing customization, choose **⋯ → Use exercise defaults**.
+- To pair Seated rows with Pull ups, put Seated rows immediately after Pull ups. On Seated rows, choose **⋯ → Superset with Pull ups**. The app alternates between the exercises and starts the rest timer after each round. Choosing **Remove superset** or changing the preceding exercise clears the pairing.
+- Choose **Remove from routine** to take an exercise out of this routine. It stays in the library.
+
+Tap **Save routine** to keep your changes, including any open customization fields. During a workout, **More** also lets you create or break a superset for that session.
 
 In **Settings → Exercise library**, search by exercise name and use **All muscles** to filter by workout category or primary muscle. The dropdown lists only primary muscles used by exercises in your library. For example, choose **Chest** and search for **press** to narrow the list to chest presses.
 
