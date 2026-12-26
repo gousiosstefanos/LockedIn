@@ -929,6 +929,41 @@ dialog > .between {
   background: var(--card);
   padding: 12px 0;
 }
+.secondary-muscles {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}
+.secondary-muscles label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+#secondary-hint {
+  display: block;
+  margin-top: 6px;
+}
+.muscle-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.muscle-tags:not(:empty) {
+  margin-bottom: 8px;
+}
+.muscle-tags button {
+  max-width: 100%;
+  border-radius: 22px;
+  border-color: #485438;
+  background: #2a3221;
+  color: var(--lime);
+  font-size: 14px;
+  padding: 6px 12px;
+}
+.muscle-tags span {
+  margin-left: 6px;
+  font-size: 18px;
+}
 .routine-order {
   min-height: 48px;
   border-top: 1px solid var(--line);

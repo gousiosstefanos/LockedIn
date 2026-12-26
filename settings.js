@@ -255,6 +255,14 @@ function exerciseEditor(i = -1, addToSession = false, profile = -1) {
       <option value="" disabled ${e.muscle ? '' : 'selected'}>Select muscle group</option>
       ${muscleOptions(e.muscle)}
     </select></label>
+    <div class="secondary-muscles">
+      <label for="add-secondary">Secondary muscles <small>Optional</small></label>
+      <div class="muscle-tags"></div>
+      <select id="add-secondary" aria-describedby="secondary-hint">
+        <option value="">Add a muscle</option>${muscleOptions()}
+      </select>
+      <small id="secondary-hint">Choose up to 3. Each counts as half a set when estimates are enabled.</small>
+    </div>
     ${
       i < 0 && !source
         ? `<label>Load type<select name="kind" onchange="changeLoadType(this)"><option value="weight">External weight</option>
@@ -265,8 +273,6 @@ function exerciseEditor(i = -1, addToSession = false, profile = -1) {
       <input name="bodyPercent" type="number" min="1" max="100" step="any" required value="${bodyPercent(e)}" ${e.kind === 'bodyweight' ? '' : 'disabled'}>
       <small>Use 100 for pull-ups. For push-ups, enter the share you lift. Applies to all sessions.</small></label>
     <label>Machine settings<input name="machine" placeholder="Gym, seat, pin or handle" maxlength="160" value="${esc(e.machine)}"></label>
- <details><summary>Secondary muscles</summary><small>Choose up to three muscles. Each gets half a set per working set when secondary estimates are enabled.</small>
- ${[0, 1, 2].map((j) => `<label>Secondary muscle ${j + 1}<select name="secondary"><option value="">None</option>${muscleOptions(e.secondary?.[j]?.name)}</select></label>`).join('')}</details>
  ${i >= 0 ? `<button type="button" class="full" onclick="exerciseEditor(-1,false,${i})">+ Equipment profile</button><small>Save a named variant for another gym or machine with separate records and settings.</small>` : ''}
  <label>Workout category<select name="category" onchange="updateMemberships(this)">${categoryOptions(category(e))}</select></label>
     <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
@@ -291,7 +297,45 @@ function exerciseEditor(i = -1, addToSession = false, profile = -1) {
       ${i < 0 ? '' : `<button type="button" class="danger full plain" onclick="deleteExercise(${i})">Delete exercise</button>`}</div>
     </form>`
   );
+  setupSecondaryMuscles(e.secondary || []);
   updateMemberships(dialog.querySelector('[name=category]'));
+}
+function setupSecondaryMuscles(saved) {
+  const primary = dialog.querySelector('[name=muscle]');
+  const picker = dialog.querySelector('#add-secondary');
+  const tags = dialog.querySelector('.muscle-tags');
+  const selected = new Set(saved.map((s) => s.name));
+  function refresh() {
+    tags.innerHTML = joinHTML(
+      [...selected],
+      (name) =>
+        `<input type="hidden" name="secondary" value="${esc(name)}">
+       <button type="button" value="${esc(name)}" aria-label="Remove ${esc(name)}">${esc(name)} <span aria-hidden="true">&times;</span></button>`
+    );
+    for (const option of picker.options) {
+      option.disabled = !!option.value && (option.value === primary.value || selected.has(option.value));
+    }
+    picker.value = '';
+    picker.hidden = selected.size >= 3;
+  }
+  primary.onchange = () => {
+    selected.delete(primary.value);
+    refresh();
+  };
+  picker.onchange = () => {
+    if (!picker.value) return;
+    selected.add(picker.value);
+    refresh();
+    if (picker.hidden) tags.querySelector('button:last-child').focus({ preventScroll: true });
+  };
+  tags.onclick = (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    selected.delete(button.value);
+    refresh();
+    picker.focus({ preventScroll: true });
+  };
+  refresh();
 }
 function updateMemberships(select) {
   for (const input of dialog.querySelectorAll('[name=routine]')) {
