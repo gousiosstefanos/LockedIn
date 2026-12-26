@@ -85,6 +85,7 @@ const server = http.createServer((req, res) => {
     await p.waitForSelector('.summary');
     await click('Settings');
     const { open, menu } = require('./picker.cjs')(p);
+    await p.locator('#settings-rest summary').tap();
     await open('Default rest duration');
     await p.touchscreen.tap(2, 2);
     assert.ok(await menu.isHidden());

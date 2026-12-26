@@ -107,25 +107,7 @@ h2 {
 .between h2 {
   margin: 0;
 }
-.settings-group {
-  padding-block: 0;
-}
-.settings-group details {
-  margin: 0;
-}
-.settings-group summary {
-  min-height: 56px;
-  gap: 12px;
-}
-.settings-group h2 {
-  margin: 0;
-}
-.settings-group details[open] {
-  padding-bottom: 15px;
-}
-.settings-group button.full {
-  margin-bottom: 12px;
-}
+
 .library-filters {
   position: relative;
   display: grid;
@@ -381,29 +363,190 @@ details + details {
   margin: 0;
   flex-shrink: 0;
 }
+.settings-title {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 20px 4px 7px;
+}
+.settings-group {
+  padding-block: 0;
+  margin: 0;
+}
+.settings-group details {
+  margin: 0;
+}
+.settings-group details[open] {
+  padding-bottom: 12px;
+}
+.settings-group summary,
+.setting-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 56px;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-group > .setting-switch {
+  padding-block: 6px;
+}
+.settings-group summary svg,
+.setting-switch svg {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  color: var(--muted);
+}
+.settings-group summary small {
+  font-size: 14px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.settings-group summary::after,
+.settings-group details[open] > summary::after,
+.settings-group .list-item::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.settings-group summary:not(:has(small))::after,
+.settings-group .list-item > small {
+  margin-left: auto;
+}
+.settings-group details[open] > summary::after {
+  transform: rotate(45deg);
+  margin-bottom: 4px;
+}
+.settings-group details[open] > summary svg {
+  color: var(--lime);
+}
+.settings-group button.full {
+  margin-bottom: 10px;
+}
+.settings-group .list-item {
+  justify-content: flex-start;
+}
+.settings-group .list-item::after {
+  width: 6px;
+  height: 6px;
+}
+.settings-group > .setting-switch,
+#settings-rest > .setting-switch,
+#rest-options > .setting-switch,
+#rest-push {
+  border-top: 1px solid var(--line);
+}
+.setting-switch small,
+#rest-options small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.setting-switch input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border: 0;
+  border-radius: 20px;
+  padding: 3px;
+  margin: 0 0 0 auto;
+  background: #50525e;
+  cursor: pointer;
+}
+.setting-switch input::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f5f5f7;
+}
+.setting-switch input:checked {
+  background: var(--lime);
+}
+.setting-switch input:checked::before {
+  background: #181d0f;
+  transform: translateX(20px);
+}
+.setting-switch:has(input:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+.setting-switch input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 #rest-options {
   min-width: 0;
-  margin: 0 0 4px 9px;
-  padding: 0 0 0 19px;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-left: 2px solid #6b8040;
+  border-top: 1px solid var(--line);
+}
+#settings-rest .setting-switch,
+.rest-duration {
+  font-size: 15px;
+  font-weight: 500;
+  min-height: 52px;
+}
+.rest-duration {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: inherit;
+  margin: 8px 0 0;
+}
+.rest-duration .picker-trigger {
+  width: auto;
+  min-width: 92px;
+  margin-top: 0;
+}
+#rest-options .setting-switch {
+  padding-bottom: 4px;
+}
+#rest-options > small {
+  margin: 0 0 12px;
 }
 #rest-options:disabled {
-  border-color: var(--line);
-  opacity: 0.6;
+  color: var(--muted);
 }
-#rest-options > label:first-child {
-  margin: 4px 0 6px;
-  color: inherit;
+#account .cloud-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-#rest-push {
-  margin-top: 14px;
+#account #recover {
+  grid-column: 1 / -1;
 }
-#rest-options > .check {
-  margin-top: 14px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-  min-height: 48px;
+#settings-backups p {
+  margin-top: 0;
+}
+#settings-backups label {
+  margin: 4px 0 0;
+}
+#settings-backups input::file-selector-button {
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--lime);
+  border: 0;
+  padding: 0 8px 0 0;
 }
 .tabs {
   background: var(--card);

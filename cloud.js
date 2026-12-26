@@ -387,6 +387,7 @@
     }
     const account = document.querySelector('#account');
     if (!account) return;
+    document.querySelector('#account-state').textContent = state;
     if (!account.hasChildNodes())
       account.innerHTML = `<strong>${esc(session.user.email || 'Signed in')}</strong>
       <p class="muted">Your changes sync automatically across devices when you’re online.</p>

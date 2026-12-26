@@ -189,11 +189,28 @@ async function run(browser) {
   await click('Settings');
   const { menu, trigger, option, open, pick } = require('./picker.cjs')(page);
   const defaultRest = trigger('Default rest duration');
+  const timerSummary = page.locator('#settings-rest summary');
+  const timerValue = timerSummary.locator('small');
+  assert.equal(await timerValue.innerText(), '2:00');
+  assert.ok(await defaultRest.isHidden());
+  assert.equal(await page.locator('.settings-group details[open]').count(), 0);
+  assert.equal(await page.getByRole('switch').count(), 2);
+  for (const width of [320, 375, 430]) {
+    await page.setViewportSize({ width, height: 760 });
+    await assertFit();
+    const controls = await page
+      .locator('.settings-group > .setting-switch input')
+      .evaluateAll((inputs) => inputs.map((input) => input.getBoundingClientRect().right));
+    assert.equal(controls[0], controls[1]);
+  }
+  await page.setViewportSize({ width: 375, height: 760 });
+  await timerSummary.tap();
   assert.equal(await defaultRest.innerText(), '2:00');
   await pick('Default rest duration', 'Custom\u2026');
   await field('seconds').fill('75');
   await click('Save duration');
   assert.equal(await defaultRest.innerText(), '1:15');
+  assert.equal(await timerValue.innerText(), '1:15');
   await pick('Default rest duration', '2:00');
   async function checkEditorSpacing() {
     for (const [width, height] of [
@@ -739,6 +756,7 @@ async function run(browser) {
   assert.ok(await badge.isHidden());
   await page.context().setOffline(true);
   await badge.filter({ hasText: 'Offline' }).click();
+  assert.equal(await page.locator('#account-state').innerText(), 'Offline');
   assert.equal(await statusColor(), 'rgb(255, 188, 116)');
   assert.ok(await page.locator('#sync-now').isDisabled());
   failSync = true;
@@ -932,6 +950,7 @@ async function run(browser) {
   assert.ok(await page.locator('#timer').isVisible());
   await click('Settings');
   const timerToggle = page.getByLabel('Enable rest timer');
+  await timerSummary.tap();
   assert.equal(await page.getByLabel('Completion sounds').isChecked(), false);
   const sound = page.getByLabel('Rest completion alert');
   await trackSounds();
@@ -964,7 +983,7 @@ async function run(browser) {
   assert.ok((await defaultRest.isVisible()) && (await defaultRest.isEnabled()));
   assert.ok((await defaultRest.boundingBox()).y < (await sound.boundingBox()).y);
   await sound.check();
-  assert.ok((await sound.boundingBox()).x > (await timerToggle.boundingBox()).x);
+  assert.equal((await sound.boundingBox()).x, (await timerToggle.boundingBox()).x);
   assert.equal(reminders.length, 0);
   await page.evaluate(() => {
     window.PushManager = class {};
@@ -1024,6 +1043,7 @@ async function run(browser) {
   await reminderSent();
   await timerToggle.uncheck();
   assert.ok(await page.getByLabel('Completion sounds').isEnabled());
+  assert.equal(await timerValue.innerText(), 'Off');
   assert.ok((await sound.isVisible()) && (await sound.isDisabled()));
   assert.equal(await sound.isChecked(), false);
   assert.ok(await page.locator('#timer').isHidden());
@@ -1037,6 +1057,8 @@ async function run(browser) {
   assert.equal((await data()).timer, null);
   assert.doesNotMatch(await page.locator('.current').innerText(), /\d:\d\d rest/);
   await click('Settings');
+  assert.equal(await timerValue.innerText(), 'Off');
+  await timerSummary.tap();
   await timerToggle.check();
   assert.ok((await sound.isEnabled()) && (await sound.isChecked()));
   assert.ok(await defaultRest.isEnabled());

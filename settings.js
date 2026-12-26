@@ -30,76 +30,107 @@ function saveDefaultRest(seconds) {
   render();
 }
 
+const settingsIcons = {
+  routines: 'M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2',
+  rest: 'M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM10 2h4M12 2v4M18 8l2-2M12 14l3-4',
+  screen: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18h2',
+  sound: 'M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
+  account: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+  backups: 'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0ZM4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+};
+function settingsIcon(key) {
+  return `<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${settingsIcons[key]}"/></svg>`;
+}
+
+function openAccountSettings() {
+  changeTab('Settings');
+  const account = document.querySelector('#settings-account');
+  account.open = true;
+  // Keep the conflict resolution buttons in view when the two copies differ.
+  if (!document.querySelector('#keep-local')) account.scrollIntoView({ block: 'nearest' });
+}
+
 function settings() {
   const keepOpen = (id) => (app.querySelector('#' + id)?.open ? 'open' : '');
   const durations = [...new Set([60, 90, 120, 150, 180, defaultRest()])].sort((a, b) => a - b);
   const library = db.exercises.filter((e) => !e.deleted);
-
   const routines = joinHTML(
     db.routines,
     (r, i) => `<button class="list-item" onclick="routineEditor(${i})">
-    ${esc(r.name)}<small>${r.ids.length} exercises ›</small></button>`
+    ${esc(r.name)}<small>${r.ids.length} ${r.ids.length === 1 ? 'exercise' : 'exercises'}</small></button>`
   );
   app.innerHTML = `<h1>Settings</h1>
-    ${
-      window.lockedInCloud
-        ? `<section class="settings-group">
-      <details id="settings-account" ${keepOpen('settings-account')}>
-        <summary><h2>Account and sync</h2></summary>
-        <div id="account"></div>
+    <h2 class="settings-title" id="training-title">Training</h2>
+    <section class="settings-group" aria-labelledby="training-title">
+      <details id="settings-routines" ${keepOpen('settings-routines')}>
+        <summary>${settingsIcon('routines')}Routines<small>${db.routines.length}</small></summary>
+        <button class="full" onclick="routineEditor()">+ Routine</button>
+        ${routines}
       </details>
-    </section>`
-        : ''
-    }
-    <section><h2>Rest timer</h2>
-      <label class="check"><input type="checkbox" aria-controls="rest-options" ${restTimerEnabled() ? 'checked' : ''} onchange="setRestTimerEnabled(this.checked)"><strong>Enable rest timer</strong></label>
-      <fieldset id="rest-options" aria-label="Rest timer options" ${restTimerEnabled() ? '' : 'disabled'}>
-        <label>Default rest duration<select onchange="changeDefaultRest(this)">
-          ${joinHTML(durations, (s) => `<option value="${s}" ${s === defaultRest() ? 'selected' : ''}>${restLabel(s)}</option>`)}
-          <option value="custom">Custom…</option>
-        </select></label>
-        <small>Applies to all exercises unless you choose a custom duration in the exercise library.</small>
-        <label class="check"><input type="checkbox" ${restTimerEnabled() && alertsEnabled() ? 'checked' : ''} onchange="setAlerts(this.checked)">Rest completion alert</label>
-        <small>Play a sound and vibrate while LockedIn is open.</small>
-        <div id="rest-push">
-          <label class="check"><input type="checkbox" onchange="restPush.toggle(this.checked)">Rest notifications on this device</label>
-          <small role="status"></small>
-        </div>
-      </fieldset>
+      <details id="settings-library" ${keepOpen('settings-library')}>
+        <summary>${navIcon(0)}Exercise library<small>${library.length}</small></summary>
+        <button class="full" onclick="exerciseEditor()">+ Exercise</button>
+        ${libraryFilters(library, 'library', libraryQuery, libraryGroup)}
+        <div class="choices">${joinHTML(db.exercises, (e, i) =>
+          e.deleted
+            ? ''
+            : `
+          <button class="list-item" value="${i}" onclick="exerciseEditor(${i})">
+            ${esc(e.name)}<small>${esc(e.muscle)}</small></button>`
+        )}
+          <p hidden class="muted" role="status">No matching exercises.</p></div>
+      </details>
     </section>
-    <section><h2>Display</h2><label class="check"><input type="checkbox" ${navigator.wakeLock ? '' : 'disabled'} ${localStorage.getItem('lockedin-awake') === 'on' ? 'checked' : ''} onchange="localStorage.setItem('lockedin-awake',this.checked?'on':'off');refreshScreenLock()">Keep screen awake during workouts</label>
-    ${navigator.wakeLock ? '' : '<small>Unavailable on this browser.</small>'}</section>
-    <section><h2>Workout sounds</h2>
-      <label class="check"><input type="checkbox" ${workoutSoundsEnabled() ? 'checked' : ''} onchange="setWorkoutSounds(this.checked)">Completion sounds</label>
-      <small>Play a chime when you finish an exercise or workout.</small>
+    <h2 class="settings-title" id="preferences-title">During workouts</h2>
+    <section class="settings-group" aria-labelledby="preferences-title">
+      <details id="settings-rest" ${keepOpen('settings-rest')}>
+        <summary>${settingsIcon('rest')}Rest timer<small>${restTimerEnabled() ? restLabel(defaultRest()) : 'Off'}</small></summary>
+        <label class="setting-switch">Enable rest timer<input role="switch" type="checkbox" aria-controls="rest-options" ${restTimerEnabled() ? 'checked' : ''} onchange="setRestTimerEnabled(this.checked)"></label>
+        <fieldset id="rest-options" aria-label="Rest timer options" ${restTimerEnabled() ? '' : 'disabled'}>
+          <label class="rest-duration">Default rest duration<select onchange="changeDefaultRest(this)" aria-describedby="rest-hint">
+            ${joinHTML(durations, (s) => `<option value="${s}" ${s === defaultRest() ? 'selected' : ''}>${restLabel(s)}</option>`)}
+            <option value="custom">Custom…</option>
+          </select></label>
+          <small id="rest-hint">Exercises with a custom duration keep their own timer.</small>
+          <label class="setting-switch">Rest completion alert<input role="switch" type="checkbox" aria-describedby="alert-hint" ${restTimerEnabled() && alertsEnabled() ? 'checked' : ''} onchange="setAlerts(this.checked)"></label>
+          <small id="alert-hint">Play a sound and vibrate while LockedIn is open.</small>
+          <div id="rest-push">
+            <label class="setting-switch">Rest notifications on this device<input role="switch" type="checkbox" aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"></label>
+            <small id="push-hint" role="status"></small>
+          </div>
+        </fieldset>
+      </details>
+      <label class="setting-switch">${settingsIcon('screen')}<span>Keep screen awake${navigator.wakeLock ? '' : '<small>Unavailable on this browser.</small>'}</span>
+        <input role="switch" type="checkbox" ${navigator.wakeLock ? '' : 'disabled'} ${localStorage.getItem('lockedin-awake') === 'on' ? 'checked' : ''} onchange="localStorage.setItem('lockedin-awake',this.checked?'on':'off');refreshScreenLock()"></label>
+      <label class="setting-switch">${settingsIcon('sound')}<span><span id="sounds-label">Completion sounds</span><small id="sounds-hint">Chime after each exercise and workout.</small></span>
+        <input role="switch" type="checkbox" aria-labelledby="sounds-label" aria-describedby="sounds-hint" ${workoutSoundsEnabled() ? 'checked' : ''} onchange="setWorkoutSounds(this.checked)"></label>
     </section>
-    <section class="settings-group"><details id="settings-routines" ${keepOpen('settings-routines')}>
-      <summary><h2>Routines</h2><small>${db.routines.length}</small></summary>
-      <button class="full" onclick="routineEditor()">+ Routine</button>
-      ${routines}
-    </details></section>
-    <section class="settings-group"><details id="settings-library" ${keepOpen('settings-library')}>
-      <summary><h2>Exercise library</h2><small>${library.length}</small></summary>
-      <button class="full" onclick="exerciseEditor()">+ Exercise</button>
-      ${libraryFilters(library, 'library', libraryQuery, libraryGroup)}
-      <div class="choices">${joinHTML(db.exercises, (e, i) =>
-        e.deleted
-          ? ''
-          : `
-        <button class="list-item" value="${i}" onclick="exerciseEditor(${i})">
-          ${esc(e.name)}<small>${esc(e.muscle)} ›</small></button>`
-      )}
-        <p hidden class="muted" role="status">No matching exercises.</p></div>
-    </details></section>
-    <section class="settings-group"><details id="settings-backups" ${keepOpen('settings-backups')}>
-      <summary><h2>Data and backups</h2></summary>
-      <p class="muted">Data is stored on this device and synchronised when signed in and online. Export backups regularly.</p>
-      <button class="full" onclick="viewCopies()">Automatic recovery copies</button><button class="full" onclick="exportJSON()">Export full backup (JSON)</button>
-      <button class="full" onclick="exportCSV()">Export workouts (Excel-compatible CSV)</button>
-      <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
-    </details></section>`;
+    <h2 class="settings-title" id="general-title">General</h2>
+    <section class="settings-group" aria-labelledby="general-title">
+      ${
+        window.lockedInCloud
+          ? `<details id="settings-account" ${keepOpen('settings-account')}>
+          <summary>${settingsIcon('account')}Account and sync<small id="account-state"></small></summary>
+          <div id="account"></div>
+        </details>`
+          : ''
+      }
+      <details id="settings-backups" ${keepOpen('settings-backups')}>
+        <summary>${settingsIcon('backups')}Data and backups</summary>
+        <p class="muted">Data is stored on this device and synchronised when signed in and online. Export backups regularly.</p>
+        <button class="full" onclick="viewCopies()">Automatic recovery copies</button><button class="full" onclick="exportJSON()">Export full backup (JSON)</button>
+        <button class="full" onclick="exportCSV()">Export workouts (Excel-compatible CSV)</button>
+        <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
+      </details>
+    </section>`;
   restPush.status();
   setupLibraryFilters(app.querySelector('#settings-library'), db.exercises, true);
+  for (const summary of app.querySelectorAll('.settings-group summary')) {
+    summary.onclick = () => {
+      const details = summary.parentElement;
+      if (!details.open) requestAnimationFrame(() => details.scrollIntoView({ block: 'nearest' }));
+    };
+  }
 }
 function setWorkoutSounds(enabled) {
   localStorage.setItem('lockedin-workout-sounds', enabled ? 'on' : 'off');
