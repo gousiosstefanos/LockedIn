@@ -309,6 +309,7 @@
     if (locked) {
       refreshScreenLock();
       badge.hidden = true;
+      closePicker();
       dialog.close();
       if (notice.open) notice.close('cancel');
       document.querySelector('#toast').hidden = true;
@@ -454,6 +455,7 @@
   }
   function downloadLatest(row) {
     if (
+      pickerDialog.open ||
       dialog.open ||
       notice.open ||
       document.activeElement?.matches('#app input,#app textarea,#app select')

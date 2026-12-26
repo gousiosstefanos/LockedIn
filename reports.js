@@ -150,6 +150,7 @@ function pickReportDate() {
       for (const option of monthInput.options)
         option.disabled = +year.value === +today.slice(0, 4) && option.value > today.slice(5, 7);
       if (monthInput.selectedOptions[0]?.disabled) monthInput.value = today.slice(5, 7);
+      syncPicker(monthInput);
     }
   };
   form.oninput();

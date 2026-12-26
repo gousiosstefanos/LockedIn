@@ -141,20 +141,6 @@ button {
   font-weight: 550;
   line-height: 1.2;
 }
-select {
-  -webkit-tap-highlight-color: transparent;
-}
-select:not([data-touch-picker]):is(:focus, :active) {
-  border-color: var(--lime);
-}
-/* Keep the touch highlight outside the field that iOS snapshots for its menu. */
-select[data-touch-picker='choosing']:is(:focus, :active) {
-  outline: 1px solid var(--lime);
-  outline-offset: 1px;
-}
-select[data-touch-picker='chosen'] {
-  outline: none;
-}
 button:active {
   filter: brightness(1.25);
 }
@@ -881,6 +867,94 @@ dialog {
 dialog::backdrop {
   touch-action: none;
   background: #000a;
+}
+.picker-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  margin-top: 5px;
+  min-height: 44px;
+  gap: 8px;
+  color: #fff;
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.picker-trigger::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 5px 3px 0;
+}
+.picker-trigger[aria-expanded='true'] {
+  outline: 1px solid var(--lime);
+  outline-offset: 1px;
+}
+.picker-trigger[aria-invalid='true'] {
+  border-color: #ff9b9b;
+}
+#choice-picker {
+  width: min(92%, 410px);
+  border-radius: 16px;
+  border-color: #3c3e47;
+  padding: 0;
+  max-height: 80dvh;
+}
+#choice-picker::backdrop {
+  background: #0009;
+}
+.picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.picker-heading h2 {
+  margin: 0;
+  font-size: 17px;
+}
+#choice-picker button {
+  background: transparent;
+  border-color: transparent;
+  font-weight: 400;
+  -webkit-tap-highlight-color: transparent;
+}
+#choice-picker .picker-cancel {
+  color: var(--lime);
+}
+.picker-list {
+  max-height: 55dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px 8px;
+}
+.picker-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+}
+#choice-picker .picker-list button:active {
+  background: #35363e;
+}
+#choice-picker [aria-pressed='true'] {
+  color: var(--lime);
+  background: #2a3221;
+  font-weight: 650;
+}
+.picker-list [aria-pressed='true']::after {
+  content: '\2713';
 }
 #notice {
   width: min(90%, 380px);

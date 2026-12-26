@@ -1,4 +1,4 @@
-const CACHE = 'lockedin-shell-v67';
+const CACHE = 'lockedin-shell-v68';
 const FILES = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const FILES = [
   './workout.js',
   './stats.js',
   './settings.js',
+  './picker.js',
   './app.js',
   './cloud.js',
   './cloud-config.js',

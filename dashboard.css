@@ -100,7 +100,7 @@ nav button {
   gap: 8px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.planned-types select {
+.planned-types .picker-trigger {
   padding-inline: 3px;
 }
 .undo-action {

@@ -94,7 +94,7 @@ function moveMonth(delta) {
 let historyPeriod = 'Month';
 function switchHistoryPeriod(period) {
   historyPeriod = period;
-  showHistory();
+  render();
   app.querySelector('.summary-period [aria-pressed="true"]').focus({ preventScroll: true });
 }
 function showHistory() {

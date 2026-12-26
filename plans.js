@@ -77,6 +77,7 @@ function setupPlans() {
           ) +
           '</select></label>'
       ).join('');
+      setupPickers(types);
     }
     types.onchange = () => (choices = [...types.querySelectorAll('select')].map((s) => s.value));
     sets.oninput = draw;

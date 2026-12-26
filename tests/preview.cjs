@@ -21,6 +21,7 @@ const files = new Set([
   'reports.js',
   'charts.js',
   'home.js',
+  'picker.js',
   'app.js',
   'workout.js',
   'training.js',

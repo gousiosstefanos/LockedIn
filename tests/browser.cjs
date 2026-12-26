@@ -163,13 +163,14 @@ async function run(browser) {
     });
   await trackSounds();
   await click('Settings');
-  const defaultRest = page.getByRole('combobox', { name: 'Default rest duration' });
-  assert.equal(await defaultRest.inputValue(), '120');
-  await defaultRest.selectOption('custom');
+  const { menu, trigger, option, pick } = require('./picker.cjs')(page);
+  const defaultRest = trigger('Default rest duration');
+  assert.equal(await defaultRest.innerText(), '2:00');
+  await pick('Default rest duration', 'Custom\u2026');
   await field('seconds').fill('75');
   await click('Save duration');
-  assert.equal(await defaultRest.inputValue(), '75');
-  await defaultRest.selectOption('120');
+  assert.equal(await defaultRest.innerText(), '1:15');
+  await pick('Default rest duration', '2:00');
   async function checkEditorSpacing() {
     for (const [width, height] of [
       [320, 568],
@@ -214,60 +215,51 @@ async function run(browser) {
   assert.equal(await primaryMuscle.inputValue(), '');
   assert.ok(await primaryMuscle.evaluate((el) => el.validity.valueMissing));
   await field('name').fill('Wrist curl');
-  // Check the paint state inside the selection event, before blur or any rerender.
-  async function checkTouchChoice(field, choice) {
-    const idle = await field.evaluate((el) => getComputedStyle(el).borderTopColor);
-    await field.tap();
-    await field.focus();
-    await field.evaluate((el) => {
-      if (getComputedStyle(el).outlineStyle !== 'solid') throw Error('Missing touch highlight');
-      el.addEventListener(
-        'input',
-        () => {
-          const style = getComputedStyle(el);
-          el.dataset.atSelection = [style.borderTopColor, style.outlineStyle].join('/');
-        },
-        { once: true }
-      );
-    });
-    await field.selectOption(choice);
-    assert.equal(await field.getAttribute('data-at-selection'), idle + '/none');
-  }
-  await checkTouchChoice(primaryMuscle, 'Abs');
-  await checkTouchChoice(primaryMuscle, 'Forearms');
-  await primaryMuscle.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  assert.ok(await primaryMuscle.evaluate((el) => el.matches(':focus-visible')));
-  assert.equal(await primaryMuscle.evaluate((el) => getComputedStyle(el).outlineStyle), 'solid');
-  const secondary = page.locator('#add-secondary');
-  assert.ok(await secondary.isVisible());
+  const primary = trigger('Primary muscle');
   const touch = await page.context().newCDPSession(page);
-  const pickerFocused = () => secondary.evaluate((el) => el === document.activeElement);
-  await secondary.focus();
-  assert.ok(await pickerFocused());
-  const hint = await page.locator('#secondary-hint').boundingBox();
-  await touch.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x: hint.x + 10, y: hint.y + 5 }],
-  });
-  const heldFocus = await pickerFocused();
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  assert.equal(heldFocus, false, 'Dropdown focus should clear before the tap ends');
-  assert.ok(await secondary.locator('[value="Forearms"]').isDisabled());
+  await click('Create exercise');
+  assert.equal(await primary.getAttribute('aria-invalid'), 'true');
+  await primary.tap();
+  await menu.getByRole('button', { name: 'Cancel' }).tap();
+  assert.equal(await primaryMuscle.inputValue(), '');
+  assert.equal(await field('name').inputValue(), 'Wrist curl');
+  for (const muscle of ['Abs', 'Back', 'Abs', 'Forearms']) {
+    await pick('Primary muscle', muscle);
+    assert.equal(await primary.innerText(), muscle);
+    assert.equal(await primaryMuscle.inputValue(), muscle);
+    assert.equal(await primary.getAttribute('aria-expanded'), 'false');
+  }
+  await primary.press('Enter');
+  assert.equal(await option('Forearms').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Home');
+  assert.ok(await option('Abs').evaluate((el) => el === document.activeElement));
+  await page.keyboard.press('Escape');
+  assert.ok(await menu.isHidden());
+  assert.equal(await primary.innerText(), 'Forearms');
+  assert.ok(await primary.evaluate((el) => el.matches(':focus-visible')));
+  const secondary = trigger('Secondary muscles');
+  assert.equal(await secondary.innerText(), 'Add a muscle');
+  await secondary.tap();
+  assert.equal(await option('Add a muscle').count(), 0);
+  assert.ok(await option('Forearms').isDisabled());
+  await page.touchscreen.tap(2, 2);
+  assert.ok(await menu.isHidden());
   assert.equal(await field('share').count(), 0);
-  await checkTouchChoice(secondary, 'Biceps');
-  assert.ok(await secondary.locator('[value="Biceps"]').isDisabled());
-  await secondary.selectOption('Traps');
-  await secondary.selectOption('Core');
+  await pick('Secondary muscles', 'Biceps');
+  assert.equal(await secondary.innerText(), 'Add a muscle');
+  await secondary.tap();
+  assert.ok(await option('Biceps').isDisabled());
+  await option('Traps').tap();
+  await pick('Secondary muscles', 'Core');
   assert.ok(await secondary.isHidden());
   await page.getByRole('button', { name: 'Remove Traps' }).tap();
   assert.ok(await secondary.isVisible());
-  assert.equal(await pickerFocused(), false);
+  assert.ok(await menu.isHidden());
   await page.getByRole('button', { name: 'Remove Core' }).tap();
   await page.getByRole('button', { name: 'Remove Biceps' }).tap();
-  assert.equal(await pickerFocused(), false);
+  assert.ok(await menu.isHidden());
   assert.equal(await field('secondary').count(), 0);
-  await secondary.selectOption('Biceps');
+  await pick('Secondary muscles', 'Biceps');
   await click('Create exercise');
   assert.equal((await data()).exercises.at(-1).muscle, 'Forearms');
   await page.getByLabel('Search library').fill('Wrist curl');
@@ -279,20 +271,20 @@ async function run(browser) {
   await page.locator('.choices button:visible').click();
   assert.equal(await field('restMode').inputValue(), 'default');
   assert.equal(await primaryMuscle.inputValue(), 'Back');
-  await field('restMode').selectOption('custom');
+  await pick('Rest duration', 'Custom');
   await checkEditorSpacing();
   await click('Save exercise');
-  await defaultRest.selectOption('180');
+  await pick('Default rest duration', '3:00');
   assert.deepEqual(
     await page.evaluate(() => [restSeconds(ex('e0')), restSeconds(ex('e1'))]),
     [180, 120]
   );
   await page.locator('.choices button:visible').click();
-  await field('restMode').selectOption('default');
+  await pick('Rest duration', 'Use global default (3:00)');
   await click('Save exercise');
   assert.equal(await page.evaluate(() => restSeconds(ex('e1'))), 180);
   await page.locator('.choices button:visible').click();
-  await field('restMode').selectOption('custom');
+  await pick('Rest duration', 'Custom');
   // Let the weight field finish positioning its caret before replacing the value.
   await field('increment').focus();
   await field('increment').evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
@@ -341,7 +333,7 @@ async function run(browser) {
   await swipeUp(3);
   await page.waitForFunction((y) => window.scrollY > y, backgroundY);
   await click('+ Goal');
-  await field('exercise').selectOption('e1');
+  await pick('Exercise', 'Seated rows');
   await field('kg').fill('7,5');
   await field('reps').fill('9');
   await click('Save goal');
@@ -350,7 +342,7 @@ async function run(browser) {
   await page.locator('[name=weight]').fill('72,1');
   await page.locator('[name=arm]').fill('32,5');
   await click('Save measurements');
-  await page.locator('#app select').selectOption('arm');
+  await pick('Measurement', 'Arm');
   await page.locator('.progress-chart').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Expand chart' }).count(), 0);
   assert.equal((await data()).measurements[0].v, 32.5);
@@ -558,13 +550,18 @@ async function run(browser) {
   if (process.env.SHOTS)
     await page.screenshot({ path: path.join(process.env.SHOTS, 'overview.png'), fullPage: true });
   await click('Exercise');
-  await page.getByLabel('Period').selectOption('all');
-  await page.getByLabel('Metric').selectOption('total');
+  await trigger('Period').press('Enter');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  assert.equal(await trigger('Period').innerText(), 'All time');
+  assert.ok(await trigger('Period').evaluate((el) => el === document.activeElement));
+  await pick('Metric', 'Max reps');
+  await pick('Metric', 'Total reps');
   await picker.click();
   await search.fill('back');
   await page.getByRole('button', { name: /Pull ups/ }).click();
-  assert.equal(await page.getByLabel('Period').inputValue(), 'all');
-  assert.equal(await page.getByLabel('Metric').inputValue(), 'total');
+  assert.equal(await trigger('Period').innerText(), 'All time');
+  assert.equal(await trigger('Metric').innerText(), 'Total reps');
   await picker.click();
   await page.getByRole('button', { name: /Seated rows/ }).click();
   assert.equal(await page.innerText('.chart-value'), '17 reps');

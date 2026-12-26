@@ -9,38 +9,6 @@ document.addEventListener(
   { passive: false }
 );
 
-// Mobile browsers may otherwise keep the dropdown focused until touch release.
-document.addEventListener(
-  'pointerdown',
-  (event) => {
-    if (!event.isPrimary) return;
-    const field = event.target;
-    if (field instanceof HTMLSelectElement && event.pointerType === 'touch') {
-      field.dataset.touchPicker = 'choosing';
-    }
-    const active = document.activeElement;
-    if (active instanceof HTMLSelectElement && !active.contains(field)) {
-      active.blur();
-    }
-  },
-  true
-);
-
-// The native menu may keep focus during dismissal. Clear the visual cue at
-// the first selection event, before even a change handler that resets the value.
-function finishTouchSelection({ target }) {
-  if (target instanceof HTMLSelectElement && target.dataset.touchPicker === 'choosing') {
-    target.dataset.touchPicker = 'chosen';
-  }
-}
-function resetTouchSelection({ target }) {
-  if (target instanceof HTMLSelectElement) delete target.dataset.touchPicker;
-}
-document.addEventListener('input', finishTouchSelection, true);
-document.addEventListener('change', finishTouchSelection, true);
-document.addEventListener('blur', resetTouchSelection, true);
-document.addEventListener('keydown', resetTouchSelection, true);
-
 document.addEventListener('focusin', ({ target }) => {
   if (
     target.type !== 'text' ||
@@ -206,6 +174,7 @@ function showNotice(title, message, action, destructive = false) {
 function openEditor(title, content) {
   dialog.innerHTML = `<div class="between"><h2 id="editor-title">${esc(title)}</h2>
     <button class="compact" aria-label="Close" onclick="dialog.close()">✕</button></div>${content}`;
+  setupPickers(dialog);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
@@ -225,11 +194,13 @@ function render() {
       ${navIcon(i)}${t}</button>`
   );
   tabs[tab]();
+  setupPickers(app);
   updateTimer();
   window.lockedInCloud?.refresh();
   refreshScreenLock();
 }
 function resetView() {
+  closePicker();
   undoFrame = null;
   editing = db.active?.editing ? db.active.id : null;
   summaryId = null;

@@ -259,7 +259,7 @@ function exerciseEditor(i = -1, addToSession = false, profile = -1) {
       <label for="add-secondary">Secondary muscles <small>Optional</small></label>
       <div class="muscle-tags"></div>
       <select id="add-secondary" aria-describedby="secondary-hint">
-        <option value="">Add a muscle</option>${muscleOptions()}
+        <option value="" disabled selected>Add a muscle</option>${muscleOptions()}
       </select>
       <small id="secondary-hint">Choose up to 3. Each counts as half a set when estimates are enabled.</small>
     </div>
@@ -303,6 +303,7 @@ function exerciseEditor(i = -1, addToSession = false, profile = -1) {
 function setupSecondaryMuscles(saved) {
   const primary = dialog.querySelector('[name=muscle]');
   const picker = dialog.querySelector('#add-secondary');
+  const addButton = pickerButtons.get(picker);
   const tags = dialog.querySelector('.muscle-tags');
   const selected = new Set(saved.map((s) => s.name));
   function refresh() {
@@ -313,10 +314,10 @@ function setupSecondaryMuscles(saved) {
        <button type="button" value="${esc(name)}" aria-label="Remove ${esc(name)}">${esc(name)} <span aria-hidden="true">&times;</span></button>`
     );
     for (const option of picker.options) {
-      option.disabled = !!option.value && (option.value === primary.value || selected.has(option.value));
+      option.disabled = !option.value || option.value === primary.value || selected.has(option.value);
     }
     picker.value = '';
-    picker.hidden = selected.size >= 3;
+    addButton.hidden = selected.size >= 3;
   }
   primary.onchange = () => {
     selected.delete(primary.value);
@@ -326,16 +327,15 @@ function setupSecondaryMuscles(saved) {
     if (!picker.value) return;
     selected.add(picker.value);
     refresh();
-    if (picker.hidden) tags.querySelector('button:last-child').focus({ preventScroll: true });
+    if (addButton.hidden) tags.querySelector('button:last-child').focus({ preventScroll: true });
   };
   tags.onclick = (event) => {
     const button = event.target.closest('button');
     if (!button) return;
     selected.delete(button.value);
     refresh();
-    // Focusing a native select after a tap can reopen it on mobile.
     if (event.detail === 0) {
-      (tags.querySelector('button') || picker).focus({ preventScroll: true });
+      (tags.querySelector('button') || addButton).focus({ preventScroll: true });
     }
   };
   refresh();
