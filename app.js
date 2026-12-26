@@ -9,28 +9,12 @@ document.addEventListener(
   { passive: false }
 );
 
-// A native picker can retain focus while it closes. Keep touch feedback tied
-// to the press itself, independently of when the browser commits the value.
-let pressedSelect;
-function endSelectPress() {
-  pressedSelect?.classList.remove('select-pressed');
-  pressedSelect = null;
-}
-document.addEventListener('pointerup', endSelectPress, true);
-document.addEventListener('pointercancel', endSelectPress, true);
-window.addEventListener('blur', endSelectPress);
-
+// Mobile browsers may otherwise keep the dropdown focused until touch release.
 document.addEventListener(
   'pointerdown',
   (event) => {
-    if (!event.isPrimary) return;
-    endSelectPress();
-    if (event.pointerType === 'touch' && event.target instanceof HTMLSelectElement) {
-      pressedSelect = event.target;
-      pressedSelect.classList.add('select-pressed');
-    }
     const active = document.activeElement;
-    if (active instanceof HTMLSelectElement && !active.contains(event.target)) {
+    if (event.isPrimary && active instanceof HTMLSelectElement && !active.contains(event.target)) {
       active.blur();
     }
   },
