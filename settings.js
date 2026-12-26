@@ -180,7 +180,7 @@ function routineEditor(i = -1) {
       ${i >= 0 && !fixed ? `<button type="button" class="danger plain full" onclick="deleteRoutine(${i})">Delete routine</button>` : ''}
     </div></form>`
   );
-  setupPlans();
+  setupPlans(r.groups);
 }
 function selectRoutineItem(input) {
   const row = input.closest('.routine-order'),
@@ -189,11 +189,13 @@ function selectRoutineItem(input) {
     !input.checked || !row.querySelector('[name=override]').checked;
   const firstUnchecked = [...list.children].find((x) => x !== row && !x.querySelector('input').checked);
   list.insertBefore(row, firstUnchecked || null);
+  updateSupersetOptions();
 }
 function reorderRoutine(button, direction) {
   const row = button.closest('.routine-order');
   if (direction < 0) row.previousElementSibling?.before(row);
   else if (row.nextElementSibling?.querySelector('input').checked) row.nextElementSibling.after(row);
+  updateSupersetOptions();
   row.scrollIntoView({ block: 'nearest' });
 }
 function saveRoutine(event, i) {
@@ -205,8 +207,6 @@ function saveRoutine(event, i) {
     return showNotice('Check your routine', 'Give the routine a name and choose at least one exercise.');
   const firstInvalid = event.target.querySelector(':invalid:not(fieldset)');
   if (firstInvalid) {
-    const details = firstInvalid.closest('details');
-    if (details) details.open = true;
     firstInvalid.reportValidity();
     return;
   }

@@ -39,15 +39,42 @@ function routinePlanFields(e, r) {
     timed = e.kind === 'timed';
   const input = (name, label, value, min = 1, max = 9999, step = 1) =>
     `<label>${label}<input type="number" name="${name}" value="${value}" min="${min}" max="${max}" step="${step}" required></label>`;
-  return `<details class="plan"><summary>Plan & superset</summary>
- <label class="check"><input type="checkbox" name="link" ${r.groups?.[e.id] && r.ids.indexOf(e.id) > 0 && r.groups[e.id] === r.groups[r.ids[r.ids.indexOf(e.id) - 1]] ? 'checked' : ''}>Pair with previous exercise</label>
- <label class="check"><input name="override" type="checkbox" ${override ? 'checked' : ''} onchange="this.closest('details').querySelector('fieldset').disabled=!this.checked">Customize for this routine</label>
+  return `<div class="plan" role="group" aria-label="${esc(e.name)} options">
+ <label class="check superset-option" hidden>
+   <span>Superset with <strong></strong></span>
+   <input type="checkbox" role="switch" name="link">
+ </label>
+ <label class="check">
+   <span>Customize exercise<small id="plan-hint-${e.id}">Only applies to this routine</small></span>
+   <input name="override" type="checkbox" role="switch" aria-label="Customize exercise" aria-describedby="plan-hint-${e.id}"
+     ${override ? 'checked' : ''} onchange="this.closest('.plan').querySelector('fieldset').disabled=!this.checked">
+ </label>
  <fieldset ${override ? '' : 'disabled'}>
  <div class="row">${input('sets', 'Sets', p.sets, 1, 30)}${input('min', timed ? 'Min s' : 'Min reps', p.min)}${input('max', timed ? 'Max s' : 'Max reps', p.max)}</div>
  <div class="row">${input('rest', 'Rest (s)', restSeconds(p), 1, 86400)}${timed ? '' : input('increment', 'Step (kg)', p.increment, 0.000001, 9999, 'any')}</div>
- <div class="planned-types"></div></fieldset></details>`;
+ <div class="planned-types"></div></fieldset></div>`;
 }
-function setupPlans() {
+function updateSupersetOptions(groups) {
+  let previous = null;
+  for (const row of dialog.querySelectorAll('.routine-order')) {
+    const exercise = row.querySelector('[name=exercise]');
+    const label = row.querySelector('.superset-option');
+    const link = label.querySelector('input');
+    const partner = exercise.checked ? previous : null;
+    label.hidden = !partner;
+    link.disabled = !partner;
+    // Keep a checked link only while it still points to the same exercise.
+    if (!partner || link.value !== partner.id) link.checked = false;
+    if (partner && groups) {
+      link.checked = !!groups[partner.id] && groups[partner.id] === groups[exercise.value];
+    }
+    link.value = partner?.id || '';
+    label.querySelector('strong').textContent = partner?.name || '';
+    if (exercise.checked) previous = ex(exercise.value);
+  }
+}
+function setupPlans(groups) {
+  updateSupersetOptions(groups);
   for (const row of dialog.querySelectorAll('.routine-order')) {
     const fields = row.querySelector('fieldset'),
       sets = fields.querySelector('[name=sets]'),
@@ -93,11 +120,7 @@ function collectPlans(form) {
     if (!input.checked) continue;
     const id = input.value,
       get = (name) => row.querySelector('[name="' + name + '"]');
-    if (get('link').checked) {
-      if (!prev) {
-        showNotice('Check superset', 'The first exercise cannot follow another exercise.');
-        return;
-      }
+    if (prev && get('link').checked && get('link').value === prev) {
       groups[id] = groups[prev] ?? (groups[prev] = uid());
     }
     prev = id;

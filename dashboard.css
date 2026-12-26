@@ -63,7 +63,7 @@ nav button {
 }
 .plan {
   width: 100%;
-  margin: 0;
+  margin: 2px 0 8px;
   display: none;
 }
 .routine-order {
@@ -74,14 +74,48 @@ nav button {
 .routine-order > label {
   flex: 1;
 }
+.routine-order:has([name='exercise']:checked) {
+  padding-top: 6px;
+}
 .routine-order:has([name='exercise']:checked) .plan {
   display: block;
 }
-.plan summary {
-  color: var(--lime);
-  font-size: 13px;
-  min-height: 36px;
+.routine-order:has([name='exercise']:checked) > label {
+  font-weight: 650;
+}
+.plan > .check {
+  justify-content: space-between;
+  margin-left: 30px;
+  min-height: 44px;
   padding: 4px 0;
+}
+.plan > .check small {
+  display: block;
+  margin-top: 1px;
+}
+.plan input[role='switch'] {
+  appearance: none;
+  width: 36px;
+  height: 22px;
+  border: none;
+  border-radius: 12px;
+  padding: 3px;
+  background: #50525d;
+}
+.plan input[role='switch']::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+}
+.plan input[role='switch']:checked {
+  background: var(--lime);
+}
+.plan input[role='switch']:checked::before {
+  transform: translateX(14px);
+  background: #12150d;
 }
 .plan fieldset {
   margin: 0;
@@ -92,7 +126,7 @@ nav button {
 .plan fieldset:disabled {
   display: none;
 }
-.plan input {
+.plan fieldset input {
   padding: 9px 5px;
 }
 .planned-types {

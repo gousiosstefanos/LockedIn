@@ -41,7 +41,10 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 ## Routines and machine settings
 
-The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Open **Edit → Plan & superset** under a selected exercise. Enable customization to change the number and types of sets, target range, rest duration and increment for just that routine. A planned warm-up uses one of the specified set slots. Reorder exercises before pairing each partner with the previous exercise. During a workout, **More** also lets you create or break a superset. Rest starts after the last available partner in the round.
+The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Select an exercise in the routine editor to see its options.
+
+- Turn on **Customize exercise** to change the number and types of sets, target range, rest duration and weight increment for this routine only. A planned warm-up uses one of the specified set slots. Turn customization off to use the exercise library defaults.
+- To pair two exercises, put them next to each other. Under the second exercise, turn on **Superset with** followed by the first exercise’s name. For example, if Pull ups comes before Seated rows, turn on **Superset with Pull ups** under Seated rows. The app alternates between them and starts the rest timer after each round. Changing the preceding exercise clears the pairing. During a workout, **More** also lets you create or break a superset.
 
 In **Settings → Exercise library**, search by exercise name and use **All muscles** to filter by workout category or primary muscle. The dropdown lists only primary muscles used by exercises in your library. For example, choose **Chest** and search for **press** to narrow the list to chest presses.
 
