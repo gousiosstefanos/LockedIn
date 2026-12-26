@@ -214,10 +214,24 @@ async function run(browser) {
   assert.equal(await primaryMuscle.inputValue(), '');
   assert.ok(await primaryMuscle.evaluate((el) => el.validity.valueMissing));
   await field('name').fill('Wrist curl');
+  const touch = await page.context().newCDPSession(page);
+  const border = (field) => field.evaluate((el) => getComputedStyle(el).borderTopColor);
+  const normalBorder = await border(primaryMuscle);
+  const muscleBox = await primaryMuscle.boundingBox();
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: muscleBox.x + 20, y: muscleBox.y + 20 }],
+  });
+  assert.notEqual(await border(primaryMuscle), normalBorder);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  assert.equal(await border(primaryMuscle), normalBorder);
+  await primaryMuscle.tap();
+  assert.equal(await border(primaryMuscle), normalBorder, 'Highlight ends on release');
+  await primaryMuscle.focus();
   await primaryMuscle.selectOption('Forearms');
+  assert.equal(await border(primaryMuscle), normalBorder);
   const secondary = page.locator('#add-secondary');
   assert.ok(await secondary.isVisible());
-  const touch = await page.context().newCDPSession(page);
   const pickerFocused = () => secondary.evaluate((el) => el === document.activeElement);
   await secondary.focus();
   assert.ok(await pickerFocused());

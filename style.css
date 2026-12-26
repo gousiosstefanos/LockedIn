@@ -144,9 +144,14 @@ button {
 select {
   -webkit-tap-highlight-color: transparent;
 }
-select:focus,
-select:active {
+select.select-pressed {
   border-color: var(--lime);
+}
+@media (hover: hover) and (pointer: fine) {
+  select:focus,
+  select:active {
+    border-color: var(--lime);
+  }
 }
 button:active {
   filter: brightness(1.25);
