@@ -224,9 +224,15 @@ async function run(browser) {
   await secondary.selectOption('Traps');
   await secondary.selectOption('Core');
   assert.ok(await secondary.isHidden());
-  await click('Remove Traps');
+  await page.getByRole('button', { name: 'Remove Traps' }).tap();
   assert.ok(await secondary.isVisible());
-  await click('Remove Core');
+  const pickerFocused = () => secondary.evaluate((el) => el === document.activeElement);
+  assert.equal(await pickerFocused(), false);
+  await page.getByRole('button', { name: 'Remove Core' }).tap();
+  await page.getByRole('button', { name: 'Remove Biceps' }).tap();
+  assert.equal(await pickerFocused(), false);
+  assert.equal(await field('secondary').count(), 0);
+  await secondary.selectOption('Biceps');
   await click('Create exercise');
   assert.equal((await data()).exercises.at(-1).muscle, 'Forearms');
   await page.getByLabel('Search library').fill('Wrist curl');

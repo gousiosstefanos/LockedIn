@@ -333,7 +333,10 @@ function setupSecondaryMuscles(saved) {
     if (!button) return;
     selected.delete(button.value);
     refresh();
-    picker.focus({ preventScroll: true });
+    // Focusing a native select after a tap can reopen it on mobile.
+    if (event.detail === 0) {
+      (tags.querySelector('button') || picker).focus({ preventScroll: true });
+    }
   };
   refresh();
 }
