@@ -231,6 +231,17 @@ function render() {
   tabs[tab]();
   const showClock = tab === 'Workout' && db.active && !db.active.past && !summaryId;
   document.querySelector('#workout-clock').hidden = !showClock;
+  const date = document.querySelector('#home-date');
+  date.hidden = !(tab === 'Workout' && !db.active && !summaryId);
+  if (!date.hidden) {
+    const now = new Date();
+    date.dateTime = day(now);
+    date.textContent = now.toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+  }
   setupPickers(app);
   updateTimer();
   window.lockedInCloud?.refresh();

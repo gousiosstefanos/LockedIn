@@ -5,32 +5,43 @@ function prescribed(e, plan) {
   return { ...e, sets, min, max, rest, increment, customRest, types };
 }
 const currentExercise = (item) => prescribed(ex(item.id), item.plan);
+const editIcon = `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/></svg>`;
+function routineExercises(r) {
+  return r.ids.map(ex).filter((e) => e && !e.deleted && allowed(e, r.id));
+}
+function routineOverview(r, all) {
+  const items = routineExercises(r).map((e) => prescribed(e, r.plans?.[e.id]));
+  const history = all.filter((w) => w.routineId === r.id);
+  const avg = averageDuration(history);
+  const sets = sumBy(items, (e) => e.sets - (e.types?.filter((t) => t === 'warmup').length || 0));
+  const summary = `${items.length} ${items.length === 1 ? 'exercise' : 'exercises'} · ${setCount(sets, true)}${avg ? ' · ~' + avg + ' min' : ''}`;
+  return { items, summary, last: history.at(-1) };
+}
 function routinePreview(i) {
   const r = db.routines[i];
+  const { items, summary } = routineOverview(r, completedLog());
+  const timed = items.some((e) => e.kind === 'timed');
   openEditor(
     r.name,
-    joinHTML(r.ids, (id) => {
-      const e = prescribed(ex(id), r.plans?.[id]);
-      return (
-        '<div class="list-item"><strong>' +
-        esc(e.name) +
-        '</strong><small>' +
-        e.sets +
-        ' × ' +
-        e.min +
-        (e.max !== e.min ? '–' + e.max : '') +
-        (e.kind === 'timed' ? ' s' : ' reps') +
-        ' · ' +
-        restLabel(restSeconds(e)) +
-        (r.groups?.[id] ? ' · Superset' : '') +
-        '</small></div>'
-      );
-    }) +
-      '<button class="primary full" onclick="dialog.close();start(\'' +
-      r.id +
-      '\')">Start workout</button><button class="full spaced" onclick="routineEditor(' +
-      i +
-      ')">Edit routine</button>'
+    `<small class="preview-summary">${summary}</small>
+    <div class="between preview-heading"><span>Exercise</span><span>Sets × ${timed ? 'reps / time' : 'reps'}</span></div>
+    <ol class="preview-list" aria-label="Exercises">
+      ${joinHTML(items, (e, index) => {
+        const target = e.min === e.max ? e.min : e.min + '–' + e.max;
+        const warmups = e.types?.filter((t) => t === 'warmup').length;
+        return `<li>
+          <span class="preview-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+          <div><strong>${esc(e.name)}</strong>
+            <small>${esc(e.muscle)} · <span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="9"/><path d="M12 9v4l3 1M9 1h6"/></svg> ${restLabel(restSeconds(e))} rest</span>${r.groups?.[e.id] ? ' · Superset' : ''}${warmups ? ' · Includes ' + warmups + ' warm-up' + (warmups > 1 ? 's' : '') : ''}</small>
+          </div>
+          <b class="accent">${e.sets} × ${target}${e.kind === 'timed' ? ' s' : ''}</b>
+        </li>`;
+      })}
+    </ol>
+    <div class="routine-actions">
+      <button aria-label="Edit routine" onclick="routineEditor(${i})">${editIcon}Edit</button>
+      <button class="primary" onclick="dialog.close();start('${r.id}')">Start workout</button>
+    </div>`
   );
 }
 // Routine edits stay with their rows until the user saves the whole routine.

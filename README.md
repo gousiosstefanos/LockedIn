@@ -59,14 +59,16 @@ Save details like seat height, pin position or handle choice in **Settings → E
 
 The sign-in screen can request recovery email through Supabase. Email delivery and an allowed return URL are needed for **Forgot password?**. Manual invitation links still work independently.
 
+On the **Workout** tab, tap **Preview** to check exercise order, muscles, rest times and targets. Scroll the list while **Edit** and **Start workout** stay in reach. Use the pencil on a routine card to edit it directly.
+
 ## During a workout
 
-- **Logs** shows the last three working sessions and records. **Undo** restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
+- **Logs** shows the last three working sessions and records. The **Undo** arrow beside the workout name turns lime when available and restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
 - Tap **Details** beside the workout name to change the session name or date. Save to apply both changes, or tap outside to cancel.
 - Tap a set number and choose its type, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range and your configured increment.
 - Turn on **Settings → Keep screen awake** to keep the display on during a workout if your browser supports it.
 - Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
-- Enter a weight with a comma or a dot, or use the minus and plus buttons for the exercise's configured increment. For pull-ups, enter only added weight and use zero for unweighted sets.
+- Tap − or + to adjust reps by one or weight by the exercise's configured increment. Tap either number to type it directly. Weights accept a comma or a dot. For pull-ups, enter only added weight and use zero for unweighted sets.
 - Use **+ Set** to append a normal set. Tap a set number or tag to choose Normal, Warm-up (W), Failure (F) or Drop set (D) or remove the set. Undo is available briefly after removal. Choose **Insert warm-up before working sets** in the same menu to keep all planned sets.
 - Failure sets automatically record 0 RIR. Failure and drop sets count as working sets. For a drop set, enter the reduced weight you used.
 - **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. **More** moves or removes an exercise.

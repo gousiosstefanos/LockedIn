@@ -12,16 +12,25 @@ nav button {
   margin: 12px 0;
 }
 .week-card {
+  margin: 12px 0 15px;
+  padding: 14px;
   background: linear-gradient(140deg, #252c1e, #1b1e20);
   border-color: #415031;
 }
+.week-card .between:first-child small {
+  color: var(--lime);
+  font-weight: 600;
+}
+.week-card .between:last-child {
+  gap: 3px;
+}
 .week-strip {
-  margin: 15px 0;
+  margin: 12px 0;
 }
 .week-strip span {
   display: grid;
   place-items: center;
-  min-height: 34px;
+  min-height: 31px;
   background: #141617;
   border-radius: 10px;
   font-size: 13px;
@@ -36,18 +45,165 @@ nav button {
   outline: 1px solid var(--lime);
   outline-offset: 1px;
 }
-.routine a {
-  font-size: 14px;
-  color: var(--lime);
-  text-decoration: none;
-  padding: 10px 0;
+.routine-heading h1 {
+  font-size: 22px;
+  letter-spacing: -0.4px;
+  margin: 0;
 }
-.routine p {
-  margin: 6px 0;
+.routine {
+  margin: 9px 0 12px;
+  padding: 14px;
+}
+.routine h2 {
+  font-size: 19px;
+  letter-spacing: -0.25px;
 }
 .routine small {
   display: block;
-  margin: 6px 0;
+  margin-top: 1px;
+  font-size: 12px;
+}
+.routine-edit {
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  margin-right: -6px;
+}
+.routine p {
+  margin: 11px 0 13px;
+  color: #d4d5dd;
+  font-size: 13px;
+}
+.routine-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr;
+  gap: 9px;
+}
+.routine-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  font-size: 15px;
+  padding: 7px;
+}
+.routine-actions button:first-child {
+  font-size: 14px;
+}
+.empty-workout {
+  margin-top: 2px;
+  font-size: 15px;
+  min-height: 46px;
+  background: var(--card);
+}
+#editor[open]:has(.preview-list) {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  width: min(94%, 450px);
+  padding-block: 0;
+}
+#editor:has(.preview-list) > .between:first-child {
+  padding-top: 16px;
+  margin: 0;
+  align-items: start;
+}
+#editor:has(.preview-list) #editor-title {
+  font-size: 23px;
+  letter-spacing: -0.45px;
+  line-height: 1.35;
+}
+.preview-summary {
+  margin-top: -6px;
+  padding-right: 44px;
+  color: #b8bac5;
+}
+dialog > .preview-heading {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 20px 0 0;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.preview-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.preview-list li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(60px, max-content);
+  gap: 7px;
+  align-items: baseline;
+  padding: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.preview-list li + li {
+  border-top: 1px solid #303138;
+}
+.preview-number {
+  color: #989ba9;
+  font-size: 12px;
+  font-weight: 500;
+}
+.preview-list strong {
+  font-weight: 650;
+  font-size: 15px;
+  line-height: 1.28;
+  display: block;
+}
+.preview-list small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+.preview-list small span {
+  white-space: nowrap;
+}
+.preview-list svg {
+  vertical-align: -2px;
+}
+.preview-list b {
+  text-align: right;
+  font-weight: 650;
+  max-width: 105px;
+}
+.preview-list + .routine-actions {
+  border-top: 1px solid var(--line);
+  padding: 13px 0 15px;
+}
+@media (max-width: 360px) {
+  .week-card small,
+  .preview-list small {
+    font-size: 11px;
+  }
+  .routine p,
+  .preview-summary,
+  #home-date {
+    font-size: 12px;
+  }
+  .routine-actions {
+    grid-template-columns: 1fr 1.45fr;
+  }
+  .routine-actions button {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .preview-list li {
+    gap: 4px;
+    grid-template-columns: 20px minmax(0, 1fr) minmax(54px, max-content);
+  }
+  .preview-list strong {
+    font-size: 14px;
+  }
 }
 .month-controls #history-month {
   margin: 0;
@@ -203,15 +359,15 @@ nav button {
   padding-inline: 3px;
 }
 .undo-action {
-  display: block;
-  margin-left: auto;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  padding: 0;
   color: var(--lime);
-  font-size: 13px;
-  min-height: 36px;
-  padding: 5px;
 }
 .undo-action:disabled {
-  display: none;
+  color: var(--muted);
+  cursor: default;
 }
 .sets.timed {
   grid-template-columns: 40px 1fr 2fr 44px;

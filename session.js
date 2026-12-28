@@ -125,7 +125,8 @@ function showUndo() {
   const button = app.querySelector('.undo-action');
   if (!button || !undoFrame) return;
   button.disabled = false;
-  button.textContent = '↶ Undo ' + undoFrame.label;
+  button.title = 'Undo ' + undoFrame.label;
+  button.setAttribute('aria-label', button.title);
 }
 const elapsedSet = (start) => Math.max(1, Math.round((Date.now() - start) / 1000));
 function timeSet(i, j) {

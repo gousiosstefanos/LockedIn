@@ -55,9 +55,7 @@ function start(id, past = false) {
     duration: 0,
     items: [],
   };
-  w.items = (r?.ids || [])
-    .filter((id) => allowed(ex(id), w.routineId) && !ex(id).deleted)
-    .map((id) => newItem(id, w));
+  if (r) w.items = routineExercises(r).map((e) => newItem(e.id, w));
   if (past) w.past = true;
   db.active = w;
   resetWorkoutView();
@@ -92,11 +90,12 @@ function workout() {
   const next = !editing && !w.past && current >= 0 ? nextExercise(w.items, current) : null;
   app.innerHTML = `<div class="between workout-heading">
       <h1>${esc(w.name)}</h1>
-      ${editing || w.past ? '' : `<button class="plain session-details" aria-haspopup="dialog" onclick="editSessionDetails()">
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/></svg>Details</button>`}
+      <button class="plain undo-action" disabled aria-label="Undo last action" onclick="undoAction()">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2"/></svg>
+      </button>
+      ${editing || w.past ? '' : `<button class="plain session-details" aria-haspopup="dialog" onclick="editSessionDetails()">${editIcon}Details</button>`}
     </div>
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
-    <button class="plain undo-action" ${undoFrame ? '' : 'disabled'} onclick="undoAction()">↶ Undo ${esc(undoFrame?.label || 'last action')}</button>
     <progress id="workout-progress" aria-label="Working sets completed" value="0"></progress>
     ${editing || w.past ? historyFields(w) : ''}
     ${joinHTML(
@@ -106,6 +105,7 @@ function workout() {
     <button class="full" onclick="pickExercise()">+ Add exercise</button>
     <p><button class="primary full" id="finish" onclick="finish()">${editing ? 'Save edited workout' : 'Finish workout'}</button></p>
     <button class="danger plain full" onclick="cancelWorkout()">Discard ${editing ? 'changes' : 'workout'}</button>`;
+  showUndo();
   updateTotals();
 }
 function updateTotals() {
@@ -169,7 +169,11 @@ function exerciseCard(item, i) {
 }
 function setRow(s, i, j, label, old, e) {
   const args = `${i},${j}`;
-  const completion = `<button class="set-completion${s.done ? ' done' : ''}" aria-label="Complete set ${j + 1}" onclick="toggleSet(${args})" aria-pressed="${s.done}"></button>`;
+  const completion = `<button class="set-completion${s.done ? ' done' : ''}" aria-label="Complete set ${j + 1}" onclick="toggleSet(${args})" aria-pressed="${s.done}">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m4.5 12.5 5 5 10-11" pathLength="1"/>
+    </svg>
+  </button>`;
   if (e.kind === 'timed')
     return `<div class="sets timed ${setType(s)}">
  <button class="set-options" aria-label="Set ${j + 1} options" onclick="setOptions(${args})">${label}<small>⋯</small></button>
@@ -186,7 +190,11 @@ function setRow(s, i, j, label, old, e) {
       <input aria-label="Set ${j + 1} weight" name="kg" type="text" inputmode="decimal" value="${esc(s.kg)}" oninput="editSet(${args},'kg',this.value)">
       <button aria-label="Increase weight by ${e.increment} kg" onclick="stepWeight(${args},1)">+</button>
     </div>
-    <input aria-label="Set ${j + 1} reps" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.reps)}" oninput="editSet(${args},'reps',this.value)">
+    <div class="stepper rep-stepper">
+      <button aria-label="Decrease reps for set ${j + 1}" onclick="stepReps(this,-1)">−</button>
+      <input aria-label="Set ${j + 1} reps" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.reps)}" oninput="editSet(${args},'reps',this.value)">
+      <button aria-label="Increase reps for set ${j + 1}" onclick="stepReps(this,1)">+</button>
+    </div>
     ${completion}
   </div>`;
 }
@@ -200,7 +208,23 @@ function expandItem(i) {
 }
 const cardScrollBehavior = () =>
   matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-function renderCardChange(after) {
+function showSetCompletion(body, { index, top }) {
+  const button = body.querySelectorAll('.set-completion')[index];
+  // Keep the tap aligned when the Coach action disappears above the row.
+  const shift = top - button.getBoundingClientRect().top;
+  if (shift > 1) {
+    const spacer = body.querySelector('.captions');
+    const margin = parseFloat(getComputedStyle(spacer).marginBottom);
+    spacer.animate(
+      [{ marginBottom: margin + shift + 'px' }, { marginBottom: margin + 'px' }],
+      { duration: 180, delay: 120, fill: 'backwards', easing: 'ease-out' }
+    );
+  }
+  // The closing card still has the button from before the tap.
+  button.setAttribute('aria-pressed', 'true');
+  button.classList.add('done', 'completing');
+}
+function renderCardChange(after, completedSet) {
   const cards = [...app.querySelectorAll('.exercise')];
   const previous = cards.findIndex((card) => card.classList.contains('current'));
   const outgoing = cards[previous]?.querySelector('.exercise-body');
@@ -213,7 +237,14 @@ function renderCardChange(after) {
   // Keep the previous rows visible but non-interactive until the card closes.
   if (outgoing) {
     outgoing.inert = true;
+    outgoing.querySelector('.completing')?.classList.remove('completing');
     app.querySelectorAll('.exercise')[previous].append(outgoing);
+    if (completedSet != null) {
+      showSetCompletion(outgoing, completedSet);
+      // Let the check draw before collapsing. The rest timer is already running.
+      timing.delay = 220;
+      timing.fill = 'backwards';
+    }
     const collapse = outgoing.animate([{ height: height + 'px', opacity: 1 }, closed], timing);
     collapse.onfinish = () => {
       const current = outgoing.isConnected;
@@ -268,6 +299,13 @@ function stepWeight(i, j, d) {
   editSet(i, j, 'kg', String(+value.toFixed(6)));
   render();
 }
+function stepReps(button, direction) {
+  const input = button.parentElement.querySelector('input');
+  const previous = input.value;
+  if (!previous || input.valueAsNumber < 1) input.value = '1';
+  else input.stepUp(direction);
+  if (input.value !== previous) input.dispatchEvent(new Event('input', { bubbles: true }));
+}
 function toggleSet(i, j) {
   const w = db.active,
     item = w.items[i],
@@ -296,6 +334,10 @@ function toggleSet(i, j) {
     s.sid ??= uid();
     db.timer = { sid: s.sid, started, end: started + restSeconds(currentExercise(item)) * 1000 };
   }
+  const completedSet =
+    s.done && cardScrollBehavior() !== 'instant'
+      ? { index: j, top: app.querySelectorAll('.current .set-completion')[j].getBoundingClientRect().top }
+      : null;
   const done = complete(item);
   const alternate = s.done && (partner || firstInGroup(item));
   if (alternate) expanded = alternate.id;
@@ -320,9 +362,10 @@ function toggleSet(i, j) {
           .querySelector('.current')
           ?.scrollIntoView({ block: 'nearest', behavior: cardScrollBehavior() });
       else revealNextSet();
-    });
+    }, completedSet);
   render();
   if (s.done && !editing) revealNextSet();
+  if (completedSet) showSetCompletion(app.querySelector('.current'), completedSet);
 }
 function revealNextSet() {
   const row = app.querySelector('.current .sets > button[aria-pressed="false"]')?.parentElement;

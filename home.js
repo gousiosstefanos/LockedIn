@@ -18,13 +18,7 @@ function homeScreen() {
     week = all.filter((w) => w.date >= start),
     log = recordLog(all);
   const days = new Set(week.map((w) => w.date));
-  const date = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date());
-  return `<p class="eyebrow">${date}</p><h1>Ready to train?</h1>
- <section class="week-card"><div class="between"><strong>This week</strong><small>${week.length} / ${db.weekTarget || 3} workouts</small></div>
+  return `<section class="week-card"><div class="between"><strong>This week</strong><small>${week.length} / ${db.weekTarget || 3} workouts</small></div>
  <div class="calendar week-strip">${joinHTML([...'MTWTFSS'], (name, i) => {
    const d = shiftDate(start, i);
    return (
@@ -40,26 +34,25 @@ function homeScreen() {
    );
  })}</div>
  <div class="between"><small>${setCount(sumBy(week, count), true)}</small><small>${sumBy(week, (w) => log.get(w.id).length)} new records</small><small>${Math.round(sumBy(week, (w) => w.duration) / 60)} min</small></div></section>
- <div class="between"><h2>Your routines</h2><button class="plain compact accent" onclick="changeTab('Settings');routineEditor()">+ Create routine</button></div>
+ <div class="between routine-heading"><h1>Your routines</h1><button class="plain compact accent" onclick="changeTab('Settings');routineEditor()">+ Create routine</button></div>
  ${joinHTML(db.routines, (r, i) => {
-   const items = r.ids.map(ex).filter((e) => e && !e.deleted && allowed(e, r.id)),
-     history = all.filter((x) => x.routineId === r.id),
-     last = history.at(-1),
-     avg = averageDuration(history);
-   return `<section class="routine"><div class="between"><h2>${esc(r.name)}</h2><div class="between">
- <a href="#preview" onclick="event.preventDefault();routinePreview(${i})">Preview</a>
- <a href="#edit" aria-label="Edit ${esc(r.name)}" onclick="event.preventDefault();routineEditor(${i})">Edit</a></div></div>
- <p>${items.length} exercises · ${setCount(
-   sumBy(items, (e) => {
-     const p = r.plans?.[e.id];
-     return p?.types ? p.types.filter((x) => x !== 'warmup').length : (p?.sets ?? e.sets);
-   }),
-   true
- )}${avg ? ' · ~' + avg + ' min' : ''}</p>
- ${last ? '<small>Last · ' + friendlyDate(last.date) + '</small>' : ''}
- <button class="primary full" onclick="start('${r.id}')">Start workout</button></section>`;
+   const { summary, last } = routineOverview(r, all);
+   return `<section class="routine">
+     <div class="between">
+       <div><h2>${esc(r.name)}</h2>
+       ${last ? '<small>Last trained ' + friendlyDate(last.date).replace(/^(Today|Yesterday)$/, (s) => s.toLowerCase()) + '</small>' : ''}</div>
+       <button class="plain routine-edit" aria-label="Edit ${esc(r.name)}" aria-haspopup="dialog" onclick="routineEditor(${i})">${editIcon}</button>
+     </div>
+     <p>${summary}</p>
+     <div class="routine-actions">
+       <button aria-haspopup="dialog" onclick="routinePreview(${i})">
+         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Preview
+       </button>
+       <button class="primary" onclick="start('${r.id}')">Start workout</button>
+     </div>
+   </section>`;
  })}
- <button class="full" onclick="start('custom')">+ Empty workout</button>`;
+ <button class="full empty-workout" onclick="start('custom')">+ Empty workout</button>`;
 }
 let screenLock,
   requestingLock = false;

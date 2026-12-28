@@ -91,6 +91,14 @@ header:has(#workout-clock:not([hidden])) img {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+header:has(#home-date:not([hidden])) {
+  padding-bottom: 4px;
+  row-gap: 0;
+}
+#home-date {
+  font-weight: 500;
+}
+#home-date:not([hidden]) ~ #sync-status,
 #workout-clock:not([hidden]) + #sync-status {
   flex-basis: 100%;
   text-align: right;
@@ -610,16 +618,12 @@ section .tabs {
   padding: 7px;
   min-height: 40px;
 }
-.routine p {
-  font-size: 14px;
-  color: var(--muted);
-}
-.routine .primary {
-  margin-top: 5px;
+.workout-heading {
+  gap: 3px;
 }
 .workout-heading h1 {
   min-width: 0;
-  margin: 8px 0;
+  margin: 8px auto 8px 0;
   font-size: 26px;
 }
 .session-details {
@@ -707,8 +711,8 @@ section .tabs {
 }
 .sets {
   display: grid;
-  grid-template-columns: 38px minmax(50px, 1fr) minmax(115px, 2fr) minmax(44px, 0.9fr) 44px;
-  gap: 5px;
+  grid-template-columns: 34px minmax(40px, 1fr) minmax(102px, 2.4fr) minmax(86px, 2fr) 42px;
+  gap: 4px;
   align-items: center;
   margin: 8px 0;
   text-align: center;
@@ -740,9 +744,52 @@ section .tabs {
   border: 2px solid currentColor;
   border-radius: 50%;
 }
-.set-completion[aria-pressed='true']::before {
-  content: '✓';
-  font-size: 18px;
+.set-completion[aria-pressed='false'] svg {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .set-completion.done.completing {
+    position: relative;
+    animation: set-pop 280ms ease-out;
+  }
+  .set-completion.done.completing::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: var(--lime);
+    animation: set-fill 145ms ease-out;
+  }
+  .set-completion.done.completing svg {
+    position: relative;
+    stroke-dasharray: 1;
+    animation: draw-check 150ms 70ms ease-out backwards;
+  }
+  @keyframes set-pop {
+    0% {
+      background: #333c21;
+      transform: scale(0.93);
+    }
+    52% {
+      transform: scale(1.06);
+    }
+  }
+  @keyframes set-fill {
+    from {
+      clip-path: circle(9px);
+    }
+    to {
+      clip-path: circle(72%);
+    }
+  }
+  @keyframes draw-check {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
 }
 .sets small {
   font-size: 11px;
@@ -843,10 +890,13 @@ section .tabs {
 }
 .stepper {
   display: grid;
-  grid-template-columns: 1fr 1.65fr 1fr;
+  grid-template-columns: 1fr minmax(48px, 1.65fr) 1fr;
   background: #282930;
   border: 1px solid #3c3e47;
   border-radius: 10px;
+}
+.rep-stepper {
+  grid-template-columns: 1fr 1.08fr 1fr;
 }
 .stepper button,
 .stepper input {
@@ -1381,6 +1431,7 @@ dialog > .between {
   font-size: 18px;
 }
 .cloud-locked #app,
+.cloud-locked #home-date,
 .cloud-locked #workout-clock,
 .cloud-locked #nav,
 .cloud-locked #timer,
@@ -1441,8 +1492,14 @@ dialog > .between {
     padding-inline: 8px;
   }
   .sets {
-    grid-template-columns: 34px minmax(40px, 1fr) minmax(112px, 2.4fr) minmax(38px, 1fr) 40px;
+    grid-template-columns: 30px minmax(32px, 1fr) minmax(94px, 2.5fr) minmax(76px, 2fr) 38px;
     gap: 3px;
+  }
+  .stepper:not(.rep-stepper) {
+    grid-template-columns: 1fr minmax(44px, 1.65fr) 1fr;
+  }
+  .stepper input[name='kg'] {
+    letter-spacing: -0.65px;
   }
   .sets small {
     font-size: 10px;

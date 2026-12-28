@@ -137,9 +137,9 @@ async function run(browser) {
   await page.locator('[name=email]').fill('demo@example.org');
   await page.locator('[name=password]').fill('mock');
   await click('Sign in');
-  await page.getByText('Ready to train?').waitFor();
+  await page.getByText('Your routines').waitFor();
   await checkLongPress(page.locator('header img'), false);
-  await checkLongPress(page.locator('.routine a').first(), false);
+  await checkLongPress(page.locator('.routine .routine-edit').first(), false);
   await page.locator('#app h1').dblclick({ position: { x: 16, y: 16 } });
   assert.equal(await page.evaluate(() => getSelection().toString()), '');
   assert.deepEqual(
@@ -527,11 +527,23 @@ async function run(browser) {
   assert.equal(await page.getByRole('button', { name: 'Expand chart' }).count(), 0);
   assert.equal((await data()).measurements[0].v, 32.5);
   await click('Workout');
-  await page.locator('.routine:has-text("Upper A") button').click();
+  await page.locator('.routine:has-text("Upper A") .primary').click();
   const workoutClock = page.locator('header #workout-clock');
   assert.ok(await workoutClock.isVisible());
   assert.match(await workoutClock.innerText(), /^\d+:\d{2}$/);
   const initialSession = (await data()).active;
+  const undo = page.locator('.workout-heading .undo-action');
+  assert.ok((await undo.isVisible()) && (await undo.isDisabled()));
+  assert.ok(await page.locator('#home-date').isHidden());
+  assert.equal(await page.locator('#session-totals').innerText(), '0 working sets · 0 kg');
+  const firstSet = page.locator('.current .set-completion').first();
+  const beforeEdit = await firstSet.boundingBox();
+  await click('Increase reps for set 1');
+  assert.ok(await undo.isEnabled());
+  assert.equal(await undo.getAttribute('aria-label'), 'Undo set edit');
+  assert.deepEqual(await firstSet.boundingBox(), beforeEdit);
+  await undo.click();
+  assert.deepEqual((await data()).active, initialSession);
   assert.equal(await page.getByLabel('Workout name').count(), 0);
   await click('Details');
   const details = page.getByRole('dialog', { name: 'Session details' });
@@ -555,6 +567,7 @@ async function run(browser) {
   assert.deepEqual((await data()).active, { ...initialSession, name: 'Morning workout', date: yesterday });
   await page.getByRole('button', { name: /Undo session details/ }).click();
   assert.deepEqual((await data()).active, initialSession);
+  assert.ok(await undo.isDisabled());
   await click('Swap');
   await page.getByLabel('Search exercises').fill('Chest');
   assert.ok(await page.locator('#editor .list-item').filter({ hasText: 'Pec fly' }).isVisible());
@@ -733,7 +746,7 @@ async function run(browser) {
   await click('Settings');
   await page.getByLabel('Completion sounds').uncheck();
   await click('Workout');
-  await page.locator('.routine:has-text("Upper A") button').click();
+  await page.locator('.routine:has-text("Upper A") .primary').click();
   await page.locator('.card-title').last().click();
   await page.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '7.5');
@@ -816,7 +829,7 @@ async function run(browser) {
   assert.equal(row.data.workouts.length, 2);
   assert.equal(row.data.measurements[0].v, 32.5);
   await page.reload();
-  await page.getByText('Ready to train?').waitFor();
+  await page.getByText('Your routines').waitFor();
   await click('History');
   const monthButton = page.locator('#history-month');
   const originalMonth = await monthButton.innerText();
@@ -995,7 +1008,7 @@ async function run(browser) {
     40
   );
   await click('Workout');
-  await page.locator('.routine:has-text("Lower body") button').click();
+  await page.locator('.routine:has-text("Lower body") .primary').click();
   assert.match(await page.innerText('.current'), /Seat 4/);
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '40');
   await click('Complete set 1');

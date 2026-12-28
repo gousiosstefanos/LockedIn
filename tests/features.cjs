@@ -72,7 +72,22 @@ const assert = require('node:assert/strict');
     const field = (name) => p.locator('#editor [name="' + name + '"]').first();
     await p.reload();
     await sync();
-    await p.locator('.routine a').first().click();
+    assert.ok(await p.locator('#home-date').isVisible());
+    await click('Preview');
+    const preview = p.locator('.preview-list');
+    const previewActions = p.locator('#editor .routine-actions');
+    assert.equal(await preview.locator('li').count(), 7);
+    assert.equal(await preview.locator('b').first().innerText(), '2 × 6');
+    assert.match(await preview.locator('small').first().innerText(), /Back ·\s+2:00 rest/);
+    assert.equal(await p.innerText('.preview-summary'), await p.locator('.routine p').first().innerText());
+    await p.setViewportSize({ width: 320, height: 600 });
+    const footer = await previewActions.boundingBox();
+    assert.ok(footer.y + footer.height <= 600);
+    assert.ok(await preview.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await preview.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    assert.ok(await preview.evaluate((el) => el.scrollTop > 0));
+    assert.deepEqual(await previewActions.boundingBox(), footer);
+    await p.setViewportSize({ width: 375, height: 760 });
     await click('Edit routine');
     const optionsFor = (name) => click('Options for ' + name);
     const plan = p.locator('.routine-order .plan');
@@ -105,7 +120,8 @@ const assert = require('node:assert/strict');
     await click('Save routine');
     assert.equal(await ev(() => db.routines[0].plans.e0.rest), 45);
     assert.equal(await ev(() => ex('e0').rest), 120);
-    await p.locator('.routine a').first().click();
+    await click('Preview');
+    assert.match(await preview.locator('small').first().innerText(), /0:45 rest · Superset/);
     await click('Edit routine');
     assert.equal(await plan.count(), 0);
     assert.deepEqual(await summaries.allInnerTexts(), [
@@ -138,15 +154,17 @@ const assert = require('node:assert/strict');
     // Closing the routine without saving discards additions and plan changes.
     await click('Close');
     assert.equal(await ev(() => db.routines[0].ids.length), 7);
-    await click('Start workout');
+    await click('Preview');
+    await previewActions.getByRole('button', { name: 'Start workout' }).click();
+    assert.ok(await preview.isHidden());
     assert.match(await p.innerText('.current .card-title > span'), /0 \/ 2 sets/);
     const nextCard = p.locator('.up-next + .exercise .card-title');
     assert.match(await nextCard.innerText(), /Seated rows/);
     const completionIcon = (n) =>
       p
         .getByRole('button', { name: 'Complete set ' + n, exact: true })
-        .evaluate((el) => getComputedStyle(el, '::before').content);
-    assert.equal(await completionIcon(1), '""');
+        .evaluate((el) => (el.querySelector('svg').getClientRects().length ? 'check' : 'circle'));
+    assert.equal(await completionIcon(1), 'circle');
     await click('Complete set 1');
     assert.equal(await ev(() => expanded), 'e1');
     assert.match(await nextCard.innerText(), /Pull ups/);
@@ -158,8 +176,8 @@ const assert = require('node:assert/strict');
     await click('Complete set 1');
     assert.equal(await ev(() => expanded), 'e0');
     assert.ok(await ev(() => !!db.timer));
-    assert.equal(await completionIcon(1), '"✓"');
-    assert.equal(await completionIcon(2), '""');
+    assert.equal(await completionIcon(1), 'check');
+    assert.equal(await completionIcon(2), 'circle');
     assert.match(await nextCard.innerText(), /Seated rows/);
     const loggedItems = await ev(() => db.active.items);
     await click('More ⋯');
@@ -202,7 +220,8 @@ const assert = require('node:assert/strict');
     await field('sets').fill('1');
     await click('Create exercise');
     assert.equal(await nextCard.count(), 0);
-    assert.equal(await completionIcon(1), '""');
+    assert.equal(await p.locator('.rep-stepper').count(), 0);
+    assert.equal(await completionIcon(1), 'circle');
     await click('Start stopwatch');
     await p.locator('.stopwatch').click();
     assert.ok(await ev(() => !!db.timer));
@@ -530,6 +549,50 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await reps(), [beforeCoach[0], 6, 6]);
     await p.click('.undo-action');
     assert.deepEqual(await reps(), beforeCoach);
+    for (const width of [320, 375, 381, 390, 430]) {
+      await p.setViewportSize({ width, height: 800 });
+      await fit();
+      assert.ok(
+        await ev(() =>
+          [...document.querySelectorAll('.current .stepper button')].every(
+            (button) => button.offsetWidth >= 24 && button.offsetHeight >= 44
+          )
+        )
+      );
+    }
+    await click('Increase reps for set 3');
+    assert.deepEqual(await reps(), [beforeCoach[0], 6, 6]);
+    await click('Decrease reps for set 3');
+    assert.deepEqual(await reps(), beforeCoach);
+    await p.getByLabel('Set 1 reps').fill('1');
+    await click('Decrease reps for set 1');
+    assert.equal((await reps())[0], 1);
+    await click('Increase reps for set 1');
+    assert.equal((await reps())[0], 2);
+    await p.click('.undo-action');
+    assert.deepEqual(await reps(), beforeCoach);
+    await p.getByLabel('Set 1 weight').fill('0');
+    await click('Complete set 1');
+    assert.equal(await completionIcon(1), 'check');
+    assert.equal(await p.locator('.completing').count(), 0, 'Respect reduced motion');
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    const toggle = (index) =>
+      p.evaluate((i) => {
+        document.querySelectorAll('.current .set-completion')[i].click();
+        return [...document.querySelectorAll('.set-completion.completing')].map((el) => [
+          el.getAttribute('aria-label'),
+          !!el.closest('[inert]'),
+          el.getAnimations({ subtree: true }).some((a) => a.animationName === 'draw-check'),
+        ]);
+      }, index);
+    assert.deepEqual(await toggle(1), [['Complete set 2', false, true]]);
+    assert.deepEqual(await toggle(1), []);
+    assert.equal(await completionIcon(2), 'circle');
+    await toggle(1);
+    assert.deepEqual(await toggle(2), [['Complete set 3', true, true]]);
+    assert.ok(await ev(() => !!db.timer));
+    await p.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
+    assert.equal(await p.locator('.completing').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
       'Routine plans, supersets, undo, timers, machine settings, recovery, reporting and history passed.'
