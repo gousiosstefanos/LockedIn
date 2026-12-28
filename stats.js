@@ -132,12 +132,12 @@ function personalBests(highs, since) {
     }
   </section>`;
 }
+const repText = (n) => n + (n === 1 ? ' rep' : ' reps');
 function goalCard(e, sets, showName = false) {
   const goal = e.goal,
     body = e.kind === 'bodyweight';
   const { reps, kg, reached } = goalProgress(goal, sets);
   const weight = (n) => (n === 0 ? 'Bodyweight' : fmt(n) + (body ? ' kg added' : ' kg'));
-  const repText = (n) => n + (n === 1 ? ' rep' : ' reps');
   const bar = (label, value, target, unit) => `<span class="goal-line">
     <span class="between"><small>${label}</small><strong>${fmt(value)} / ${fmt(target)} ${unit}</strong></span>
     <span class="bar" aria-hidden="true"><i style="width:${(100 * value) / target}%"></i></span></span>`;
@@ -260,10 +260,17 @@ function exerciseSessions(id) {
 }
 
 function sessionRecord(w, id) {
+  const e = ex(id);
+  const sets = rows(w, id);
   const note = w.items.find((item) => item.id === id).note;
-  return `<section class="session-record">
-    <div class="between"><strong>${friendlyDate(w.date)}</strong><small>${esc(w.name)}</small></div>
-    ${labelSets(rows(w, id))}${note ? `<small>${esc(note)}</small>` : ''}</section>`;
+  const total = e.kind === 'timed' ? measures.time(sets) + ' s' : repText(totalReps(sets));
+  return `<article class="session-record">
+    <div class="between">
+      <div><time datetime="${w.date}">${friendlyDate(w.date)}</time><small>${esc(w.name)}</small></div>
+      <strong class="accent">${total}</strong>
+    </div>
+    <ol>${joinHTML(sets, (set) => `<li>${logSet(e, set, true)}</li>`)}</ol>
+    ${note ? `<small class="session-note">${esc(note)}</small>` : ''}</article>`;
 }
 
 function openSessionRecords() {
@@ -275,7 +282,7 @@ function openSessionRecords() {
     previousMonth = key;
     return heading + sessionRecord(w, selected);
   });
-  openEditor('Session records', `<div class="history-list">${records}</div>`);
+  openEditor('Session records', `<div class="history-list session-list">${records}</div>`);
   const summary = document.createElement('small');
   summary.textContent = ex(selected).name + ' · ' + recent.length + ' sessions';
   dialog.querySelector('#editor-title').append(summary);
@@ -346,7 +353,9 @@ function exerciseProgress() {
     <div class="between history-latest"><h2>Session records</h2>
       ${recent.length > 3 ? '<button class="plain accent" aria-haspopup="dialog" onclick="openSessionRecords()">View all</button>' : ''}
     </div>
-    ${joinHTML(recent.slice(-3).reverse(), (w) => sessionRecord(w, e.id))}`;
+    ${recent.length
+      ? `<section class="session-list">${joinHTML(recent.slice(-3).reverse(), (w) => sessionRecord(w, e.id))}</section>`
+      : '<p class="muted">No sessions in this period.</p>'}`;
 }
 
 function bodySeries(key) {

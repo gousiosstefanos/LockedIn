@@ -50,14 +50,15 @@ function undoAction() {
   save();
   render();
 }
-function logSet(e, set) {
+function logSet(e, set, showUnit = false) {
   if (!set) return '—';
   const type = setType(set);
   const tag = type === 'normal' ? '' : `<small class="${type}">${setTypes[type].name}</small>`;
   if (set.seconds != null) return esc(set.seconds) + ' s' + tag;
   const kg = esc(set.kg);
   const load = e.kind === 'bodyweight' ? (+set.kg ? '+' + kg : 'BW') : kg;
-  return `${load} × ${esc(set.reps)}${tag}`;
+  const unit = showUnit && load !== 'BW' ? ' kg' : '';
+  return `${load}${unit} × ${esc(set.reps)}${tag}`;
 }
 
 function logComparison(e, recent) {
