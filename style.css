@@ -618,6 +618,118 @@ section .tabs {
   padding: 7px;
   min-height: 40px;
 }
+#editor[open]:has(.swap-results) {
+  display: flex;
+  flex-direction: column;
+  width: min(92%, 440px);
+  max-height: 82dvh;
+  padding-bottom: 8px;
+}
+#editor:has(.swap-results) > .between {
+  margin-bottom: 18px;
+}
+#editor:has(.swap-results) h2 {
+  font-size: 22px;
+  letter-spacing: -0.4px;
+}
+#editor:has(.swap-results) h2 small {
+  display: block;
+  font-weight: 450;
+  letter-spacing: 0;
+  margin-top: 3px;
+}
+.swap-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.swap-search svg {
+  position: absolute;
+  left: 13px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.swap-search input {
+  padding-left: 39px;
+  background: #141519;
+  border-radius: 12px;
+}
+.swap-search input::placeholder {
+  color: var(--muted);
+  font-size: 14px;
+}
+.swap-scope {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  background: #111215;
+  border-radius: 12px;
+  margin: 12px 0 2px;
+}
+.swap-scope button {
+  min-height: 40px;
+  font-size: 14px;
+  border: none;
+  background: none;
+  padding: 6px;
+  color: var(--muted);
+  border-radius: 9px;
+}
+.swap-scope [aria-pressed='true'] {
+  color: var(--lime);
+  background: #303824;
+  box-shadow: inset 0 0 0 1px #505f37;
+}
+.swap-results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  height: 370px;
+  min-height: 100px;
+}
+.swap-results h3 {
+  margin: 19px 0 7px;
+  letter-spacing: 1px;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 650;
+}
+.swap-results .list-item {
+  gap: 8px;
+  min-height: 54px;
+  padding: 8px 3px 8px 0;
+  font-weight: 600;
+}
+.swap-results small {
+  margin-left: auto;
+  font-weight: 450;
+  flex-shrink: 0;
+}
+.swap-results .list-item::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border-right: 1.75px solid currentColor;
+  border-top: 1.75px solid currentColor;
+  color: var(--muted);
+  margin: 0 3px 0 4px;
+}
+.swap-results .muscle-match {
+  border-radius: 12px;
+  padding: 10px 13px;
+  border: 1px solid #536336;
+  background: #292f20;
+  color: var(--lime);
+}
+.swap-results .muscle-match small,
+.swap-results .muscle-match::after {
+  color: var(--lime);
+}
+.muscle-match + .muscle-match {
+  margin-top: 5px;
+}
 .workout-heading {
   gap: 3px;
 }

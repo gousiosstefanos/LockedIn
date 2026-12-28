@@ -158,7 +158,7 @@ function exerciseCard(item, i) {
     })}
     <button class="full" onclick="addSet(${i})">+ Set</button>
     <div class="row tools"><button aria-label="Exercise history" onclick="recentLifts('${item.id}')">Logs</button><button onclick="toggleNotes(${i})">Notes${item.note || previousNote ? ' •' : ''}</button>
-      <button onclick="pickExercise(${i})">Swap</button><button onclick="exerciseTools(${i})">More ⋯</button></div>
+      <button onclick="pickSwap(${i})">Swap</button><button onclick="exerciseTools(${i})">More ⋯</button></div>
     ${
       notesOpen.has(item.id)
         ? `${previousNote ? `<p class="muted">Last time · ${esc(previousNote)}</p>` : ''}
@@ -494,24 +494,96 @@ async function removeItem(i) {
   save();
   render();
 }
-function pickExercise(i = -1) {
+function pickExercise() {
   const items = available(db.active);
   openEditor(
-    i < 0 ? 'Add exercise' : 'Swap for this workout',
-    `
-    ${i < 0 ? '<button class="full spaced" onclick="exerciseEditor(-1,true)">+ Create exercise</button>' : ''}
+    'Add exercise',
+    `<button class="full spaced" onclick="exerciseEditor(-1,true)">+ Create exercise</button>
     <input type="search" placeholder="Search name or muscle" aria-label="Search exercises" oninput="filterList(this)">
     <div class="choices">${joinHTML(
       items,
-      (e) => `<button class="list-item" onclick="chooseExercise('${e.id}',${i})">
+      (e) => `<button class="list-item" onclick="chooseExercise('${e.id}',-1)">
       ${esc(e.name)}<small>${esc(e.muscle)}</small></button>`
     )}
       <p class="muted" ${items.length ? 'hidden' : ''}>No matching exercises.</p></div>`
   );
 }
-async function chooseExercise(id, i) {
+
+function pickSwap(i) {
   const w = db.active;
-  if (!available(w).some((e) => e.id === id)) return;
+  const original = ex(w.items[i].id);
+  const type = workoutType(w);
+  const categoryName = type === 'upper' ? 'Upper body' : type === 'lower' ? 'Lower body' : '';
+  const muscle = original.muscle.trim().toLowerCase();
+  const candidates = available(w, true);
+  openEditor(
+    'Swap ' + original.name,
+    `<div class="swap-search">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" aria-label="Search exercises" placeholder="Search name or muscle">
+    </div>
+    <div class="swap-scope" role="group" aria-label="Exercise filter">
+      <button>${categoryName || 'Suggested'}</button>
+      <button>All exercises</button>
+    </div>
+    <div class="swap-results"></div>`
+  );
+  const subtitle = document.createElement('small');
+  subtitle.textContent = original.muscle + ' · This workout only';
+  dialog.querySelector('#editor-title').append(subtitle);
+  const search = dialog.querySelector('input');
+  const results = dialog.querySelector('.swap-results');
+  const filters = dialog.querySelectorAll('.swap-scope button');
+  let all = false;
+
+  function group(title, exercises, highlight = false) {
+    if (!exercises.length) return '';
+    return `<h3>${title}</h3>${joinHTML(
+      exercises,
+      (e) => `<button class="list-item${highlight ? ' muscle-match' : ''}" data-id="${esc(e.id)}">
+        <span>${esc(e.name)}</span><small>${esc(e.muscle)}</small></button>`
+    )}`;
+  }
+  function updateResults() {
+    const query = search.value.trim().toLowerCase();
+    const matches = candidates.filter(
+      (e) => (all || allowed(e, type)) && (e.name + ' ' + e.muscle).toLowerCase().includes(query)
+    );
+    if (!matches.length) {
+      results.innerHTML = '<p class="muted" role="status">No matching exercises.</p>';
+    } else if (all) {
+      matches.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+      results.innerHTML = group('All exercises · ' + matches.length, matches);
+    } else {
+      const same = [];
+      const other = [];
+      for (const e of matches) {
+        if (e.muscle.trim().toLowerCase() === muscle) same.push(e);
+        else other.push(e);
+      }
+      const label = categoryName ? categoryName.toLowerCase() + ' exercises' : 'exercises';
+      results.innerHTML =
+        group('Same muscle group', same, true) + group((same.length ? 'Other ' : '') + label, other);
+    }
+    results.scrollTop = 0;
+  }
+  function selectFilter(index) {
+    all = index === 1;
+    filters.forEach((button, n) => button.setAttribute('aria-pressed', String(n === index)));
+    updateResults();
+  }
+  filters.forEach((button, n) => (button.onclick = () => selectFilter(n)));
+  search.oninput = updateResults;
+  results.onclick = (event) => {
+    const button = event.target.closest('button');
+    if (button) chooseExercise(button.dataset.id, i, all);
+  };
+  selectFilter(0);
+}
+
+async function chooseExercise(id, i, allCategories = false) {
+  const w = db.active;
+  if (!available(w, i >= 0 && allCategories).some((e) => e.id === id)) return;
   const item = newItem(id, w);
   if (i < 0) {
     rememberAction('added exercise');

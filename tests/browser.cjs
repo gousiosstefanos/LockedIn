@@ -569,6 +569,7 @@ async function run(browser) {
   assert.deepEqual((await data()).active, initialSession);
   assert.ok(await undo.isDisabled());
   await click('Swap');
+  assert.equal(await page.locator('.swap-scope [aria-pressed=true]').innerText(), 'Suggested');
   await page.getByLabel('Search exercises').fill('Chest');
   assert.ok(await page.locator('#editor .list-item').filter({ hasText: 'Pec fly' }).isVisible());
   await page.getByLabel('Search exercises').fill('Pec fly');
@@ -1017,6 +1018,11 @@ async function run(browser) {
   await click('Workout');
   await page.locator('.routine:has-text("Lower body") .primary').click();
   assert.match(await page.innerText('.current'), /Seat 4/);
+  await click('Swap');
+  assert.equal(await page.locator('.swap-scope [aria-pressed=true]').innerText(), 'Lower body');
+  assert.ok(await page.locator('.swap-results .muscle-match').filter({ hasText: 'Squat' }).isVisible());
+  assert.doesNotMatch(await page.innerText('.swap-results'), /Pull ups/);
+  await click('Close');
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '40');
   await click('Complete set 1');
   assert.ok(await page.locator('#timer').isVisible());

@@ -160,6 +160,37 @@ const assert = require('node:assert/strict');
     assert.match(await p.innerText('.current .card-title > span'), /0 \/ 2 sets/);
     const nextCard = p.locator('.up-next + .exercise .card-title');
     assert.match(await nextCard.innerText(), /Seated rows/);
+    const originalSession = await ev(() => db.active);
+    const savedRoutine = await ev(() => db.routines[0]);
+    await click('Swap');
+    const swapResults = p.locator('.swap-results');
+    const swapFilter = p.locator('.swap-scope [aria-pressed=true]');
+    const swapNames = () => swapResults.locator('button span').allTextContents();
+    assert.match(await p.innerText('#editor-title'), /Swap Pull ups/);
+    assert.equal(await swapFilter.innerText(), 'Upper body');
+    assert.equal(await swapResults.locator('.muscle-match span').innerText(), 'Lat pulldown');
+    assert.equal((await swapNames())[0], 'Lat pulldown');
+    assert.ok(!(await swapNames()).includes('Squat'));
+    const swapSearch = p.getByLabel('Search exercises', { exact: true });
+    await swapSearch.fill('quads');
+    assert.ok(await swapResults.getByRole('status').isVisible());
+    await click('All exercises');
+    assert.deepEqual(await swapNames(), ['Leg extensions', 'Machine leg press', 'Squat']);
+    await swapSearch.fill('');
+    const allNames = await swapNames();
+    assert.deepEqual(allNames, [...allNames].sort());
+    assert.equal(allNames.length, 13);
+    assert.ok(!allNames.includes('Pull ups') && !allNames.includes('Seated rows'));
+    await p.setViewportSize({ width: 320, height: 600 });
+    assert.ok(await swapResults.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await swapResults.getByText('Squat', { exact: true }).click();
+    assert.equal(await ev(() => db.active.items[0].id), 'e16');
+    assert.equal(await ev(() => db.active.items[0].group), originalSession.items[0].group);
+    assert.deepEqual(await ev(() => db.routines[0]), savedRoutine);
+    assert.ok(await ev(() => validBackup(db)));
+    await p.click('.undo-action');
+    assert.deepEqual(await ev(() => db.active), originalSession);
+    await p.setViewportSize({ width: 375, height: 760 });
     const completionIcon = (n) =>
       p
         .getByRole('button', { name: 'Complete set ' + n, exact: true })

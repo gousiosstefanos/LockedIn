@@ -108,9 +108,10 @@ function workoutType(w) {
 function allowed(e, type) {
   return !!e && (!['upper', 'lower'].includes(type) || [type, 'both'].includes(category(e)));
 }
-function available(w) {
+function available(w, allCategories = false) {
+  const type = workoutType(w);
   return db.exercises.filter(
-    (e) => !e.deleted && allowed(e, workoutType(w)) && !w.items.some((x) => x.id === e.id)
+    (e) => !e.deleted && (allCategories || allowed(e, type)) && !w.items.some((x) => x.id === e.id)
   );
 }
 function progressExercises() {
