@@ -255,8 +255,10 @@ async function run(browser) {
   assert.equal(await muscleFilter.innerText(), 'All muscles');
   for (const width of [320, 390, 375]) {
     await page.setViewportSize({ width, height: 760 });
-    const box = await librarySearch.boundingBox();
-    const filter = await muscleFilter.boundingBox();
+    // Read both positions in one frame so scrolling can't shift one measurement.
+    const [box, filter] = await librarySearch.or(muscleFilter).evaluateAll((controls) =>
+      controls.map((control) => control.getBoundingClientRect().toJSON())
+    );
     assert.equal(box.y, filter.y);
     assert.ok(box.x + box.width < filter.x && filter.x + filter.width <= width);
   }
