@@ -526,6 +526,47 @@ const assert = require('node:assert/strict');
     await click('Statistics');
     await click('History');
     await p.locator('.calendar').waitFor();
+    // A long month stays compact, with direct access to older dates.
+    await ev(() => {
+      const sample = db.workouts[0];
+      db.workouts = [1, 3, 5, 8, 11, 12, 16, 19, 21, 22, 23, 24, 29].map((d) => ({
+        ...sample, id: uid(), date: '2024-02-' + String(d).padStart(2, '0'),
+      }));
+      db.workouts.push({ ...sample, id: uid(), date: '2024-03-01' });
+      month = '2024-02';
+      render();
+    });
+    const dates = (root) =>
+      p.locator(root + ' .history-card').evaluateAll((cards) => cards.map((x) => x.dataset.date));
+    assert.deepEqual(await dates('#app'), ['2024-02-29', '2024-02-24', '2024-02-23']);
+    await click('Next month');
+    await click('View March workouts');
+    assert.equal(await p.innerText('#editor-title small'), '1 workout');
+    await click('Close');
+    await click('Previous month');
+    await p.setViewportSize({ width: 320, height: 640 });
+    await click('View February workouts');
+    assert.equal(await p.innerText('#editor-title small'), '13 workouts');
+    assert.equal((await dates('#editor')).length, 13);
+    assert.deepEqual(await p.locator('#editor .history-list h3').allTextContents(), [
+      '26 – 29 Feb', '19 – 25 Feb', '12 – 18 Feb', '5 – 11 Feb', '1 – 4 Feb',
+    ]);
+    const monthList = p.locator('#editor .history-list');
+    assert.ok(await monthList.evaluate((el) => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth));
+    await monthList.evaluate((el) => el.scrollTop = el.scrollHeight);
+    await p.touchscreen.tap(2, 2);
+    assert.ok(await monthList.isHidden());
+    await click('View workouts, 3 February 2024');
+    assert.deepEqual(await dates('#editor'), ['2024-02-03']);
+    assert.ok(await p.locator('#editor .history-card > details[open]').isVisible());
+    await click('Delete');
+    await p.click('#notice button[value=cancel]');
+    assert.ok(await monthList.isVisible());
+    await click('Delete');
+    await answer();
+    await monthList.waitFor({ state: 'hidden' });
+    assert.equal(await p.locator('.calendar .trained').count(), 12);
+    await p.setViewportSize({ width: 375, height: 760 });
     // A suggested rep increase should still target working set 2 after inserting a warm-up.
     await ev(() => {
       db = initial();

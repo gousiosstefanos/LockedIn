@@ -855,10 +855,10 @@ async function run(browser) {
   await click('March');
   await page.keyboard.press('Escape');
   assert.match(await monthButton.innerText(), /February 2024/);
-  const logs = page.locator('.history-card > details');
-  const headers = page.locator('.history-card > details > summary');
-  assert.equal(await logs.count(), 0);
-  assert.equal(await page.locator('.month-total strong').innerText(), '0 workouts');
+  const latest = page.locator('#app .history-card > details');
+  assert.equal(await latest.count(), 0);
+  assert.ok(await page.getByText('No workouts logged for this month.').isVisible());
+  assert.equal(await page.locator('.history-latest button').count(), 0);
   async function swipeCalendar(direction) {
     const box = await calendar.boundingBox();
     const send = (type, offset) =>
@@ -912,16 +912,18 @@ async function run(browser) {
   await click('History');
   await click('This month');
   assert.equal(await monthButton.innerText(), originalMonth);
-  assert.equal(await page.locator('.month-total strong').innerText(), '2 workouts');
-  assert.equal(await logs.count(), 2);
+  assert.equal(await latest.count(), 2);
   assert.deepEqual(await page.locator('.history-card .logged-set small').allTextContents(), [
     'Warm-up',
     'Failure',
     'Drop set',
   ]);
   assert.equal(await page.locator('.history-card > details[open]').count(), 0);
-  assert.match(await headers.first().innerText(), /working sets.*kg.*min/i);
+  assert.match(await latest.first().innerText(), /working sets.*kg.*min/i);
   await calendar.locator('.trained').tap();
+  const logs = page.locator('#editor .history-card > details');
+  const headers = page.locator('#editor .history-card > details > summary');
+  assert.equal(await logs.count(), 2);
   assert.equal(await page.locator('.history-card > details[open]').count(), 2);
   await headers.last().click();
   await logs.first().locator('details summary').first().click();
@@ -934,7 +936,11 @@ async function run(browser) {
   await page.getByRole('button', { name: 'Summary' }).first().click();
   await page.getByText('+1 rep at the same weight').waitFor();
   await click('Done');
+  await page.locator('.history-latest button').click();
+  assert.equal(await page.locator('#editor-title small').innerText(), '2 workouts');
+  await headers.first().click();
   await page.getByRole('button', { name: 'Edit' }).first().click();
+  assert.ok(await page.locator('#editor').isHidden());
   await click('Save edited workout');
   assert.equal((await data()).workouts.length, 2);
   await click('Settings');
@@ -948,6 +954,7 @@ async function run(browser) {
   await respond('Delete exercise');
   assert.deepEqual((await data()).routines.at(-1).ids, ['e4']);
   await click('History');
+  await latest.first().locator('summary').first().click();
   await page.getByRole('button', { name: 'Summary' }).first().click();
   await page.getByText('+1 rep at the same weight').waitFor();
   await click('Settings');
