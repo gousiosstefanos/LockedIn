@@ -252,6 +252,9 @@ const assert = require('node:assert/strict');
     await click('Create exercise');
     assert.equal(await nextCard.count(), 0);
     assert.equal(await p.locator('.rep-stepper').count(), 0);
+    await click('Exercise history');
+    assert.match(await p.innerText('#editor'), /No previous working sets yet/);
+    await click('Close');
     assert.equal(await completionIcon(1), 'circle');
     await click('Start stopwatch');
     await p.locator('.stopwatch').click();
@@ -597,6 +600,50 @@ const assert = require('node:assert/strict');
     await answer();
     await monthList.waitFor({ state: 'hidden' });
     assert.equal(await p.locator('.calendar .trained').count(), 12);
+    await p.setViewportSize({ width: 375, height: 760 });
+    // Logs compare up to three prior sessions, but records use the full history.
+    await ev(() => {
+      db = initial();
+      ex('e2').kind = 'timed';
+      db.active = { id: uid(), date: day(), started: Date.now() };
+      db.workouts = [4, 3, 2, 1].map((days) => ({
+        id: uid(),
+        date: shiftDate(day(), -days),
+        started: Date.now() - days * 86400000,
+        items: [
+          {
+            id: 'e1',
+            note: 'Hidden note',
+            sets: [
+              { kg: 5, reps: 20, done: true, warmup: true },
+              { kg: days === 4 ? 80 : 55, reps: 10 - days, done: true },
+              { kg: 50, reps: 4, done: days === 1, tag: 'drop' },
+            ],
+          },
+          { id: 'e0', sets: [{ kg: days === 1 ? 0 : 5, reps: 6, done: true }] },
+          { id: 'e2', sets: [40, 35].map((seconds) => ({ seconds, done: true })) },
+        ],
+      }));
+      recentLifts('e1');
+    });
+    const logs = p.locator('.exercise-logs');
+    const totals = () => logs.locator('tfoot td').allTextContents();
+    assert.deepEqual(await totals(), ['13 reps', '8 reps', '7 reps']);
+    assert.equal(await logs.locator('tbody .drop').innerText(), 'Drop set');
+    assert.equal(await logs.locator('tbody tr').last().locator('td').last().innerText(), '—');
+    assert.equal(await logs.locator('dd').first().textContent(), '80 kg');
+    assert.doesNotMatch(await logs.innerText(), /Hidden note/);
+    await p.setViewportSize({ width: 320, height: 640 });
+    assert.ok(await logs.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await click('Close');
+    await ev(() => recentLifts('e0'));
+    assert.equal(await logs.locator('tbody td').first().innerText(), 'BW × 6');
+    assert.equal(await logs.locator('tbody td').last().innerText(), '+5 × 6');
+    await click('Close');
+    await ev(() => recentLifts('e2'));
+    assert.deepEqual(await totals(), ['75 s', '75 s', '75 s']);
+    assert.deepEqual(await logs.locator('dd').allTextContents(), ['40 s', '75 s']);
+    await click('Close');
     await p.setViewportSize({ width: 375, height: 760 });
     // A suggested rep increase should still target working set 2 after inserting a warm-up.
     await ev(() => {

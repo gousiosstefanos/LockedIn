@@ -63,7 +63,7 @@ On the **Workout** tab, tap **Preview** to check exercise order, muscles, rest t
 
 ## During a workout
 
-- **Logs** shows the last three working sessions and records. The **Undo** arrow beside the workout name turns lime when available and restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
+- **Logs** compares working sets across the last three sessions, with the newest highlighted. Totals show reps or seconds. Personal bests use all previous sessions. For bodyweight exercises, BW means no added weight. Use **Notes** for exercise notes. The **Undo** arrow beside the workout name turns lime when available and restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
 - Tap **Details** beside the workout name to change the session name or date. Save to apply both changes, or tap outside to cancel.
 - Tap a set number and choose its type, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range and your configured increment.
 - Turn on **Settings → Keep screen awake** to keep the display on during a workout if your browser supports it.

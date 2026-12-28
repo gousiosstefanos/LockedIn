@@ -50,15 +50,70 @@ function undoAction() {
   save();
   render();
 }
+function logSet(e, set) {
+  if (!set) return '—';
+  const type = setType(set);
+  const tag = type === 'normal' ? '' : `<small class="${type}">${setTypes[type].name}</small>`;
+  if (set.seconds != null) return esc(set.seconds) + ' s' + tag;
+  const kg = esc(set.kg);
+  const load = e.kind === 'bodyweight' ? (+set.kg ? '+' + kg : 'BW') : kg;
+  return `${load} × ${esc(set.reps)}${tag}`;
+}
+
+function logComparison(e, recent) {
+  const timed = e.kind === 'timed';
+  const units = timed ? 'Seconds' : e.kind === 'bodyweight' ? 'Added kg × reps' : 'kg × reps';
+  const sessions = recent.map((w) => rows(w, e.id));
+  const indices = Array.from({ length: Math.max(...sessions.map((s) => s.length)) }, (_, i) => i);
+  const title = recent.length === 1 ? 'Last session' : 'Last ' + recent.length + ' sessions';
+  const year = day().slice(0, 4);
+  return `<div class="between"><h3 id="log-sessions">${title}</h3><small>${units}</small></div>
+    <table aria-labelledby="log-sessions">
+      <thead><tr><th scope="col">Set</th>${joinHTML(recent, (w) => {
+        const [yr, mo, d] = w.date.split('-');
+        const date = +d + ' ' + calendarMonths[+mo - 1].slice(0, 3);
+        return `<th scope="col"><time datetime="${w.date}">${date}${yr === year ? '' : ' ' + yr}</time></th>`;
+      })}</tr></thead>
+      <tbody>${joinHTML(
+        indices,
+        (i) =>
+          `<tr><th scope="row">${i + 1}</th>${joinHTML(sessions, (sets) => `<td>${logSet(e, sets[i])}</td>`)}</tr>`
+      )}</tbody>
+      <tfoot><tr><th scope="row">Total</th>${joinHTML(sessions, (sets) => {
+        const total = timed ? measures.time(sets) : totalReps(sets);
+        return `<td>${total} ${timed ? 's' : total === 1 ? 'rep' : 'reps'}</td>`;
+      })}</tr></tfoot>
+    </table>`;
+}
+
+function logRecords(e, bests) {
+  if (!bests) return '';
+  return `<h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 3h12v6a6 6 0 0 1-12 0V3Zm0 2H2v1a5 5 0 0 0 5 5m11-6h4v1a5 5 0 0 1-5 5m-5 4v5m-4 1h8"/>
+    </svg>Personal bests</h3>
+    <dl>${joinHTML(Object.entries(bests), ([key, record]) => {
+      const added = e.kind === 'bodyweight' && (key === 'weight' || key === 'strength');
+      const name = key === 'volume' ? 'Best volume' : metricNames[key];
+      return `<div><dt>${name}</dt><dd>${fmt(record.value)} <span>${added ? 'kg added' : unit(key)}</span></dd></div>`;
+    })}</dl>`;
+}
+
 function recentLifts(id) {
-  const e = ex(id),
-    past = ordered().filter((w) => before(w, db.active) && rows(w, id).length),
-    bests = recordHistory(past).highs.get(id);
+  const e = ex(id);
+  const past = ordered().filter((w) => before(w, db.active) && rows(w, id).length);
+  const recent = past.slice(-3).reverse();
+  const bests = recordHistory(past).highs.get(id);
   openEditor(
     e.name,
-    `<p class="muted">${esc(e.machine)}</p>${bests ? '<h2>Personal bests</h2>' + joinHTML(Object.entries(bests), ([k, v]) => '<p>' + metricNames[k] + ' · ' + fmt(v.value) + ' ' + unit(k) + '</p>') : ''}
- <h2>Last three sessions</h2>${joinHTML(past.slice(-3).reverse(), (w) => '<section><strong>' + friendlyDate(w.date) + '</strong>' + labelSets(rows(w, id)) + '<p>' + esc(w.items.find((x) => x.id === id).note) + '</p></section>') || '<p>No previous working sets yet.</p>'}`
+    `<div class="exercise-logs">${
+      recent.length
+        ? logComparison(e, recent) + logRecords(e, bests)
+        : '<p class="muted">No previous working sets yet.</p>'
+    }</div>`
   );
+  const subtitle = document.createElement('small');
+  subtitle.textContent = [e.muscle, e.machine].filter(Boolean).join(' · ');
+  dialog.querySelector('#editor-title').append(subtitle);
 }
 function pairExercise(i) {
   const item = db.active.items[i],

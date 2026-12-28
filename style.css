@@ -1032,6 +1032,127 @@ section .tabs {
   border: none;
   color: #d5d6dd;
 }
+#editor:has(.exercise-logs) {
+  width: min(94%, 450px);
+  max-height: 90dvh;
+  padding-top: 0;
+}
+#editor:has(.exercise-logs) > .between {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  padding: 17px 0 14px;
+  margin-bottom: 17px;
+  border-bottom: 1px solid var(--line);
+}
+#editor:has(.exercise-logs) h2 {
+  font-size: 22px;
+  letter-spacing: -0.4px;
+}
+#editor:has(.exercise-logs) h2 small {
+  display: block;
+  font-weight: 450;
+  letter-spacing: 0;
+  margin-top: 3px;
+}
+.exercise-logs {
+  font-variant-numeric: tabular-nums;
+}
+.exercise-logs h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.15px;
+}
+.exercise-logs svg {
+  color: var(--lime);
+}
+.exercise-logs table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  margin: 11px 0 22px;
+  font-size: 14px;
+  letter-spacing: -0.2px;
+  text-align: center;
+  font-weight: 550;
+}
+.exercise-logs :is(th, td) {
+  height: 35px;
+  padding: 4px 2px;
+}
+.exercise-logs thead th {
+  border-bottom: 1px solid #ffffff14;
+  font-size: 13px;
+}
+.exercise-logs tfoot > tr > * {
+  border-top: 1px solid #ffffff14;
+  font-size: 13px;
+  font-weight: 680;
+}
+.exercise-logs tr > th:first-child {
+  text-align: left;
+  width: 18%;
+  color: var(--muted);
+  font-weight: 450;
+  font-size: 12px;
+}
+.exercise-logs tr > :nth-child(2) {
+  background: #2b3221;
+  color: var(--lime);
+  border-inline: 1px solid #505e38;
+}
+.exercise-logs thead th:nth-child(2) {
+  border-top: 1px solid #505e38;
+  border-radius: 11px 11px 0 0;
+}
+.exercise-logs tfoot td:nth-child(2) {
+  border-bottom: 1px solid #505e38;
+  border-radius: 0 0 11px 11px;
+}
+.exercise-logs td small {
+  display: block;
+  color: var(--tag);
+  font-size: 11px;
+}
+.exercise-logs dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 11px 0 0;
+}
+.exercise-logs dl div {
+  padding: 10px 12px;
+  background: #15161a;
+  border-radius: 11px;
+}
+.exercise-logs dt,
+.exercise-logs .between small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.exercise-logs dd {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.25px;
+  margin: 2px 0 0;
+}
+.exercise-logs dd span {
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: #b3b5c1;
+}
+@media (max-width: 350px) {
+  .exercise-logs table {
+    font-size: 13px;
+  }
+  .exercise-logs tfoot td {
+    font-size: 12px;
+  }
+}
 .logged-set {
   margin: 6px 0;
   font-size: 14px;
