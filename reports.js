@@ -181,7 +181,7 @@ function overviewReport(all, log) {
   const labels = { week: 'Week', month: 'Month', year: 'Year' };
   const current = range.end === day();
   return `<section class="overview-report" aria-labelledby="training-summary">
- <h2 id="training-summary">Training summary</h2>
+ <h2 id="training-summary" class="overview-title">${statIcon('summary')}Training summary</h2>
  <div class="summary-period" role="group" aria-label="Summary period">${joinHTML(Object.entries(labels), ([key, label]) => `<button aria-pressed="${summaryPeriod === key}" onclick="showReport('${key}')">${label}</button>`)}
  ${current ? '' : '<button class="report-today" onclick="showReport(summaryPeriod)">Today</button>'}</div>
  <div class="report-navigation">

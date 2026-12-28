@@ -3,6 +3,17 @@
 let statsPage = 'Overview',
   bodyKey = 'weight';
 const bodyFields = { weight: 'Bodyweight', arm: 'Arm', chest: 'Chest', waist: 'Waist', thigh: 'Thigh' };
+const statIcons = {
+  summary: 'M4 20V10m8 10V4m8 16v-7',
+  goals: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM12 11v2m-1-1h2',
+  trophy: 'M6 3h12v6a6 6 0 0 1-12 0V3Zm0 2H2v1a5 5 0 0 0 5 5m11-6h4v1a5 5 0 0 1-5 5m-5 4v5m-4 1h8',
+  plateau: 'M2 18l7-9h13m-4-4 4 4-4 4',
+  muscle: 'M9 2c0 3-3 3-6 4l-1 6 4 1 1 8h10l1-8 4-1-1-6c-3-1-6-1-6-4M6 9v3q3 2 6 0 3 2 6 0V9M12 9v3m-2 5h4',
+};
+function statIcon(key, size = 22) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${statIcons[key]}"/></svg>`;
+}
+
 function openSummary(id) {
   summaryId = id;
   tab = 'Workout';
@@ -96,7 +107,7 @@ function personalBests(highs, since) {
   const exercises = Array.from(highs.keys(), ex).sort((a, b) => a.name.localeCompare(b.name));
   const isNew = (record) => record?.improved && record.date >= since;
   const badge = '<small class="record-badge">NEW</small>';
-  return `<section class="personal-bests"><div class="between"><h2>${showAllBests ? 'All-time personal bests' : 'Latest personal bests'}</h2><button class="compact" onclick="showAllBests=!showAllBests;render()">${showAllBests ? 'Show recent' : 'View all records'}</button></div>
+  return `<section class="personal-bests"><div class="between"><h2 class="overview-title">${statIcon('trophy')}${showAllBests ? 'All-time personal bests' : 'Latest personal bests'}</h2><button class="compact" onclick="showAllBests=!showAllBests;render()">${showAllBests ? 'Show recent' : 'View all records'}</button></div>
     ${
       joinHTML(exercises, (e) => {
         const bests = highs.get(e.id);
@@ -170,7 +181,7 @@ function overview() {
   );
   return `${overviewReport(all, log)}
     ${coach(all)}
-    <section><div class="between"><h2>Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
+    <section><div class="between"><h2 class="overview-title">${statIcon('goals')}Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
       ${
         joinHTML(goals, (e) =>
           goalCard(
@@ -184,7 +195,7 @@ function overview() {
     ${personalBests(showAllBests ? highs : new Map([...highs].sort((a, b) => latestBest(b) - latestBest(a)).slice(0, 3)), since)}
     ${
       stalled.length
-        ? `<section><h2>Possible plateaus</h2>
+        ? `<section><h2 class="overview-title">${statIcon('plateau')}Possible plateaus</h2>
       <p class="muted">No new rep high across the last four sessions with matching weights and set counts.</p>
       ${joinHTML(stalled, (e) => `<button class="list-item" onclick="selected='${e.id}';statsPage='Exercise';render()">${esc(e.name)} ›</button>`)}
     </section>`

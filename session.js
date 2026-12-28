@@ -88,9 +88,7 @@ function logComparison(e, recent) {
 
 function logRecords(e, bests) {
   if (!bests) return '';
-  return `<h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M6 3h12v6a6 6 0 0 1-12 0V3Zm0 2H2v1a5 5 0 0 0 5 5m11-6h4v1a5 5 0 0 1-5 5m-5 4v5m-4 1h8"/>
-    </svg>Personal bests</h3>
+  return `<h3>${statIcon('trophy', 17)}Personal bests</h3>
     <dl>${joinHTML(Object.entries(bests), ([key, record]) => {
       const added = e.kind === 'bodyweight' && (key === 'weight' || key === 'strength');
       const name = key === 'volume' ? 'Best volume' : metricNames[key];

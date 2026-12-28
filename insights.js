@@ -40,7 +40,7 @@ function musclePanel(all) {
   );
   const names = new Set([...counts.keys(), ...Object.keys(db.muscleTargets || {})]);
   const max = Math.max(1, ...counts.values()) * factor;
-  return `<section><div class="between"><h2>Sets by muscle</h2><button class="compact" onclick="editTargets()">Targets</button></div>
+  return `<section><div class="between"><h2 class="overview-title">${statIcon('muscle')}Sets by muscle</h2><button class="compact" onclick="editTargets()">Targets</button></div>
  <label>Volume period<select onchange="musclePeriod=this.value;render()">${joinHTML(Object.entries({ week: 'This week', previous: 'Last week', rolling: 'Last 7 days', month: 'Month to date · weekly average' }), ([key, name]) => '<option value="' + key + '" ' + (musclePeriod === key ? 'selected' : '') + '>' + name + '</option>')}</select></label>
  <label class="check"><input type="checkbox" ${includeSecondary ? 'checked' : ''} onchange="includeSecondary=this.checked;render()">Include secondary muscle estimates</label>
  <small>${includeSecondary ? 'Each secondary muscle counts for half a set per working set.' : 'Primary muscles only.'} Unset targets use the busiest muscle as the scale.</small>
@@ -117,7 +117,7 @@ function coach(all) {
     if (line || challenge) lines.push({ date: last.date, id: e.id, text: line + challenge });
   }
   const n = all.filter((w) => w.date >= weekStart(day())).length;
-  return `<section class="week-card"><h2 class="coach-title">${coachLogo}LockedIn Coach</h2><p>${n} of ${db.weekTarget || 3} workouts this week · ${averageDuration(all.filter((w) => w.date >= cutoff(30)))} min average over 30 days</p>
+  return `<section class="week-card"><h2 class="overview-title">${coachLogo}LockedIn Coach</h2><p>${n} of ${db.weekTarget || 3} workouts this week · ${averageDuration(all.filter((w) => w.date >= cutoff(30)))} min average over 30 days</p>
  ${joinHTML(lines.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), (x) => `<button class="list-item insight" onclick="showExercise('${x.id}')"><strong>${esc(ex(x.id).name)}</strong><small>${esc(x.text)}</small></button>`) || '<small>Log working sets to see recent changes and optional targets.</small>'}
  <small>Based on your saved log · calculated on this device</small></section>`;
 }

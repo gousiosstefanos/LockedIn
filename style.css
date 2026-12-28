@@ -139,11 +139,15 @@ h2 {
 .between h2 {
   margin: 0;
 }
-.coach-title,
+.overview-title,
 .coach-tip {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.overview-title svg {
+  flex: none;
+  color: var(--lime);
 }
 .coach-logo {
   flex: none;
