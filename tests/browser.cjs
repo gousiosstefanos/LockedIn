@@ -406,6 +406,11 @@ async function run(browser) {
   assert.deepEqual(await names(), []);
   await click('+ Add exercises');
   await choice('Pull ups').tap();
+  await page.touchscreen.tap(2, 2);
+  assert.deepEqual(await names(), []);
+  assert.equal(await field('name').inputValue(), 'Upper A');
+  await click('+ Add exercises');
+  await choice('Pull ups').tap();
   await page.keyboard.press('Escape');
   assert.deepEqual(await names(), []);
   assert.equal(await field('name').inputValue(), 'Upper A');
@@ -1132,6 +1137,11 @@ async function run(browser) {
   await click('Complete set 1');
   await click('Complete set 1');
   assert.ok(await page.locator('#timer').isVisible());
+  await click('Discard workout');
+  await page.getByRole('alertdialog').waitFor();
+  await page.mouse.click(2, 2);
+  await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
+  assert.ok((await data()).active);
   await click('Discard workout');
   await page.getByRole('alertdialog').waitFor();
   await page.keyboard.press('Escape');

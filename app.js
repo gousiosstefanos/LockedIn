@@ -166,6 +166,28 @@ function notify(text, undo) {
 }
 // A separate dialog keeps the editor and its unsaved fields intact underneath.
 const notice = document.querySelector('#notice');
+// Backdrop taps target the dialog itself, just like taps on its inner padding.
+function dismissOnBackdrop(box, dismiss) {
+  function outside(event) {
+    if (event.target !== box) return false;
+    const rect = box.getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
+  }
+  let startedOutside = false;
+  box.addEventListener('pointerdown', (event) => {
+    startedOutside = outside(event);
+  });
+  box.addEventListener('click', (event) => {
+    if (startedOutside && outside(event)) dismiss();
+    startedOutside = false;
+  });
+}
+// Use the editor's Close action so nested screens return to the previous form.
+dismissOnBackdrop(dialog, () => dialog.querySelector('[aria-label="Close"]').click());
+dismissOnBackdrop(notice, () => notice.close('cancel'));
+dismissOnBackdrop(pickerDialog, closePicker);
+
 function showNotice(title, message, action, destructive = false) {
   if (notice.open) return Promise.resolve(false);
   notice.querySelector('h2').textContent = title;

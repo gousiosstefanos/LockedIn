@@ -155,17 +155,6 @@ pickerDialog.oncancel = (event) => {
   event.preventDefault();
   closePicker();
 };
-pickerDialog.onclick = (event) => {
-  if (event.target !== pickerDialog) return;
-  const rect = pickerDialog.getBoundingClientRect();
-  if (
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom
-  )
-    closePicker();
-};
 pickerList.onkeydown = (event) => {
   const options = [...pickerList.querySelectorAll('button:enabled')];
   const index = options.indexOf(event.target);
