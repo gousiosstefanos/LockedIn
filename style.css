@@ -510,10 +510,13 @@ details + details {
 }
 #rest-options {
   min-width: 0;
-  margin: 0;
-  padding: 0;
+  margin: 2px 0 4px 4px;
+  padding: 0 0 4px 14px;
   border: 0;
-  border-top: 1px solid var(--line);
+  border-left: 2px solid #6b8040;
+}
+#settings-rest > .setting-switch {
+  font-weight: 650;
 }
 #settings-rest .setting-switch,
 .rest-duration {
@@ -527,7 +530,7 @@ details + details {
   justify-content: space-between;
   gap: 8px;
   color: inherit;
-  margin: 8px 0 0;
+  margin: 0;
 }
 .rest-duration .picker-trigger {
   width: auto;
@@ -541,6 +544,7 @@ details + details {
   margin: 0 0 12px;
 }
 #rest-options:disabled {
+  border-color: var(--line);
   color: var(--muted);
 }
 #account .cloud-actions {

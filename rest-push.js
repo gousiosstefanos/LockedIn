@@ -21,7 +21,7 @@ const restPush = (() => {
     if (!box) return;
     const input = box.querySelector('input'),
       help = box.querySelector('small');
-    input.checked = enabled();
+    input.checked = restTimerEnabled() && enabled();
     input.disabled = busy || !supported() || !window.lockedInCloud;
     help.textContent =
       message ||

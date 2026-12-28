@@ -1088,10 +1088,24 @@ async function run(browser) {
   await reminderSent();
   assert.equal(reminders.at(-1).end_ms, null);
   assert.equal(reminders.at(-1).sub, null);
+  for (const child of [sound, push]) {
+    assert.ok(await child.isDisabled());
+    assert.equal(await child.isChecked(), false);
+  }
   await timerToggle.check();
+  for (const child of [sound, push]) {
+    assert.ok(await child.isEnabled());
+    assert.ok(await child.isChecked());
+  }
   assert.equal((await data()).timer, null);
   await push.click();
   await reminderSent();
+  await sound.uncheck();
+  await timerToggle.uncheck();
+  await timerToggle.check();
+  assert.equal(await push.isChecked(), false);
+  assert.equal(await sound.isChecked(), false);
+  await sound.check();
   await timerToggle.uncheck();
   assert.ok(await page.getByLabel('Completion sounds').isEnabled());
   assert.equal(await timerValue.innerText(), 'Off');
