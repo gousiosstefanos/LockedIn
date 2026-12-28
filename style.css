@@ -1001,34 +1001,65 @@ nav b {
   font-size: 20px;
 }
 #timer {
-  bottom: var(--nav);
-  background: #262c1f;
-  border: 1px solid var(--lime);
-  border-radius: 14px;
-  padding: 8px;
-  gap: 5px;
+  --rest-color: var(--lime);
+  bottom: calc(var(--nav) + 6px);
+  width: min(calc(100% - 32px), 728px);
+  background: #20241d;
+  border: 1px solid #738e3e;
+  border-radius: 16px;
+  box-shadow: 0 4px 18px #0008;
+  padding: 10px;
+  gap: 6px;
   font-size: 14px;
 }
 #timer.extra {
+  --rest-color: #ffc873;
   background: #30271c;
-  border-color: #ffc873;
+  border-color: #997445;
 }
-#timer.extra strong {
-  color: #ffc873;
+.rest-dial {
+  width: 44px;
+  flex: none;
+  color: var(--rest-color);
 }
 #rest-progress {
-  position: absolute;
-  inset: auto 14px 2px;
-  height: 3px;
-  border-radius: 3px;
-  background: var(--lime);
-  transform-origin: left;
-  transform: scaleX(0);
+  stroke-dashoffset: 100;
+}
+#timer.extra #rest-progress,
+#timer.extra .rest-clock,
+#timer:not(.extra) .rest-check {
+  display: none;
+}
+#timer [role='timer'] {
+  flex: 1;
+  padding-left: 3px;
+  line-height: 1.1;
+  color: var(--rest-color);
+}
+#timer [role='timer'] span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
 }
 #timer strong {
-  flex: 1;
-  padding-left: 6px;
+  font-size: 26px;
+  letter-spacing: -0.5px;
   font-variant-numeric: tabular-nums;
+}
+#timer button {
+  min-width: 44px;
+  padding-inline: 9px;
+  background: #ffffff0d;
+  border-color: #ffffff26;
+  font-variant-numeric: tabular-nums;
+}
+#timer .dismiss-rest {
+  background: var(--rest-color);
+  color: #12150d;
+  font-weight: 700;
+  border-color: transparent;
 }
 #toast {
   top: max(12px, env(safe-area-inset-top));
@@ -1319,10 +1350,18 @@ dialog > .between {
     padding-inline: 5px;
   }
   #timer {
+    width: calc(100% - 20px);
+    gap: 4px;
+    padding-inline: 8px;
     font-size: 13px;
   }
   #timer button {
     padding-inline: 6px;
-    min-width: 44px;
+  }
+  .rest-dial {
+    width: 38px;
+  }
+  #timer strong {
+    font-size: 23px;
   }
 }

@@ -567,6 +567,7 @@ async function run(browser) {
   await click('−15s');
   assert.ok(await page.locator('#shorten-rest').isHidden());
   assert.ok(await page.locator('#rest-progress').isHidden());
+  assert.ok(await page.locator('#timer .rest-check').isVisible());
   await page.getByText('Extra rest +0:01').waitFor();
   await page.evaluate(() => {
     updateTimer();
@@ -579,6 +580,18 @@ async function run(browser) {
   await click('+30s');
   assert.ok(await page.getByRole('button', { name: '−15s' }).isVisible());
   assert.ok(await page.locator('#rest-progress').isVisible());
+  assert.ok(await page.locator('#timer .rest-check').isHidden());
+  assert.ok(await page.getByRole('timer').isVisible());
+  assert.ok(
+    await page.locator('#timer').evaluate((bar) => {
+      const buttons = [...bar.querySelectorAll('button')];
+      return (
+        bar.scrollWidth <= bar.clientWidth &&
+        buttons.every((button) => button.offsetWidth >= 44 && button.offsetHeight >= 44)
+      );
+    })
+  );
+  assert.equal(await page.locator('#rest-progress').evaluate((ring) => ring.getAnimations().length), 1);
   const restarted = (await data()).timer;
   assert.equal(restarted.end - restarted.started, 30000);
   await click('−15s');

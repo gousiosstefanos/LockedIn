@@ -19,12 +19,20 @@
   <div id="cloud-panel"></div>
   <main id="app"></main>
   <aside id="toast" role="status" hidden></aside>
-  <aside id="timer" class="between" hidden>
-    <span id="rest-progress" aria-hidden="true"></span>
-    <strong class="accent"></strong>
+  <aside id="timer" class="between" aria-label="Rest timer" hidden>
+    <svg class="rest-dial" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="22" cy="22" r="20" stroke-width="3" opacity=".18"/>
+      <circle id="rest-progress" cx="22" cy="22" r="20" stroke-width="3" pathLength="100" stroke-dasharray="100" transform="rotate(-90 22 22)"/>
+      <g class="rest-clock" stroke-width="2">
+        <circle cx="22" cy="23.5" r="8"/>
+        <path d="M20 12h4m-2 0v3m6 2 2-2m-8 9v-5"/>
+      </g>
+      <path class="rest-check" d="m14 22 5 5 11-11" stroke-width="3"/>
+    </svg>
+    <div role="timer"><span>Rest</span> <strong></strong></div>
     <button id="shorten-rest" onclick="adjustRest(-15)">−15s</button>
     <button onclick="adjustRest(30)">+30s</button>
-    <button onclick="db.timer=null;save();updateTimer()">Dismiss</button>
+    <button class="dismiss-rest" onclick="db.timer=null;save();updateTimer()">Dismiss</button>
   </aside>
   <nav id="nav" aria-label="Main"></nav>
   <dialog id="editor" aria-labelledby="editor-title"></dialog>

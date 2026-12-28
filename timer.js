@@ -86,19 +86,17 @@ function updateTimer() {
   const extra = left <= 0;
   t.classList.toggle('extra', extra);
   t.querySelector('#shorten-rest').hidden = extra;
-  t.querySelector('#rest-progress').hidden = extra;
   if (animatedEnd !== db.timer.end) {
     const bar = t.querySelector('#rest-progress');
     bar.getAnimations().forEach((animation) => animation.cancel());
     if (left > 0) {
       const duration = Math.max(left, db.timer.end - (db.timer.started ?? Date.now()));
-      bar.animate([{ transform: `scaleX(${left / duration})` }, { transform: 'scaleX(0)' }], left);
+      bar.animate([{ strokeDashoffset: 100 * (1 - left / duration) }, { strokeDashoffset: 100 }], left);
     }
     animatedEnd = db.timer.end;
   }
-  t.querySelector('strong').textContent = extra
-    ? `Extra rest +${restLabel(-s)}`
-    : `Rest ${restLabel(s)}`;
+  t.querySelector('[role="timer"] span').textContent = extra ? 'Extra rest' : 'Rest';
+  t.querySelector('strong').textContent = (extra ? '+' : '') + restLabel(Math.abs(s));
   if (extra && lastAlert !== db.timer.end) {
     lastAlert = db.timer.end;
     if (left > -30000 && !document.hidden) restAlert();
