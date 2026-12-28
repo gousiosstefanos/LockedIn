@@ -64,6 +64,11 @@ function restAlert() {
 }
 let lastAlert = null,
   animatedEnd = null;
+// iOS can suspend the timer loop until after the background notification.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && restPush.enabled() && db.timer?.end <= Date.now())
+    lastAlert = db.timer.end;
+});
 function updateTimer() {
   for (const button of document.querySelectorAll('.stopwatch')) {
     const start = +button.dataset.start;

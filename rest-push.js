@@ -31,7 +31,7 @@ const restPush = (() => {
           ? 'On iPhone, add LockedIn to your Home Screen and open it there. Requires iOS 16.4 or later.'
           : Notification.permission === 'denied'
             ? 'Allow notifications for LockedIn in device settings.'
-            : 'Get a notification even in another app. Requires internet. Delivery can be delayed.');
+            : 'Get notified when LockedIn is in the background or your screen is locked. Requires internet.');
   }
   function saveDevice() {
     localStorage.setItem(key, JSON.stringify(device));
@@ -60,7 +60,12 @@ const restPush = (() => {
   }
   function sync(force = false) {
     if (!device || !window.lockedInCloud) return;
-    const end = enabled() && restTimerEnabled() ? db.timer?.end || null : null;
+    // WebKit requires a visible notification for every delivered push.
+    // Only arm the server reminder while the local timer is out of sight.
+    const end =
+      document.hidden && enabled() && restTimerEnabled() && db.timer?.end > Date.now()
+        ? db.timer.end
+        : null;
     if (!force && device.end === end) return;
     device.version = Math.max(Date.now(), device.version + 1);
     device.end = end;
@@ -119,6 +124,8 @@ const restPush = (() => {
   async function resume() {
     if (!device || busy || !window.lockedInCloud || document.body.classList.contains('cloud-locked'))
       return;
+    // Cancel before awaiting subscription checks, even on a fresh page load.
+    sync(device.pending);
     if (enabled()) {
       const current = device.sub;
       try {
@@ -141,14 +148,13 @@ const restPush = (() => {
         /* Keep the saved subscription if the browser is temporarily unavailable. */
       }
     }
-    if (device.pending) sync(true);
-    else if (device.end && !enabled()) sync();
     status();
   }
   window.addEventListener('online', resume);
   window.addEventListener('pageshow', resume);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) resume();
+    if (!document.hidden) return resume();
+    if (!document.body.classList.contains('cloud-locked')) sync();
   });
   return { sync, status, toggle, enabled };
 })();

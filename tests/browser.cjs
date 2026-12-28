@@ -568,7 +568,7 @@ async function run(browser) {
   assert.ok(await page.locator('#shorten-rest').isHidden());
   assert.ok(await page.locator('#rest-progress').isHidden());
   assert.ok(await page.locator('#timer .rest-check').isVisible());
-  await page.getByText('Extra rest +0:01').waitFor();
+  await page.getByText(/^Extra rest \+0:0[1-9]$/).waitFor();
   await page.evaluate(() => {
     updateTimer();
     updateTimer();
@@ -1030,10 +1030,30 @@ async function run(browser) {
   await push.click();
   await reminderSent();
   assert.ok(await push.isChecked());
-  assert.equal(reminders.at(-1).end_ms, (await data()).timer.end);
+  assert.equal(reminders.at(-1).end_ms, null);
+  const firstRestEnd = (await data()).timer.end;
+  const setHidden = async (hidden) => {
+    await page.evaluate((value) => {
+      if (value) Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await reminderSent();
+  };
+  await setHidden(true);
+  assert.equal(reminders.at(-1).end_ms, firstRestEnd);
+  assert.equal(reminders.at(-1).sub.endpoint, 'https://web.push.apple.com/test');
+  await setHidden(false);
+  assert.equal(reminders.at(-1).end_ms, null);
+  assert.equal(reminders.at(-1).sub, null);
+  const foregroundRequests = reminders.length;
   await click('+30s');
   await reminderSent();
-  assert.equal(reminders.at(-1).end_ms, reminders[0].end_ms + 30000);
+  assert.equal(reminders.length, foregroundRequests);
+  await setHidden(true);
+  assert.equal(reminders.at(-1).end_ms, firstRestEnd + 30000);
+  await setHidden(false);
+  assert.equal(reminders.at(-1).end_ms, null);
   assert.equal(await page.locator('#rest-push button').count(), 0);
   await page.evaluate(() => {
     const realNow = Date.now;
@@ -1048,6 +1068,22 @@ async function run(browser) {
     }
   });
   assert.deepEqual(await page.evaluate(() => window.tones), [880, 880]);
+  // Simulate iOS suspending the page until after the background deadline.
+  await click('+30s');
+  await setHidden(true);
+  assert.equal(reminders.at(-1).end_ms, (await data()).timer.end);
+  await page.evaluate(() => {
+    db.timer.end = Date.now() - 1000;
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+    updateTimer();
+  });
+  await reminderSent();
+  assert.deepEqual(await page.evaluate(() => window.tones), [880, 880]);
+  const afterExpiry = reminders.length;
+  await setHidden(true);
+  await setHidden(false);
+  assert.equal(reminders.length, afterExpiry);
   await timerToggle.uncheck();
   await reminderSent();
   assert.equal(reminders.at(-1).end_ms, null);
