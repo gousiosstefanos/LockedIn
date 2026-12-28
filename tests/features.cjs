@@ -139,14 +139,17 @@ const assert = require('node:assert/strict');
     await click('Close');
     assert.equal(await ev(() => db.routines[0].ids.length), 7);
     await click('Start workout');
-    await p.click('#workout-info summary');
-    const today = await ev(() => day());
-    await p.getByLabel('Workout date').fill('2099-01-01');
-    await answer();
-    assert.equal(await ev(() => db.active.date), today);
-    await p.click('#workout-info summary');
+    assert.match(await p.innerText('.current .card-title > span'), /0 \/ 2 sets/);
+    const nextCard = p.locator('.up-next + .exercise .card-title');
+    assert.match(await nextCard.innerText(), /Seated rows/);
+    const completionIcon = (n) =>
+      p
+        .getByRole('button', { name: 'Complete set ' + n, exact: true })
+        .evaluate((el) => getComputedStyle(el, '::before').content);
+    assert.equal(await completionIcon(1), '""');
     await click('Complete set 1');
     assert.equal(await ev(() => expanded), 'e1');
+    assert.match(await nextCard.innerText(), /Pull ups/);
     assert.equal(await ev(() => db.timer), null);
     await p.fill('.current [name=kg]', '50');
     await click('Set 1 options');
@@ -155,6 +158,9 @@ const assert = require('node:assert/strict');
     await click('Complete set 1');
     assert.equal(await ev(() => expanded), 'e0');
     assert.ok(await ev(() => !!db.timer));
+    assert.equal(await completionIcon(1), '"✓"');
+    assert.equal(await completionIcon(2), '""');
+    assert.match(await nextCard.innerText(), /Seated rows/);
     const loggedItems = await ev(() => db.active.items);
     await click('More ⋯');
     assert.doesNotMatch(await p.innerText('#editor'), /Equipment profiles/i);
@@ -174,6 +180,10 @@ const assert = require('node:assert/strict');
     await click('Done');
     await p.locator('.history-card summary').first().click();
     await click('Edit');
+    const originalDate = await ev(() => db.active.date);
+    await p.getByLabel('Workout date').fill('2099-01-01');
+    await answer();
+    assert.equal(await ev(() => db.active.date), originalDate);
     await click('History');
     await p.locator('.history-card>details').evaluate((x) => (x.open = true));
     await click('Delete');
@@ -191,6 +201,8 @@ const assert = require('node:assert/strict');
     await pick('Load type', 'Timed exercise');
     await field('sets').fill('1');
     await click('Create exercise');
+    assert.equal(await nextCard.count(), 0);
+    assert.equal(await completionIcon(1), '""');
     await click('Start stopwatch');
     await p.locator('.stopwatch').click();
     assert.ok(await ev(() => !!db.timer));
@@ -495,6 +507,29 @@ const assert = require('node:assert/strict');
     await click('Statistics');
     await click('History');
     await p.locator('.calendar').waitFor();
+    // A suggested rep increase should still target working set 2 after inserting a warm-up.
+    await ev(() => {
+      db = initial();
+      db.workouts.push({
+        id: uid(),
+        name: 'Upper body',
+        routineId: 'upper',
+        date: shiftDate(day(), -1),
+        started: Date.now() - 86400000,
+        duration: 600,
+        items: [{ id: 'e0', sets: [6, 5].map((reps) => ({ kg: 5, reps, done: true })) }],
+      });
+      start('upper');
+    });
+    await click('Set 1 options');
+    await click('Insert warm-up before working sets');
+    assert.match(await p.innerText('.coach-tip'), /Set 2 · 5 → 6 reps at \+5 kg/);
+    const reps = () => ev(() => db.active.items[0].sets.map((s) => +s.reps));
+    const beforeCoach = await reps();
+    await click('Use 6 reps on set 2');
+    assert.deepEqual(await reps(), [beforeCoach[0], 6, 6]);
+    await p.click('.undo-action');
+    assert.deepEqual(await reps(), beforeCoach);
     assert.deepEqual(errors, []);
     console.log(
       'Routine plans, supersets, undo, timers, machine settings, recovery, reporting and history passed.'

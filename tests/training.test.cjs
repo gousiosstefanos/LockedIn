@@ -138,7 +138,7 @@ test('progression prompts only appear when the full target has been met', () => 
   assert.equal(model.suggestion(e, at60(8, 8)), '');
   assert.match(model.suggestion(e, at60(8, 8, 8)), /61[.,]25 kg/);
   e.kind = 'bodyweight';
-  assert.match(model.suggestion(e, [set(0, 8), set(0, 8), set(0, 8)]), /added weight 1[.,]25 kg/);
+  assert.match(model.suggestion(e, [set(0, 8), set(0, 8), set(0, 8)]), /Set 1 · 0 → 1[.,]25 kg added/);
   assert.equal(model.suggestion(e, [set(0, 8), set(0, 8), set(5, 8)]), '');
 });
 test('added 1RM uses only the latest measurement through the session date', () => {

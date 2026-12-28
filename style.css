@@ -61,6 +61,7 @@ summary,
 }
 header {
   padding: max(18px, env(safe-area-inset-top)) 16px 8px;
+  flex-wrap: wrap;
 }
 header strong {
   display: flex;
@@ -70,6 +71,29 @@ header strong {
 }
 header strong img {
   margin: 0 2px 0 -4px;
+}
+header:has(#workout-clock:not([hidden])) {
+  padding-bottom: 0;
+  row-gap: 0;
+}
+header:has(#workout-clock:not([hidden])) strong {
+  font-size: 22px;
+}
+header:has(#workout-clock:not([hidden])) img {
+  width: 31px;
+  height: 31px;
+}
+#workout-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#workout-clock:not([hidden]) + #sync-status {
+  flex-basis: 100%;
+  text-align: right;
 }
 header span,
 .accent,
@@ -593,9 +617,19 @@ section .tabs {
 .routine .primary {
   margin-top: 5px;
 }
-#elapsed {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.workout-heading h1 {
+  min-width: 0;
+  margin: 8px 0;
+  font-size: 26px;
+}
+.session-details {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+  flex: none;
 }
 #workout-progress {
   appearance: none;
@@ -617,12 +651,28 @@ section .tabs {
 #workout-progress::-moz-progress-bar {
   background: var(--lime);
 }
+.up-next {
+  margin: 18px 0 7px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
 .exercise {
   margin: 8px 0;
   padding: 0 12px;
 }
 .current {
-  border-color: #6b8040;
+  border-color: #56673c;
+}
+.current .card-title {
+  font-size: 19px;
+  min-height: 44px;
+  padding: 12px 0 3px;
+}
+.exercise:not(.current) {
+  border-radius: 13px;
+  background: #191a1f;
 }
 .exercise-body {
   overflow: hidden;
@@ -637,17 +687,20 @@ section .tabs {
 .card-title {
   text-align: left;
   width: 100%;
-  padding: 16px 0;
-  min-height: 56px;
+  padding: 12px 0;
+  min-height: 52px;
+  font-size: 15px;
   line-height: 1.35;
 }
 .card-title > span {
   white-space: nowrap;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .exercise-body > p:first-child {
-  margin-top: 0;
+  margin-top: 2px;
+  font-size: 13px;
 }
 .exercise p {
   font-size: 14px;
@@ -663,10 +716,33 @@ section .tabs {
 /* Follow the first unchecked set, including warm-ups, without moving the inputs. */
 .current .exercise-body > :nth-child(1 of .sets:has(> button[aria-pressed='false'])) {
   border-radius: 10px;
+  --set-accent: var(--lime);
+  --set-fill: #333c21;
+  --set-border: #718d3e;
   background: rgb(198 250 84 / 8%);
   box-shadow:
     0 0 0 3px rgb(198 250 84 / 8%),
-    0 0 0 4px rgb(198 250 84 / 45%);
+    0 0 0 4px rgb(198 250 84 / 30%);
+}
+.set-completion {
+  display: grid;
+  place-items: center;
+}
+.set-completion[aria-pressed='false'] {
+  background: var(--set-fill, #282930);
+  border-color: var(--set-border, #3c3e47);
+  color: var(--set-accent, inherit);
+}
+.set-completion[aria-pressed='false']::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.set-completion[aria-pressed='true']::before {
+  content: '✓';
+  font-size: 18px;
 }
 .sets small {
   font-size: 11px;
@@ -693,7 +769,8 @@ section .tabs {
 .set-options {
   font-size: 14px;
   border: none;
-  background: #24252c;
+  background: var(--set-fill, #24252c);
+  color: var(--tag, var(--set-accent, inherit));
 }
 .set-options small {
   display: block;
@@ -708,7 +785,6 @@ section .tabs {
 .drop {
   --tag: #8bc5ff;
 }
-.set-options,
 .set-types b,
 .sets > small > .failure,
 .logged-set small {
@@ -1305,6 +1381,7 @@ dialog > .between {
   font-size: 18px;
 }
 .cloud-locked #app,
+.cloud-locked #workout-clock,
 .cloud-locked #nav,
 .cloud-locked #timer,
 .cloud-locked #toast {
@@ -1356,6 +1433,7 @@ dialog > .between {
   font-size: 14px;
 }
 @media (max-width: 380px) {
+  header:has(#workout-clock:not([hidden])),
   main {
     padding-inline: 10px;
   }

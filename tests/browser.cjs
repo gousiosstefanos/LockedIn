@@ -528,21 +528,33 @@ async function run(browser) {
   assert.equal((await data()).measurements[0].v, 32.5);
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") button').click();
-  await page.locator('#workout-info summary').click();
-  assert.ok(await page.locator('#elapsed').isVisible());
-  const date = page.getByLabel('Workout date');
-  assert.equal(await page.locator('#workout-info summary small').innerText(), 'Today');
-  assert.equal(await date.inputValue(), await page.evaluate(() => day()));
+  const workoutClock = page.locator('header #workout-clock');
+  assert.ok(await workoutClock.isVisible());
+  assert.match(await workoutClock.innerText(), /^\d+:\d{2}$/);
+  const initialSession = (await data()).active;
+  assert.equal(await page.getByLabel('Workout name').count(), 0);
+  await click('Details');
+  const details = page.getByRole('dialog', { name: 'Session details' });
+  assert.equal(await details.getByLabel('Workout name').inputValue(), initialSession.name);
+  assert.equal(await details.getByLabel('Workout date').inputValue(), initialSession.date);
   for (const width of [320, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 760 });
-    const nameBox = await page.getByLabel('Workout name').boundingBox();
-    const dateBox = await date.boundingBox();
-    assert.equal(dateBox.x, nameBox.x);
-    assert.equal(dateBox.width, nameBox.width);
     await assertFit();
-    assert.ok(await page.locator('#workout-info').evaluate((el) => el.scrollWidth <= el.clientWidth));
+    assert.ok(await details.evaluate((el) => el.scrollWidth <= el.clientWidth));
   }
-  await page.locator('#workout-info summary').click();
+  await details.getByLabel('Workout name').fill('Draft');
+  await page.touchscreen.tap(2, 2);
+  assert.ok(await details.isHidden());
+  assert.deepEqual((await data()).active, initialSession);
+  await click('Details');
+  const yesterday = await page.evaluate(() => shiftDate(day(), -1));
+  await details.getByLabel('Workout name').fill('Morning workout');
+  await details.getByLabel('Workout date').fill(yesterday);
+  await click('Save details');
+  assert.equal(await page.locator('#app h1').innerText(), 'Morning workout');
+  assert.deepEqual((await data()).active, { ...initialSession, name: 'Morning workout', date: yesterday });
+  await page.getByRole('button', { name: /Undo session details/ }).click();
+  assert.deepEqual((await data()).active, initialSession);
   await click('Swap');
   await page.getByLabel('Search exercises').fill('Chest');
   assert.ok(await page.locator('#editor .list-item').filter({ hasText: 'Pec fly' }).isVisible());
@@ -586,7 +598,7 @@ async function run(browser) {
   assert.ok(await page.getByRole('button', { name: '−15s' }).isVisible());
   assert.ok(await page.locator('#rest-progress').isVisible());
   assert.ok(await page.locator('#timer .rest-check').isHidden());
-  assert.ok(await page.getByRole('timer').isVisible());
+  assert.ok(await page.locator('#timer').getByRole('timer').isVisible());
   assert.ok(
     await page.locator('#timer').evaluate((bar) => {
       const buttons = [...bar.querySelectorAll('button')];
@@ -644,6 +656,12 @@ async function run(browser) {
   for (const width of [320, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 812 });
     await assertFit();
+    const clockBox = await workoutClock.boundingBox();
+    const detailsBox = await page.locator('.session-details').boundingBox();
+    const headingBox = await page.locator('.workout-heading').boundingBox();
+    assert.ok(clockBox.y + clockBox.height <= headingBox.y);
+    assert.equal(clockBox.x + clockBox.width, headingBox.x + headingBox.width);
+    assert.equal(detailsBox.x + detailsBox.width, headingBox.x + headingBox.width);
     if (process.env.SHOTS)
       await page.screenshot({
         path: path.join(process.env.SHOTS, 'workout' + width + '.png'),
@@ -662,6 +680,7 @@ async function run(browser) {
   await click('Finish workout');
   await respond('Save workout');
   await page.getByText('Workout complete').waitFor();
+  assert.ok(await workoutClock.isHidden());
   assert.deepEqual(await completionNotes(), [659, 523, 784]);
   assert.match(await page.locator('.summary').innerText(), /120 kg/);
   const first = (await data()).workouts[0];
@@ -852,8 +871,21 @@ async function run(browser) {
   assert.equal(await calendar.locator('button').count(), 0);
   assert.equal((await data()).active, null);
   await click('+ Log a past workout');
-  await page.getByLabel('Workout date').waitFor();
-  assert.equal(await page.locator('#elapsed').count(), 0);
+  const date = page.getByLabel('Workout date');
+  await date.waitFor();
+  assert.equal(await date.inputValue(), await page.evaluate(() => day()));
+  const previousSize = page.viewportSize();
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 760 });
+    const nameBox = await page.getByLabel('Workout name').boundingBox();
+    const dateBox = await date.boundingBox();
+    assert.equal(dateBox.x, nameBox.x);
+    assert.equal(dateBox.width, nameBox.width);
+    await assertFit();
+    assert.ok(await page.locator('.history-fields').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await page.setViewportSize(previousSize);
+  assert.ok(await workoutClock.isHidden());
   assert.equal(await page.getByLabel('Duration (minutes)').inputValue(), '0');
   const draft = (await data()).active;
   await click('History');
@@ -916,7 +948,7 @@ async function run(browser) {
   await page.locator('dialog .list-item:visible').click();
   await page.getByLabel('Set 1 weight').fill('20');
   await click('Complete set 1');
-  assert.equal(await page.locator('#elapsed').count(), 0);
+  assert.ok(await workoutClock.isHidden());
   assert.ok(await page.locator('#timer').isHidden());
   await click('Finish workout');
   await respond('Save workout');
@@ -1120,7 +1152,7 @@ async function run(browser) {
   assert.ok((await defaultRest.isVisible()) && (await defaultRest.isDisabled()));
   assert.equal((await data()).timer, null);
   await page.reload();
-  await page.getByText('Session details').waitFor();
+  await page.locator('#elapsed').waitFor();
   assert.equal(await page.getByLabel('Set 1 reps').inputValue(), '12');
   await click('Complete set 1');
   await click('Complete set 1');

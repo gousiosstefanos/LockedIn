@@ -56,9 +56,9 @@ test('timed sessions have seconds records and no lifting volume', () => {
 test('relative load uses dated measurements and suggestions ignore old RIR targets', () => {
   const e = { kind: 'weight', max: 8, sets: 2, increment: 2.5, rir: 2 };
   const sets = [set(60, 8, 2), set(60, 7, 2)];
-  assert.match(model.nextTarget(e, sets), /16 total reps/);
+  assert.equal(model.nextTarget(e, sets), 'Set 2 · 7 → 8 reps at 60 kg · 16 total reps');
   sets[1].reps = 8;
-  assert.match(model.nextTarget(e, sets), /62[.,]5/);
+  assert.match(model.nextTarget(e, sets), /Set 1 · 60 → 62[.,]5 kg/);
   sets[1].rir = 0;
   assert.match(model.nextTarget(e, sets), /62[.,]5/);
   model.db.body = [{ date: '2026-01-02', v: 80 }];

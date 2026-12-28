@@ -229,6 +229,8 @@ function render() {
       ${navIcon(i)}${t}</button>`
   );
   tabs[tab]();
+  const showClock = tab === 'Workout' && db.active && !db.active.past && !summaryId;
+  document.querySelector('#workout-clock').hidden = !showClock;
   setupPickers(app);
   updateTimer();
   window.lockedInCloud?.refresh();

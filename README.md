@@ -62,6 +62,7 @@ The sign-in screen can request recovery email through Supabase. Email delivery a
 ## During a workout
 
 - **Logs** shows the last three working sessions and records. **Undo** restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
+- Tap **Details** beside the workout name to change the session name or date. Save to apply both changes, or tap outside to cancel.
 - Tap a set number and choose its type, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range and your configured increment.
 - Turn on **Settings → Keep screen awake** to keep the display on during a workout if your browser supports it.
 - Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
@@ -69,7 +70,7 @@ The sign-in screen can request recovery email through Supabase. Email delivery a
 - Use **+ Set** to append a normal set. Tap a set number or tag to choose Normal, Warm-up (W), Failure (F) or Drop set (D) or remove the set. Undo is available briefly after removal. Choose **Insert warm-up before working sets** in the same menu to keep all planned sets.
 - Failure sets automatically record 0 RIR. Failure and drop sets count as working sets. For a drop set, enter the reduced weight you used.
 - **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. **More** moves or removes an exercise.
-- Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. History opens in **Month** with the selected month's workouts and count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Use **Log a past workout** to add a session and select its date. Past entries skip automatic timers. Enter the duration in minutes under Session details or leave it at zero.
+- Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. History opens in **Month** with the selected month's workouts and count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Use **Log a past workout** to add a session and select its date. Past entries skip automatic timers. Enter the duration in minutes when logging a past workout or leave it at zero.
 - In **History**, switch to **Year** and choose an activity year. The activity calendar shows a yearly heatmap, total workouts, average workouts per week and the busiest month or months with workout counts. The average runs from the first workout of the selected year through today or December 31 for past years. The first seven days count as one week.
 
 ## Reports and insights

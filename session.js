@@ -82,6 +82,34 @@ function nextInGroup(item) {
 function firstInGroup(item) {
   return item.group && db.active.items.find((x) => x.group === item.group && !complete(x));
 }
+function editSessionDetails() {
+  const w = db.active;
+  openEditor(
+    'Session details',
+    `<form>
+      <label>Workout name<input name="title" value="${esc(w.name)}" required></label>
+      <label class="date-picker">Workout date<input name="date" type="date" max="${day()}" value="${w.date}" required></label>
+      <button class="primary full">Save details</button>
+    </form>`
+  );
+  dialog.querySelector('form').onsubmit = (event) => {
+    event.preventDefault();
+    const fields = event.currentTarget.elements;
+    const name = fields.title.value.trim();
+    const date = fields.date.value;
+    if (!name) return showNotice('Workout name', 'Enter a workout name.');
+    if (!validDate(date) || date > day())
+      return showNotice('Check date', 'Choose today or an earlier date.');
+    dialog.close();
+    if (w !== db.active || (name === w.name && date === w.date)) return;
+    rememberAction('session details');
+    w.name = name;
+    w.date = date;
+    save();
+    render();
+  };
+}
+
 function updateSessionDate(input) {
   if (!validDate(input.value) || input.value > day()) {
     input.value = db.active.date;

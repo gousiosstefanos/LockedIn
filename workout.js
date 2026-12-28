@@ -65,6 +65,21 @@ function start(id, past = false) {
   changeTab('Workout');
 }
 
+function historyFields(w) {
+  return `<div class="history-fields">
+    <label>Workout name<input value="${esc(w.name)}" onchange="rememberAction('workout name');showUndo();db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
+    <label class="date-picker">Workout date<input type="date" max="${day()}" value="${w.date}" onchange="updateSessionDate(this)"></label>
+    <label>Duration (minutes)<input type="number" min="0" value="${Math.round(w.duration / 60)}" onchange="rememberAction('duration');showUndo();db.active.duration=Math.max(0,+this.value)*60;save()"></label>
+  </div>`;
+}
+
+function nextExercise(items, i) {
+  const item = items[i];
+  const partner = nextInGroup(item) || firstInGroup(item);
+  if (partner && partner !== item) return partner;
+  return [...items.slice(i + 1), ...items.slice(0, i)].find((x) => !complete(x));
+}
+
 function workout() {
   const w = db.active;
   if (summaryId && db.workouts.some((x) => x.id === summaryId)) return summary();
@@ -73,16 +88,21 @@ function workout() {
     return;
   }
   if (expanded === null) expanded = (w.items.find((x) => !complete(x)) || w.items[0])?.id || '';
-  app.innerHTML = `<div class="between"><h1>${esc(w.name)}</h1>${w.past ? '' : '<strong class="accent" id="elapsed"></strong>'}</div>
+  const current = w.items.findIndex((item) => item.id === expanded);
+  const next = !editing && !w.past && current >= 0 ? nextExercise(w.items, current) : null;
+  app.innerHTML = `<div class="between workout-heading">
+      <h1>${esc(w.name)}</h1>
+      ${editing || w.past ? '' : `<button class="plain session-details" aria-haspopup="dialog" onclick="editSessionDetails()">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/></svg>Details</button>`}
+    </div>
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
     <button class="plain undo-action" ${undoFrame ? '' : 'disabled'} onclick="undoAction()">↶ Undo ${esc(undoFrame?.label || 'last action')}</button>
     <progress id="workout-progress" aria-label="Working sets completed" value="0"></progress>
-    <details id="workout-info" ${editing || w.past ? 'open' : ''}><summary>Session details <small>${friendlyDate(w.date)}</small></summary>
-      <label>Workout name<input value="${esc(w.name)}" onchange="rememberAction('workout name');showUndo();db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
-      <label class="date-picker">Workout date<input type="date" max="${day()}" value="${w.date}" onchange="updateSessionDate(this)"></label>
-      ${editing || w.past ? `<label>Duration (minutes)<input type="number" min="0" value="${Math.round(w.duration / 60)}" onchange="rememberAction('duration');showUndo();db.active.duration=Math.max(0,+this.value)*60;save()"></label>` : ''}
-    </details>
-    ${joinHTML(w.items, exerciseCard)}
+    ${editing || w.past ? historyFields(w) : ''}
+    ${joinHTML(
+      w.items,
+      (item, i) => (item === next ? '<h2 class="up-next">Up next</h2>' : '') + exerciseCard(item, i)
+    )}
     <button class="full" onclick="pickExercise()">+ Add exercise</button>
     <p><button class="primary full" id="finish" onclick="finish()">${editing ? 'Save edited workout' : 'Finish workout'}</button></p>
     <button class="danger plain full" onclick="cancelWorkout()">Discard ${editing ? 'changes' : 'workout'}</button>`;
@@ -103,29 +123,39 @@ function updateTotals() {
     `${items.filter(complete).length}/${items.length} ${items.length === 1 ? 'exercise' : 'exercises'}`;
   el.textContent = `${setCount(completed, true)} · ${volumeLabel(volumeTotals([db.active]))}`;
 }
+function exerciseSetCountLabel(item, open) {
+  const total = item.sets.length;
+  return `${item.sets.filter(valid).length} / ${open ? setCount(total) : total} ${open ? '⌃' : '⌄'}`;
+}
 function exerciseCard(item, i) {
   const w = db.active,
     e = currentExercise(item),
     open = expanded === item.id;
   const heading = `<button class="card-title" aria-expanded="${open}" onclick="expandItem(${i})">
     <strong>${complete(item) ? '<span class="accent">✓ </span>' : ''}${esc(e.name)}${item.group ? ' <small class="accent">Superset</small>' : ''}</strong>
-    <span>${item.sets.filter(valid).length}/${item.sets.length} ${open ? '⌃' : '⌄'}</span></button>`;
+    <span>${exerciseSetCountLabel(item, open)}</span></button>`;
   if (!open) return `<section class="exercise">${heading}</section>`;
   const p = previousPlan(item.id, w),
     old = rows(p, item.id),
-    target = challenge(e, old),
-    hint = target.text;
+    target = challenge(e, old);
+  // Coach indexes working sets only. A warm-up must not shift the suggested row.
+  const workingSets = item.sets.filter((s) => !s.warmup);
+  const targetSet = workingSets[target.index];
+  const hint = target.index == null || targetSet ? target.text : '';
+  const canApply = !editing && !w.past && targetSet && workingSets.every((s) => !s.done);
   const previousNote = p?.items.find((x) => x.id === item.id)?.note;
-  let normal = 0,
-    work = 0;
+  let work = 0;
   return `<section class="exercise current">${heading}<div class="exercise-body">
     <p class="muted">${esc(e.muscle)} · ${e.min === e.max ? e.min : e.min + '–' + e.max}${e.kind === 'timed' ? ' s' : ' reps'}${restTimerEnabled() ? ' · ' + restLabel(restSeconds(e)) + ' rest' : ''}${e.kind === 'bodyweight' ? ' · Added kg' : ''}</p>
     ${e.machine ? '<p>' + esc(e.machine) + '</p>' : ''}
-    ${hint ? `<p class="accent coach-tip" role="note" aria-label="LockedIn Coach">${coachLogo}${hint}</p>` : ''}
-    ${!editing && !w.past && hint && item.sets.every((s) => !s.done || s.warmup) && target.index != null ? `<button class="compact full" onclick="useChallenge(${i})">${target.reps ? 'Add one rep to a target set' : 'Use suggested weight on first set'}</button>` : ''}
+    ${hint ? `<p class="accent coach-tip" role="note" aria-label="LockedIn Coach">${coachLogo}${esc(hint)}</p>` : ''}
+    ${canApply ? `<button class="compact full" onclick="useChallenge(${i})">Use ${target.reps != null ? target.reps + ' reps' : fmt(target.kg) + ' kg'} on set ${target.index + 1}</button>` : ''}
     ${e.goal ? `<p class="muted">Goal · ${goalLabel(e.goal)}</p>` : ''}
     <div class="sets captions ${e.kind === 'timed' ? 'timed' : ''}"><span>Set</span><span>Last</span>${e.kind === 'timed' ? '<span>Seconds</span>' : '<span>kg</span><span>Reps</span>'}<span>Done</span></div>
-    ${joinHTML(item.sets, (s, j) => setRow(s, i, j, setTypes[setType(s)].code || ++normal, s.warmup ? null : old[work++], e))}
+    ${joinHTML(item.sets, (s, j) => {
+      const label = setTypes[setType(s)].code || work + 1;
+      return setRow(s, i, j, label, s.warmup ? null : old[work++], e);
+    })}
     <button class="full" onclick="addSet(${i})">+ Set</button>
     <div class="row tools"><button aria-label="Exercise history" onclick="recentLifts('${item.id}')">Logs</button><button onclick="toggleNotes(${i})">Notes${item.note || previousNote ? ' •' : ''}</button>
       <button onclick="pickExercise(${i})">Swap</button><button onclick="exerciseTools(${i})">More ⋯</button></div>
@@ -135,16 +165,17 @@ function exerciseCard(item, i) {
       <label>Exercise notes<textarea rows="2" onfocus="rememberAction('note')" oninput="db.active.items[${i}].note=this.value;save();showUndo()">${esc(item.note)}</textarea></label>`
         : ''
     }
-    <small>Tap a set number or tag to change its type or remove it.</small></div></section>`;
+    </div></section>`;
 }
 function setRow(s, i, j, label, old, e) {
   const args = `${i},${j}`;
+  const completion = `<button class="set-completion${s.done ? ' done' : ''}" aria-label="Complete set ${j + 1}" onclick="toggleSet(${args})" aria-pressed="${s.done}"></button>`;
   if (e.kind === 'timed')
     return `<div class="sets timed ${setType(s)}">
  <button class="set-options" aria-label="Set ${j + 1} options" onclick="setOptions(${args})">${label}<small>⋯</small></button>
  <small>${old ? esc(old.seconds) + ' s' : '—'}</small>
  <input type="number" step="1" min="1" inputmode="numeric" aria-label="Set ${j + 1} seconds" value="${esc(s.seconds)}" oninput="editSet(${args},'seconds',this.value)">
- <button class="${s.done ? 'done' : ''}" onclick="toggleSet(${args})" aria-pressed="${s.done}" aria-label="Complete set ${j + 1}">✓</button>
+ ${completion}
  ${!s.done && !editing && !db.active.past ? `<button class="stopwatch" data-start="${s.clock || 0}" onclick="timeSet(${args})">${s.clock ? 'Stop' : 'Start stopwatch'}</button>` : ''}</div>`;
   return `<div class="sets ${setType(s)}">
     <button class="set-options" aria-label="Set ${j + 1} options" aria-description="${setTypes[setType(s)].name}" onclick="setOptions(${args})">${label}
@@ -156,7 +187,7 @@ function setRow(s, i, j, label, old, e) {
       <button aria-label="Increase weight by ${e.increment} kg" onclick="stepWeight(${args},1)">+</button>
     </div>
     <input aria-label="Set ${j + 1} reps" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.reps)}" oninput="editSet(${args},'reps',this.value)">
-    <button class="${s.done ? 'done' : ''}" onclick="toggleSet(${args})" aria-pressed="${s.done}" aria-label="Complete set ${j + 1}">✓</button>
+    ${completion}
   </div>`;
 }
 
@@ -223,8 +254,7 @@ function editSet(i, j, k, v) {
     check.classList.remove('done');
     const item = db.active.items[i];
     app.querySelector('.current .card-title strong').textContent = ex(item.id).name;
-    app.querySelector('.current .card-title>span').textContent =
-      `${item.sets.filter(valid).length}/${item.sets.length} ⌃`;
+    app.querySelector('.current .card-title>span').textContent = exerciseSetCountLabel(item, true);
   }
   save();
   updateTimer();
@@ -270,9 +300,7 @@ function toggleSet(i, j) {
   const alternate = s.done && (partner || firstInGroup(item));
   if (alternate) expanded = alternate.id;
   if (done) {
-    const next =
-      alternate || [...w.items.slice(i + 1), ...w.items.slice(0, i)].find((x) => !complete(x));
-    expanded = next?.id || '';
+    expanded = nextExercise(w.items, i)?.id || '';
     if (!editing) {
       const current = { ...w, items: [item] };
       const hits = recordLog([...ordered().filter((x) => before(x, w)), current]).get(w.id);

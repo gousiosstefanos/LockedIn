@@ -199,7 +199,7 @@ function suggestion(e, old) {
   )
     return '';
   const next = fmt(+old[0].kg + e.increment);
-  return `Target reached last time · ${e.kind === 'bodyweight' ? 'Next added weight' : 'Next weight'} ${next} kg`;
+  return `Set 1 · ${fmt(+old[0].kg)} → ${next} kg${e.kind === 'bodyweight' ? ' added' : ''} · target reached last time`;
 }
 
 /** @typedef {{text:string, index?:number, kg?:number, reps?:number}} Challenge */
@@ -217,14 +217,18 @@ function challenge(e, old) {
   if (!planned || old.length !== planned) return none;
   const weight = suggestion({ ...e, sets: planned }, old);
   if (weight) return { text: weight, index: 0, kg: +(+old[0].kg + e.increment).toFixed(6) };
+  const kg = +old[0].kg;
+  const load = e.kind === 'bodyweight' ? (kg ? signed(kg) + ' kg' : 'bodyweight') : fmt(kg) + ' kg';
   const n = totalReps(old),
     index = old.findIndex((s) => +s.reps < e.max);
-  if (n < planned * e.max && index >= 0)
+  if (n < planned * e.max && index >= 0) {
+    const reps = +old[index].reps + 1;
     return {
-      text: 'Try ' + (n + 1) + ' total reps at ' + fmt(+old[0].kg) + ' kg · last time ' + n,
+      text: `Set ${index + 1} · ${+old[index].reps} → ${reps} reps at ${load} · ${n + 1} total reps`,
       index,
-      reps: +old[index].reps + 1,
+      reps,
     };
-  return { text: 'Repeat the load · aim for ' + e.max + ' reps on every set' };
+  }
+  return { text: `Repeat ${load} · aim for ${e.max} reps on every set` };
 }
 const nextTarget = (e, old) => challenge(e, old).text;
