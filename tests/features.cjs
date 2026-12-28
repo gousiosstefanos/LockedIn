@@ -295,6 +295,39 @@ const assert = require('node:assert/strict');
     assert.equal(await p.locator('.chart-wrap input[type=range]').count(), 0);
     await p.locator('.progress-chart').tap();
     assert.match(await p.innerText('.chart-detail'), /42 s/);
+    const originalLog = await ev(() => ({ workouts: db.workouts, period }));
+    await ev(() => {
+      const session = db.workouts.at(-1);
+      db.workouts = [65, 40, 4, 2, 0].map((days) => ({
+        ...session,
+        id: uid(),
+        date: shiftDate(day(), -days),
+        items: session.items.map((item) => ({ ...item, note: 'Plank note ' + days })),
+      }));
+      period = '30';
+      render();
+    });
+    const records = p.locator('#app .session-record');
+    assert.equal(await records.count(), 3);
+    assert.equal(await p.locator('.history-latest button').count(), 0);
+    await pick('Period', 'All time');
+    assert.equal(await records.count(), 3);
+    assert.match(await records.first().innerText(), /Plank note 0/);
+    assert.match(await records.last().innerText(), /Plank note 4/);
+    await click('View all');
+    const sessionList = p.locator('#editor .history-list');
+    assert.equal(await sessionList.locator('.session-record').count(), 5);
+    assert.match(await sessionList.innerText(), /42 s/);
+    assert.match(await sessionList.innerText(), /Plank note 65/);
+    assert.deepEqual(await sessionList.locator('h3').allTextContents(), await ev(() =>
+      [...new Set(completedLog().reverse().map((w) => monthName(w.date.slice(0, 7))))]
+    ));
+    await p.touchscreen.tap(2, 2);
+    await p.evaluate((saved) => {
+      db.workouts = saved.workouts;
+      period = saved.period;
+      render();
+    }, originalLog);
     await ev(() => {
       const points = [40, 42, 44].map((v, i) => ({ d: day(), v, pr: i === 2 }));
       const box = document.querySelector('.chart-wrap');

@@ -253,13 +253,40 @@ function pickProgressExercise() {
       <p class="muted" role="status" hidden>No matching exercises.</p></div>`
   );
 }
+function exerciseSessions(id) {
+  const all = completedLog().filter((w) => rows(w, id).length);
+  const recent = all.filter((w) => period === 'all' || w.date >= cutoff(+period));
+  return { all, recent };
+}
+
+function sessionRecord(w, id) {
+  const note = w.items.find((item) => item.id === id).note;
+  return `<section class="session-record">
+    <div class="between"><strong>${friendlyDate(w.date)}</strong><small>${esc(w.name)}</small></div>
+    ${labelSets(rows(w, id))}${note ? `<small>${esc(note)}</small>` : ''}</section>`;
+}
+
+function openSessionRecords() {
+  const { recent } = exerciseSessions(selected);
+  let previousMonth;
+  const records = joinHTML(recent.reverse(), (w) => {
+    const key = w.date.slice(0, 7);
+    const heading = key === previousMonth ? '' : `<h3>${monthName(key)}</h3>`;
+    previousMonth = key;
+    return heading + sessionRecord(w, selected);
+  });
+  openEditor('Session records', `<div class="history-list">${records}</div>`);
+  const summary = document.createElement('small');
+  summary.textContent = ex(selected).name + ' · ' + recent.length + ' sessions';
+  dialog.querySelector('#editor-title').append(summary);
+}
+
 function exerciseProgress() {
   const choices = progressExercises(),
     e = choices.find((x) => x.id === selected) || choices[0];
   if (!e) return '<p>Create an exercise in Settings to get started.</p>';
   selected = e.id;
-  const all = completedLog().filter((w) => rows(w, e.id).length);
-  const recent = all.filter((w) => period === 'all' || w.date >= cutoff(+period));
+  const { all, recent } = exerciseSessions(e.id);
   const body = e.kind === 'bodyweight';
   const timed = e.kind === 'timed';
   const labels = Object.fromEntries(
@@ -316,12 +343,10 @@ function exerciseProgress() {
     </div>
     <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley.${body ? ' Volume and 1RM use ' + bodyPercent(e) + '% of your latest bodyweight on or before each workout plus added weight. The 1RM shows only the extra kg.' : ''}</p>`
     }
-    <h2>Session records</h2>${joinHTML(
-      recent.reverse(),
-      (w) => `<section>
-      <div class="between"><strong>${friendlyDate(w.date)}</strong><small>${esc(w.name)}</small></div>
-      ${labelSets(rows(w, e.id))}<small>${esc(w.items.find((x) => x.id === e.id).note)}</small></section>`
-    )}`;
+    <div class="between history-latest"><h2>Session records</h2>
+      ${recent.length > 3 ? '<button class="plain accent" aria-haspopup="dialog" onclick="openSessionRecords()">View all</button>' : ''}
+    </div>
+    ${joinHTML(recent.slice(-3).reverse(), (w) => sessionRecord(w, e.id))}`;
 }
 
 function bodySeries(key) {
