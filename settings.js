@@ -260,7 +260,6 @@ function chooseRoutineExercises(list, library) {
   }
   const close = dialog.querySelector('[aria-label="Close"]');
   close.onclick = dialog.oncancel = back;
-  close.focus({ preventScroll: true });
   chooser.querySelector('.choices').onclick = (event) => {
     const button = event.target.closest('button');
     if (!button) return;

@@ -204,10 +204,13 @@ function showNotice(title, message, action, destructive = false) {
 }
 function openEditor(title, content) {
   dialog.oncancel = null;
-  dialog.innerHTML = `<div class="between"><h2 id="editor-title">${esc(title)}</h2>
+  dialog.innerHTML = `<div class="between"><h2 id="editor-title" tabindex="-1">${esc(title)}</h2>
     <button class="compact" aria-label="Close" onclick="dialog.close()">✕</button></div>${content}`;
   setupPickers(dialog);
+  const initialFocus = dialog.querySelector('[autofocus]') || dialog.querySelector('#editor-title');
+  initialFocus.autofocus = true;
   if (!dialog.open) dialog.showModal();
+  else initialFocus.focus({ preventScroll: true });
   dialog.scrollTop = 0;
 }
 function changeTab(next) {

@@ -1253,6 +1253,9 @@ html:has(dialog[open]),
 body:has(dialog[open]) {
   overflow: hidden;
 }
+#editor-title:focus {
+  outline: none;
+}
 dialog > .between {
   margin-bottom: 14px;
 }
