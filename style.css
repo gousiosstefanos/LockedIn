@@ -107,6 +107,22 @@ h2 {
 .between h2 {
   margin: 0;
 }
+.coach-title,
+.coach-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.coach-logo {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--lime);
+}
+.coach-tip .coach-logo {
+  width: 22px;
+  height: 22px;
+}
 
 .library-filters {
   position: relative;

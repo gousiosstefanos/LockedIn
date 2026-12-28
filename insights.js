@@ -89,6 +89,14 @@ function editTargets() {
     render();
   };
 }
+const coachLogo = `<svg class="coach-logo" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+  <g transform="rotate(-12 16 16)">
+    <circle cx="4.5" cy="19" r="3.1" stroke="currentColor" stroke-width="2.5" fill="none"/>
+    <path d="M14 9h4v3h4V9h9v6l-8 3A9 9 0 1 1 14 9Z"/>
+    <circle cx="14" cy="18" r="4.2" fill="#141711"/>
+    <path stroke="currentColor" stroke-linecap="round" fill="none" stroke-width="2.3" d="M20 5V2m-5 4-2-2m12 2 2-2"/>
+  </g>
+</svg>`;
 function coach(all) {
   const lines = [];
   for (const e of db.exercises.filter((x) => !x.deleted && x.kind !== 'timed')) {
@@ -109,7 +117,7 @@ function coach(all) {
     if (line || challenge) lines.push({ date: last.date, id: e.id, text: line + challenge });
   }
   const n = all.filter((w) => w.date >= weekStart(day())).length;
-  return `<section class="week-card"><h2>LockedIn Coach</h2><p>${n} of ${db.weekTarget || 3} workouts this week · ${averageDuration(all.filter((w) => w.date >= cutoff(30)))} min average over 30 days</p>
+  return `<section class="week-card"><h2 class="coach-title">${coachLogo}LockedIn Coach</h2><p>${n} of ${db.weekTarget || 3} workouts this week · ${averageDuration(all.filter((w) => w.date >= cutoff(30)))} min average over 30 days</p>
  ${joinHTML(lines.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), (x) => `<button class="list-item insight" onclick="showExercise('${x.id}')"><strong>${esc(ex(x.id).name)}</strong><small>${esc(x.text)}</small></button>`) || '<small>Log working sets to see recent changes and optional targets.</small>'}
  <small>Based on your saved log · calculated on this device</small></section>`;
 }

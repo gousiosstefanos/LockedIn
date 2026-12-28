@@ -121,7 +121,7 @@ function exerciseCard(item, i) {
   return `<section class="exercise current">${heading}<div class="exercise-body">
     <p class="muted">${esc(e.muscle)} · ${e.min === e.max ? e.min : e.min + '–' + e.max}${e.kind === 'timed' ? ' s' : ' reps'}${restTimerEnabled() ? ' · ' + restLabel(restSeconds(e)) + ' rest' : ''}${e.kind === 'bodyweight' ? ' · Added kg' : ''}</p>
     ${e.machine ? '<p>' + esc(e.machine) + '</p>' : ''}
-    ${hint ? `<p class="accent">${hint}</p>` : ''}
+    ${hint ? `<p class="accent coach-tip" role="note" aria-label="LockedIn Coach">${coachLogo}${hint}</p>` : ''}
     ${!editing && !w.past && hint && item.sets.every((s) => !s.done || s.warmup) && target.index != null ? `<button class="compact full" onclick="useChallenge(${i})">${target.reps ? 'Add one rep to a target set' : 'Use suggested weight on first set'}</button>` : ''}
     ${e.goal ? `<p class="muted">Goal · ${goalLabel(e.goal)}</p>` : ''}
     <div class="sets captions ${e.kind === 'timed' ? 'timed' : ''}"><span>Set</span><span>Last</span>${e.kind === 'timed' ? '<span>Seconds</span>' : '<span>kg</span><span>Reps</span>'}<span>Done</span></div>
