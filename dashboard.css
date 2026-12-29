@@ -524,19 +524,10 @@ dialog > .preview-heading {
 .routine-add {
   margin-top: 12px;
 }
-#editor[open]:has(.routine-chooser, .routine-review) {
+#editor[open]:has(.routine-chooser) {
   display: flex;
   flex-direction: column;
-  width: min(100%, 560px);
-  max-width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
-  padding-top: max(12px, env(safe-area-inset-top));
-  border: 0;
-  border-radius: 0;
-}
-#editor:has(.routine-review, .routine-chooser) > .between {
-  margin-bottom: 12px;
+  height: min(88dvh, 680px);
 }
 .routine-back {
   font-size: 28px;
@@ -556,21 +547,12 @@ dialog > .preview-heading {
 .routine-hint {
   font-size: 13px;
 }
-.routine-review,
-.routine-chooser {
-  display: flex;
-  flex-direction: column;
-  flex: 1 0 auto;
-}
-.routine-review > .dialog-actions,
-.routine-chooser > .dialog-actions {
-  margin-top: auto;
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
-}
 .routine-review > .dialog-actions {
   z-index: 2;
 }
 .routine-chooser {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   flex: 1;
 }

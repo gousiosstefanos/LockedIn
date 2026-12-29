@@ -393,11 +393,12 @@ async function run(browser) {
           button.bottom - initial,
         ];
       });
-      // Short reviews have extra space above their bottom-aligned Save button.
-      const review = await page.locator('#editor .routine-review').count();
-      const contentFits = review ? gaps[0] >= 11 : Math.abs(gaps[0] - 12) <= 1;
+      if (await page.locator('.routine-review, .routine-chooser').count()) {
+        const box = await page.locator('#editor').boundingBox();
+        assert.ok(box.x > 0 && box.y > 0 && box.width < width && box.height < height);
+      }
       assert.ok(
-        contentFits && Math.abs(gaps[1] - 12) <= 1 && Math.abs(gaps[2]) <= 1,
+        Math.abs(gaps[0] - 12) <= 1 && Math.abs(gaps[1] - 12) <= 1 && Math.abs(gaps[2]) <= 1,
         'Editor footer gaps and movement at ' + width + 'px: ' + gaps
       );
     }

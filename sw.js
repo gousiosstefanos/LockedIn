@@ -1,4 +1,4 @@
-const CACHE = 'lockedin-shell-v110';
+const CACHE = 'lockedin-shell-v111';
 const FILES = [
   './',
   './index.html',
