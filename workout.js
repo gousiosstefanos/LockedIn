@@ -373,21 +373,18 @@ function toggleSet(i, j) {
   }
   save();
   if (done && !editing && w.date === day()) playCompletionSound();
-  if (done || (alternate && alternate !== item))
-    return renderCardChange(() => {
-      if (!expanded)
-        app
-          .querySelector('#finish')
-          ?.scrollIntoView({ block: 'nearest', behavior: cardScrollBehavior() });
-      else if (editing)
-        app
-          .querySelector('.current')
-          ?.scrollIntoView({ block: 'nearest', behavior: cardScrollBehavior() });
-      else revealNextSet();
-    }, completedSet);
+  if (done || (alternate && alternate !== item)) return renderAdvance(completedSet);
   render();
   if (s.done && !editing) revealNextSet();
   if (completedSet) showSetCompletion(app.querySelector('.current'), completedSet);
+}
+function renderAdvance(completedSet) {
+  renderCardChange(() => {
+    if (expanded && !editing) return revealNextSet();
+    app
+      .querySelector(expanded ? '.current' : '#finish')
+      ?.scrollIntoView({ block: 'nearest', behavior: cardScrollBehavior() });
+  }, completedSet);
 }
 function revealNextSet() {
   const row = app.querySelector('.current .sets > button[aria-pressed="false"]')?.parentElement;
@@ -473,9 +470,12 @@ function removeSet(i, j) {
   const item = db.active.items[i],
     [s] = item.sets.splice(j, 1);
   if (s.sid && db.timer?.sid === s.sid) db.timer = null;
+  const newlyComplete = !valid(s) && complete(item);
+  if (newlyComplete) expanded = nextExercise(db.active.items, i)?.id || '';
   dialog.close();
   save();
-  render();
+  if (newlyComplete) renderAdvance();
+  else render();
   const frame = undoFrame;
   notify('Set removed', () => {
     if (frame === undoFrame) undoAction();

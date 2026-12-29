@@ -853,10 +853,41 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await toggle(1), []);
     assert.equal(await completionIcon(2), 'circle');
     await toggle(1);
+    // Removing the only unfinished set should advance without starting a new rest.
+    const removeSet = async (n) => {
+      await click('Set ' + n + ' options');
+      await click('Remove set');
+      await p.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
+    };
+    const timerBefore = await ev(() => db.timer);
+    assert.ok(timerBefore);
+    await removeSet(3);
+    assert.match(await p.locator('.card-title').first().innerText(), /✓.*2 \/ 2/s);
+    assert.equal(await ev(() => expanded), 'e1');
+    assert.equal(await p.innerText('#exercise-count'), '1/2 exercises');
+    assert.deepEqual(await ev(() => db.timer), timerBefore);
+    await p.click('#toast button');
+    assert.equal(await ev(() => expanded), 'e0');
+    assert.deepEqual(await ev(() => db.active.items[0].sets.map((s) => s.done)), [true, true, false]);
+    assert.deepEqual(await ev(() => db.timer), timerBefore);
     assert.deepEqual(await toggle(2), [['Complete set 3', true, true]]);
     assert.ok(await ev(() => !!db.timer));
     await p.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
     assert.equal(await p.locator('.completing').count(), 0);
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await ev(() => {
+      db.active.items[1].sets = [true, false, false].map((done) => ({ kg: 40, reps: 6, done }));
+      render();
+    });
+    await removeSet(3);
+    assert.equal(await ev(() => expanded), 'e1');
+    await removeSet(2);
+    assert.equal(await p.locator('.exercise.current').count(), 0);
+    assert.equal(await p.innerText('#exercise-count'), '2/2 exercises');
+    await p.locator('.card-title').last().click();
+    await removeSet(1);
+    assert.equal(await ev(() => expanded), 'e1');
+    assert.equal(await p.innerText('#exercise-count'), '1/2 exercises');
     // Saving a workout creates an independent, editable draft using only completed sets.
     const original = await ev(() => {
       db = initial();
