@@ -73,6 +73,23 @@ const assert = require('node:assert/strict');
     await p.reload();
     await sync();
     assert.ok(await p.locator('#home-date').isVisible());
+    const weeklyTarget = p.getByRole('button', { name: /Edit weekly targets/ });
+    assert.equal(await weeklyTarget.innerText(), '0 / 3 workouts');
+    await weeklyTarget.tap();
+    assert.equal(await p.innerText('#editor-title'), 'Weekly targets');
+    await field('frequency').fill('5');
+    await field('sets').fill('6');
+    await click('Save targets');
+    assert.equal(await weeklyTarget.innerText(), '0 / 5 workouts');
+    assert.equal(await p.innerText('nav [aria-current]'), 'Workout');
+    await sync();
+    await p.reload();
+    await sync();
+    await weeklyTarget.press('Enter');
+    assert.equal(await field('frequency').inputValue(), '5');
+    await field('frequency').fill('2');
+    await click('Close');
+    assert.equal(await weeklyTarget.innerText(), '0 / 5 workouts');
     await click('Preview');
     const preview = p.locator('.preview-list');
     const previewActions = p.locator('#editor .routine-actions');
@@ -223,6 +240,19 @@ const assert = require('node:assert/strict');
     assert.equal(await ev(() => db.timer), null);
     assert.equal(await ev(() => db.active.items[1].sets[0].rir), 0);
     await click('Complete set 1');
+    const activeRest = await ev(() => db.timer);
+    assert.ok(activeRest);
+    const completedReps = p.getByLabel('Set 1 reps');
+    await completedReps.fill('');
+    assert.ok(await ev(() => validBackup(JSON.parse(localStorage.getItem(KEY)))));
+    await completedReps.fill('7');
+    await completedReps.blur();
+    assert.equal(await completionIcon(1), 'check');
+    assert.equal(await ev(() => db.active.items[0].sets[0].reps), '7');
+    await click('Decrease reps for set 1');
+    assert.equal(await ev(() => db.active.items[0].sets[0].reps), '6');
+    assert.deepEqual(await ev(() => db.timer), activeRest);
+    assert.equal(await ev(() => count(db.active)), 2);
     await click('Finish workout');
     await answer();
     await p.waitForSelector('.summary');
@@ -242,6 +272,25 @@ const assert = require('node:assert/strict');
     await click('Discard changes');
     await answer();
     await p.waitForSelector('.routine');
+    // Editing a saved set must not require checking it off again after clearing the input.
+    await click('History');
+    await click('Edit');
+    await p.locator('.card-title').filter({ hasText: 'Seated rows' }).click();
+    const completedWeight = p.getByLabel('Set 1 weight');
+    await completedWeight.press('End');
+    await completedWeight.press('Backspace');
+    await completedWeight.press('Backspace');
+    assert.equal(await completedWeight.inputValue(), '');
+    await completedWeight.blur();
+    assert.equal(await completedWeight.inputValue(), '50');
+    assert.match(await p.innerText('#toast'), /Invalid entry/);
+    await completedWeight.fill('');
+    await completedWeight.pressSequentially('52,5');
+    await click('Save edited workout');
+    await p.waitForSelector('.summary');
+    assert.equal(await ev(() => count(db.workouts[0])), 2);
+    assert.equal(await ev(() => db.workouts[0].items[1].sets[0].kg), '52.5');
+    await click('Workout');
     await click('+ Empty workout');
     await click('+ Add exercise');
     await click('+ Create exercise');
@@ -262,8 +311,12 @@ const assert = require('node:assert/strict');
     await p.click('.card-title');
     await click('Complete set 1');
     assert.equal(await ev(() => db.timer), null);
-    await p.getByLabel('Set 1 seconds').fill('42');
+    const seconds = p.getByLabel('Set 1 seconds');
+    await seconds.fill('30');
     await click('Complete set 1');
+    await p.click('.card-title');
+    await seconds.fill('');
+    await seconds.fill('42');
     await click('Finish workout');
     await p.waitForSelector('.summary');
     assert.equal(await ev(() => volumeTotals([db.workouts.at(-1)]).kg), 0);
@@ -274,6 +327,8 @@ const assert = require('node:assert/strict');
     await pick('Volume period', 'Last week');
     await pick('Volume period', 'This week');
     await click('Targets');
+    assert.equal(await field('frequency').inputValue(), '5');
+    assert.equal(await field('sets').inputValue(), '6');
     await field('frequency').fill('4');
     await field('sets').fill('8');
     await click('Save targets');
@@ -385,6 +440,7 @@ const assert = require('node:assert/strict');
     assert.match(await p.locator('#report-date').innerText(), /[A-Za-z]+ \d{4}/);
     await click('Week');
     await click('Workout');
+    assert.equal(await weeklyTarget.innerText(), '2 / 4 workouts');
     await click('Start workout');
     await click('Exercise history');
     assert.match(await p.innerText('#editor'), /Rack 3/);
@@ -677,6 +733,31 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await totals(), ['75 s', '75 s', '75 s']);
     assert.deepEqual(await logs.locator('dd').allTextContents(), ['40 s', '75 s']);
     await click('Close');
+    // Keep distinct records together under the exercise that earned them.
+    await ev(() => {
+      db.active = null;
+      const session = {
+        id: uid(), name: 'Today', date: day(), started: Date.now(), duration: 600,
+        items: [
+          { id: 'e0', sets: [{ kg: 7.5, reps: 6, done: true }] },
+          { id: 'e2', sets: [42, 35].map((seconds) => ({ seconds, done: true })) },
+        ],
+      };
+      db.workouts.push(session);
+      openSummary(session.id);
+    });
+    const prGroups = p.locator('.summary-records details');
+    assert.equal(await p.innerText('.summary-records h2'), '3 personal records');
+    assert.deepEqual(await prGroups.locator('summary strong').allTextContents(), [
+      'Pull ups', 'Incline machine bench press',
+    ]);
+    assert.deepEqual(await prGroups.locator('.record-badge').allTextContents(), ['1 PR', '2 PRs']);
+    assert.equal(await prGroups.locator('.best-row:visible').count(), 0);
+    await prGroups.first().locator('summary').tap();
+    assert.match(await prGroups.first().innerText(), /Max added weight\s+5 → 7[.,]5 kg/);
+    await prGroups.last().locator('summary').tap();
+    assert.match(await prGroups.last().innerText(), /Longest set\s+40 → 42 s\s+Total time\s+75 → 77 s/);
+    await fit();
     await p.setViewportSize({ width: 375, height: 760 });
     // A suggested rep increase should still target working set 2 after inserting a warm-up.
     await ev(() => {

@@ -24,6 +24,37 @@ function openSummary(id) {
 const bodyweightHint =
   'In <strong>Statistics → Body</strong>, log your weight for the workout date or an earlier date.';
 const volumeNotice = `<p class="notice"><strong>Volume is incomplete.</strong> Without your bodyweight, we can only count the extra weight you lifted.<br>${bodyweightHint}</p>`;
+function recordLabels(e) {
+  return e.kind === 'bodyweight'
+    ? { ...metricNames, weight: 'Max added weight', strength: 'Est. 1RM (added)' }
+    : metricNames;
+}
+function summaryRecords(records) {
+  if (!records.length) return '';
+  const groups = new Map();
+  for (const record of records) {
+    if (!groups.has(record.id)) groups.set(record.id, []);
+    groups.get(record.id).push(record);
+  }
+  return `<section class="summary-records">
+    <h2 class="overview-title">${statIcon('trophy')}${records.length} personal record${records.length === 1 ? '' : 's'}</h2>
+    ${joinHTML([...groups], ([id, group]) => {
+      const e = ex(id);
+      const labels = recordLabels(e);
+      const badge = `<small class="record-badge">${group.length} PR${group.length === 1 ? '' : 's'}</small>`;
+      return `<details ${groups.size === 1 ? 'open' : ''}>
+        <summary><strong>${esc(e.name)}</strong>${groups.size > 1 ? badge : ''}</summary>
+        ${joinHTML(
+          group,
+          ({ key, previous, value }) => `<div class="between best-row">
+            <span>${labels[key]}</span>
+            <div><span class="muted">${fmt(previous)} →</span> <strong class="accent">${fmt(value)} ${unit(key)}</strong></div>
+          </div>`
+        )}
+      </details>`;
+    })}
+  </section>`;
+}
 function summary() {
   const w = db.workouts.find((x) => x.id === summaryId);
   const past = ordered().filter((x) => before(x, w));
@@ -67,12 +98,7 @@ function summary() {
       return n ? `<span>${n} ${status.toLowerCase()}</span>` : '';
     })}</div></section>
     ${targets.length ? `<section><h2 class="accent">Goals reached</h2>${joinHTML(targets, ({ e }) => `<p>${esc(e.name)} · ${goalLabel(e.goal)}</p>`)}</section>` : ''}
-    ${
-      records.length
-        ? `<section><h2 class="accent">${records.length} personal record${records.length === 1 ? '' : 's'}</h2>
-      ${joinHTML(records, (r) => `<p><strong>${esc(ex(r.id).name)}</strong><br>${recordText(r)} <small>from ${fmt(r.previous)}</small></p>`)}</section>`
-        : ''
-    }
+    ${summaryRecords(records)}
     <h2>Exercise comparison</h2>
     ${
       joinHTML(
@@ -111,10 +137,7 @@ function personalBests(highs, since) {
     ${
       joinHTML(exercises, (e) => {
         const bests = highs.get(e.id);
-        const labels =
-          e.kind === 'bodyweight'
-            ? { ...metricNames, weight: 'Max added weight', strength: 'Est. 1RM (added)' }
-            : metricNames;
+        const labels = recordLabels(e);
         return `<details><summary><strong>${esc(e.name)}${e.deleted ? ' (deleted)' : ''}</strong>
         ${Object.values(bests).some(isNew) ? badge : ''}</summary>
         ${joinHTML(e.kind === 'timed' ? timedKeys : recordKeys, (key) => {

@@ -65,8 +65,16 @@ test('relative load uses dated measurements and suggestions ignore old RIR targe
   assert.equal(model.measures.relative([set(100, 1)], e, '2026-01-02'), 1.25);
   assert.ok(Number.isNaN(model.measures.relative(sets, e, '2026-01-01')));
   assert.ok(Number.isNaN(model.sessionStrength([set(20, 1)], { kind: 'bodyweight' }, '2026-01-01')));
-  assert.equal(model.averageDuration([{ duration: 0 }, { duration: 600 }]), 10);
   assert.equal(model.weekStart('2026-01-01'), '2025-12-29');
+});
+
+test('routine estimates average timed workouts, ignore zero durations and round only once', () => {
+  const minutes = (...seconds) => model.averageDuration(seconds.map((duration) => ({ duration })));
+  assert.equal(minutes(), 0);
+  assert.equal(minutes(0, 0), 0);
+  assert.equal(minutes(0, 600), 10);
+  assert.equal(minutes(2700, 0, 3300), 50);
+  assert.equal(minutes(600, 631), 10);
 });
 
 test('previous working sets retain explicit failure tags without inferring them from zero RIR', () => {

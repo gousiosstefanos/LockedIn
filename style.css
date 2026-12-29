@@ -343,8 +343,19 @@ details[open] > summary::after {
 summary small {
   margin-left: auto;
 }
-.personal-bests details {
+.personal-bests details,
+.summary-records details {
   margin: 0;
+}
+.summary-records {
+  padding-bottom: 6px;
+}
+.summary-records summary strong {
+  margin-right: auto;
+}
+.summary-records .best-row > div {
+  flex-shrink: 0;
+  max-width: 58%;
 }
 .personal-bests details[open] {
   padding-bottom: 10px;

@@ -41,7 +41,9 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 ## Routines and machine settings
 
-The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. In the routine editor, tap **+ Add exercises** to search by name or filter by muscle. Tap the exercises in the order you want, then tap **Add selected**. Drag the handles to reorder, or tap a handle to move an exercise one place. You can also use the up and down arrow keys while the handle has focus.
+The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Tap the workout count beside **This week** to change your weekly workout target or set targets for individual muscles. The same targets are available in **Statistics → Overview → Targets**.
+
+In the routine editor, tap **+ Add exercises** to search by name or filter by muscle. Tap the exercises in the order you want, then tap **Add selected**. Drag the handles to reorder, or tap a handle to move an exercise one place. You can also use the up and down arrow keys while the handle has focus.
 
 Tap **⋯** next to an exercise for options. Lime text under the exercise shows any custom settings and superset partner.
 
@@ -72,7 +74,8 @@ On the **Workout** tab, tap **Preview** to check exercise order, muscles, rest t
 - Use **+ Set** to append a normal set. Tap a set number or tag to choose Normal, Warm-up (W), Failure (F) or Drop set (D) or remove the set. Undo is available briefly after removal. Choose **Insert warm-up before working sets** in the same menu to keep all planned sets.
 - Failure sets automatically record 0 RIR. Failure and drop sets count as working sets. For a drop set, enter the reduced weight you used.
 - **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. Upper and lower body workouts start with their own category, and custom sessions start on **Suggested**. Exercises with the same primary muscle appear first. Choose **All exercises** for an alphabetical list across categories. Both views exclude exercises already in the session and let you search by name or muscle. **More** moves or removes an exercise.
-- Finish to save completed sets and see a summary. Reopen summaries in History. Edit a workout to correct the date or duration. History opens in **Month** with the three latest workouts for the selected month. Tap **View December workouts** (the month changes with the calendar) for the full list grouped by week and its workout count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Use **Log a past workout** to add a session and select its date. Past entries skip automatic timers. Enter the duration in minutes when logging a past workout or leave it at zero.
+- Finish to save completed sets and see a summary. Personal records are grouped by exercise. Tap an exercise to compare each previous best with the new one. If only one exercise earned records, its details open automatically.
+- Reopen summaries in History. Edit a workout to correct the date or duration. History opens in **Month** with the three latest workouts for the selected month. Tap **View December workouts** (the month changes with the calendar) for the full list grouped by week and its workout count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Use **Log a past workout** to add a session and select its date. Past entries skip automatic timers. Enter the duration in minutes when logging a past workout or leave it at zero.
 - In **History**, switch to **Year** and choose an activity year. The activity calendar shows a yearly heatmap, total workouts, average workouts per week and the busiest month or months with workout counts. The average runs from the first workout of the selected year through today or December 31 for past years. The first seven days count as one week.
 
 ## Reports and insights

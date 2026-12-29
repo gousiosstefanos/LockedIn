@@ -18,7 +18,10 @@ function homeScreen() {
     week = all.filter((w) => w.date >= start),
     log = recordLog(all);
   const days = new Set(week.map((w) => w.date));
-  return `<section class="week-card"><div class="between"><strong>This week</strong><small>${week.length} / ${db.weekTarget || 3} workouts</small></div>
+  const progress = `${week.length} / ${db.weekTarget || 3} workouts`;
+  return `<section class="week-card"><div class="between"><strong>This week</strong>
+   <button class="plain week-target" aria-label="Edit weekly targets, ${progress}" aria-haspopup="dialog" onclick="editTargets()">${progress}${editIcon}</button>
+ </div>
  <div class="calendar week-strip">${joinHTML([...'MTWTFSS'], (name, i) => {
    const d = shiftDate(start, i);
    return (

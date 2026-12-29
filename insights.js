@@ -9,7 +9,7 @@ function shiftDate(date, delta) {
 const weekStart = (d) => shiftDate(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
 function averageDuration(ws) {
   const timed = ws.filter((w) => w.duration > 0);
-  return timed.length ? Math.round(sumBy(timed, (w) => w.duration) / 60) : 0;
+  return timed.length ? Math.round(sumBy(timed, (w) => w.duration) / timed.length / 60) : 0;
 }
 let musclePeriod = 'week',
   includeSecondary = false;
@@ -70,9 +70,9 @@ function editTargets() {
   ].sort();
   openEditor(
     'Weekly targets',
-    `<form><label>Workouts per week<input name="frequency" type="number" min="1" max="99" required value="${db.weekTarget || 3}"></label>
- <p class="muted">Set a weekly number of sets. Leave a field blank to remove its target.</p><div class="measurements">${joinHTML(muscles, (m) => '<label>' + esc(m) + '<input type="number" min="1" max="999" name="sets" value="' + esc(db.muscleTargets?.[m] ?? '') + '"></label>')}</div>
- <button class="primary full">Save targets</button></form>`
+    `<form><label>Workouts per week<input name="frequency" type="number" inputmode="numeric" min="1" max="99" required value="${db.weekTarget || 3}"></label>
+ <p class="muted">Weekly sets per muscle are optional. Leave a field blank to remove its target.</p><div class="measurements">${joinHTML(muscles, (m) => '<label>' + esc(m) + '<input type="number" inputmode="numeric" min="1" max="999" name="sets" value="' + esc(db.muscleTargets?.[m] ?? '') + '"></label>')}</div>
+ <div class="dialog-actions"><button class="primary full">Save targets</button></div></form>`
   );
   dialog.querySelector('form').onsubmit = (e) => {
     e.preventDefault();
@@ -87,6 +87,7 @@ function editTargets() {
     save();
     dialog.close();
     render();
+    app.querySelector('.week-target')?.focus({ preventScroll: true });
   };
 }
 const coachLogo = `<svg class="coach-logo" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">

@@ -17,9 +17,19 @@ nav button {
   background: linear-gradient(140deg, #252c1e, #1b1e20);
   border-color: #415031;
 }
-.week-card .between:first-child small {
+.week-target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -10px -8px -10px 0;
+  padding: 0 8px;
   color: var(--lime);
   font-weight: 600;
+  font-size: 13px;
+}
+.week-target svg {
+  width: 15px;
+  height: 15px;
 }
 .week-card .between:last-child {
   gap: 3px;

@@ -169,6 +169,9 @@ function exerciseCard(item, i) {
 }
 function setRow(s, i, j, label, old, e) {
   const args = `${i},${j}`;
+  // Commit corrections as a whole so clearing or backspacing never overwrites a completed set.
+  const edit = (key) =>
+    `${s.done ? 'onchange' : 'oninput'}="editSetInput(${args},'${key}',this)"`;
   const completion = `<button class="set-completion${s.done ? ' done' : ''}" aria-label="Complete set ${j + 1}" onclick="toggleSet(${args})" aria-pressed="${s.done}">
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="m4.5 12.5 5 5 10-11" pathLength="1"/>
@@ -178,7 +181,7 @@ function setRow(s, i, j, label, old, e) {
     return `<div class="sets timed ${setType(s)}">
  <button class="set-options" aria-label="Set ${j + 1} options" onclick="setOptions(${args})">${label}<small>⋯</small></button>
  <small>${old ? esc(old.seconds) + ' s' : '—'}</small>
- <input type="number" step="1" min="1" inputmode="numeric" aria-label="Set ${j + 1} seconds" value="${esc(s.seconds)}" oninput="editSet(${args},'seconds',this.value)">
+ <input type="number" step="1" min="1" inputmode="numeric" aria-label="Set ${j + 1} seconds" value="${esc(s.seconds)}" ${edit('seconds')}>
  ${completion}
  ${!s.done && !editing && !db.active.past ? `<button class="stopwatch" data-start="${s.clock || 0}" onclick="timeSet(${args})">${s.clock ? 'Stop' : 'Start stopwatch'}</button>` : ''}</div>`;
   return `<div class="sets ${setType(s)}">
@@ -187,12 +190,12 @@ function setRow(s, i, j, label, old, e) {
     <small>${old ? `${esc(old.kg)} × ${esc(old.reps)}` : '—'}${old?.tag === 'failure' ? ' <strong class="failure" aria-label="Failure" title="Failure">F</strong>' : ''}</small>
     <div class="stepper">
       <button aria-label="Decrease weight by ${e.increment} kg" onclick="stepWeight(${args},-1)">−</button>
-      <input aria-label="Set ${j + 1} weight" name="kg" type="text" inputmode="decimal" value="${esc(s.kg)}" oninput="editSet(${args},'kg',this.value)">
+      <input aria-label="Set ${j + 1} weight" name="kg" type="text" inputmode="decimal" value="${esc(s.kg)}" ${edit('kg')}>
       <button aria-label="Increase weight by ${e.increment} kg" onclick="stepWeight(${args},1)">+</button>
     </div>
     <div class="stepper rep-stepper">
       <button aria-label="Decrease reps for set ${j + 1}" onclick="stepReps(this,-1)">−</button>
-      <input aria-label="Set ${j + 1} reps" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.reps)}" oninput="editSet(${args},'reps',this.value)">
+      <input aria-label="Set ${j + 1} reps" type="number" min="1" step="1" inputmode="numeric" value="${esc(s.reps)}" ${edit('reps')}>
       <button aria-label="Increase reps for set ${j + 1}" onclick="stepReps(this,1)">+</button>
     </div>
     ${completion}
@@ -269,28 +272,26 @@ function toggleNotes(i) {
   render();
   app.querySelector('textarea')?.focus();
 }
+function editSetInput(i, j, key, input) {
+  if (editSet(i, j, key, input.value)) return;
+  input.value = db.active.items[i].sets[j][key];
+  notify('Invalid entry. Kept the original value.');
+}
 function editSet(i, j, k, v) {
   const s = db.active.items[i].sets[j];
+  const value = k === 'kg' ? normalizeWeight(v) : v;
+  if (s.done && !valid({ ...s, [k]: value })) return false;
   if (undoFrame?.field !== s || undoFrame?.key !== k) {
     rememberAction('set edit');
     undoFrame.field = s;
     undoFrame.key = k;
   }
-  s[k] = k === 'kg' ? normalizeWeight(v) : v;
-  if (s.done && !valid(s)) {
-    s.done = false;
-    if (s.sid && s.sid === db.timer?.sid) db.timer = null;
-    const check = app.querySelectorAll('.current .sets button[aria-pressed]')[j];
-    check.setAttribute('aria-pressed', 'false');
-    check.classList.remove('done');
-    const item = db.active.items[i];
-    app.querySelector('.current .card-title strong').textContent = ex(item.id).name;
-    app.querySelector('.current .card-title>span').textContent = exerciseSetCountLabel(item, true);
-  }
+  s[k] = value;
   save();
   updateTimer();
   showUndo();
   updateTotals();
+  return true;
 }
 function stepWeight(i, j, d) {
   const item = db.active.items[i],
@@ -304,7 +305,10 @@ function stepReps(button, direction) {
   const previous = input.value;
   if (!previous || input.valueAsNumber < 1) input.value = '1';
   else input.stepUp(direction);
-  if (input.value !== previous) input.dispatchEvent(new Event('input', { bubbles: true }));
+  if (input.value !== previous) {
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
 }
 function toggleSet(i, j) {
   const w = db.active,

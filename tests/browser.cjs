@@ -697,6 +697,7 @@ async function run(browser) {
   assert.ok(await workoutClock.isHidden());
   assert.deepEqual(await completionNotes(), [659, 523, 784]);
   assert.match(await page.locator('.summary').innerText(), /120 kg/);
+  assert.equal(await page.locator('.summary-records').count(), 0);
   const first = (await data()).workouts[0];
   assert.equal(first.items[0].sets[1].tag, 'failure');
   assert.equal(first.items[0].sets[2].tag, 'drop');
@@ -762,7 +763,10 @@ async function run(browser) {
   await page.getByText('+1 rep at the same weight').waitFor();
   await page.getByText('Goals reached').waitFor();
   assert.deepEqual(await completionNotes(), [659, 523, 784]);
-  await page.getByText(/personal records/).waitFor();
+  const personalRecords = page.locator('.summary-records');
+  assert.equal(await personalRecords.locator('h2').innerText(), '3 personal records');
+  assert.equal(await personalRecords.locator('details[open] summary').innerText(), 'Seated rows');
+  assert.equal(await personalRecords.locator('.best-row:visible').count(), 3);
   if (process.env.SHOTS)
     await page.screenshot({ path: path.join(process.env.SHOTS, 'summary.png'), fullPage: true });
   await click('Statistics');
