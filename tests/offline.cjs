@@ -80,10 +80,9 @@ const server = http.createServer((req, res) => {
 
     await click('+ Create routine');
     await p.fill('#editor [name=name]', 'Offline routine');
-    await click('+ Add exercises');
     await p.locator('.routine-chooser .list-item').filter({ hasText: 'Pull-ups' }).tap();
     await p.locator('.routine-chooser .list-item').filter({ hasText: 'Seated Cable Row' }).tap();
-    await click('Add selected (2)');
+    await click('Review routine (2)');
     await click('Save routine');
     await click('Start workout');
     await p.locator('.weight-tip').click();

@@ -296,7 +296,6 @@ async function run(browser) {
   const { menu, trigger, option, open, pick } = require('./picker.cjs')(page);
   await click('+ Create routine');
   await field('name').fill('Push day');
-  await click('+ Add exercises');
   const searchDraft = page.getByLabel('Search exercises', { exact: true });
   const draftGroups = page.locator('.routine-chooser .exercise-group:visible');
   assert.equal(await draftGroups.count(), 11);
@@ -315,10 +314,12 @@ async function run(browser) {
   assert.equal(await field('name').inputValue(), 'Low Cable Fly');
   await page.keyboard.press('Escape');
   assert.equal(await searchDraft.inputValue(), 'Low Cable Fly');
-  assert.ok(await page.getByText('Add selected (1)').isVisible());
+  assert.ok(await page.getByText('Review routine (1)').isVisible());
   await click('+ Create exercise');
   await pick('Primary muscle', 'Chest');
   await click('Create exercise');
+  await click('Review routine (2)');
+  assert.equal(await page.locator('.routine-total').textContent(), '2 exercises · 6 sets');
   assert.deepEqual(await page.locator('.routine-name').allTextContents(), ['Shoulder Press', 'Low Cable Fly']);
   assert.equal(await field('name').inputValue(), 'Push day');
   assert.deepEqual((await data()).routines, []);
@@ -392,8 +393,11 @@ async function run(browser) {
           button.bottom - initial,
         ];
       });
+      // Short reviews have extra space above their bottom-aligned Save button.
+      const review = await page.locator('#editor .routine-review').count();
+      const contentFits = review ? gaps[0] >= 11 : Math.abs(gaps[0] - 12) <= 1;
       assert.ok(
-        Math.abs(gaps[0] - 12) <= 1 && Math.abs(gaps[1] - 12) <= 1 && Math.abs(gaps[2]) <= 1,
+        contentFits && Math.abs(gaps[1] - 12) <= 1 && Math.abs(gaps[2]) <= 1,
         'Editor footer gaps and movement at ' + width + 'px: ' + gaps
       );
     }
@@ -573,24 +577,10 @@ async function run(browser) {
   await click('+ Routine');
   await checkEditorSpacing();
   await field('name').fill('Upper A');
-  await click('Save routine');
-  await respond('OK');
-  assert.equal(await field('name').inputValue(), 'Upper A');
+  assert.ok(await page.getByRole('button', { name: 'Review routine' }).isDisabled());
   const names = () => page.locator('.routine-name').allTextContents();
   const choice = (name) => page.locator('.routine-chooser .list-item').filter({ hasText: new RegExp('^\\s*' + name) });
   const routineSearch = page.getByLabel('Search exercises', { exact: true });
-  assert.deepEqual(await names(), []);
-  await click('+ Add exercises');
-  await choice('Pull-ups').tap();
-  await page.touchscreen.tap(2, 2);
-  assert.deepEqual(await names(), []);
-  assert.equal(await field('name').inputValue(), 'Upper A');
-  await click('+ Add exercises');
-  await choice('Pull-ups').tap();
-  await page.keyboard.press('Escape');
-  assert.deepEqual(await names(), []);
-  assert.equal(await field('name').inputValue(), 'Upper A');
-  await click('+ Add exercises');
   await routineSearch.fill('row');
   await choice('Seated Cable Row').tap();
   await pick('Filter exercises by muscle', 'Chest');
@@ -602,10 +592,23 @@ async function run(browser) {
   await choice('Lateral Raises').tap();
   await choice('Pull-ups').tap();
   assert.equal(await choice('Lateral Raises').locator('.choice-number').innerText(), '3');
-  await click('Add selected (3)');
+  await click('Review routine (3)');
   assert.deepEqual(await names(), ['Seated Cable Row', 'Pec Deck Fly', 'Lateral Raises']);
   await click('+ Add exercises');
-  assert.equal(await choice('Pec Deck Fly').count(), 0);
+  assert.equal(await choice('Pec Deck Fly').locator('.choice-number').innerText(), '2');
+  await choice('Pull-ups').tap();
+  assert.equal(await choice('Pull-ups').locator('.choice-number').innerText(), '4');
+  await click('Review routine (4)');
+  assert.deepEqual(await names(), ['Seated Cable Row', 'Pec Deck Fly', 'Lateral Raises', 'Pull-ups']);
+  await click('Back to exercises');
+  await choice('Pull-ups').tap();
+  await click('Review routine (3)');
+  await click('+ Add exercises');
+  await choice('Pull-ups').tap();
+  await page.keyboard.press('Escape');
+  assert.equal(await field('name').inputValue(), 'Upper A');
+  assert.equal((await names()).length, 3);
+  await click('+ Add exercises');
   await click('Close');
   assert.equal(await librarySearch.inputValue(), 'seated cable row');
   const more = (name) => page.getByRole('button', { name: 'Options for ' + name, exact: true });
@@ -613,7 +616,6 @@ async function run(browser) {
   assert.equal(await page.locator('.routine-order [role=switch]').count(), 0);
   await more('Seated Cable Row').tap();
   assert.deepEqual(await menu.locator('button').allTextContents(), [
-    'Customize exercise',
     'Remove from routine',
   ]);
   await page.touchscreen.tap(2, 2);

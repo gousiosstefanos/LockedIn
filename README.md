@@ -65,13 +65,13 @@ The exercise library groups exercises by primary muscle and sorts each group alp
 
 Existing accounts and older backups keep their exercises, names, targets, routines and history. The upgrade adds up to 24 new exercises once. It skips IDs and matching names already in the log, including deleted exercises.
 
-In the routine editor, tap **+ Add exercises** to search by name or filter by muscle. Tap the exercises in the order you want, then tap **Add selected**. Drag the handles to reorder, or tap a handle to move an exercise one place. You can also use the up and down arrow keys while the handle has focus.
+Name your routine, then select exercises in workout order. Search by name or filter by muscle. Tap a selected exercise again to deselect it. **Review routine** shows the total number of selected exercises.
 
-If an exercise is missing, tap **+ Create exercise** in the picker. The name starts with your search text. Creating it saves it to the library and adds it to your draft after any exercises you already selected. Tap **Save routine** to keep the draft. Closing the exercise form without saving returns you to the picker with your selections intact.
+If an exercise is missing, tap **+ Create exercise**. The name starts with your search text. Creating it saves it to the library and selects it at the end of the draft. Closing the exercise form without saving returns you to the picker with your selections intact.
 
-Tap **⋯** next to an exercise for options. Lime text under the exercise shows any custom settings and superset partner.
+Review shows exercise and set totals. Use **+ Add exercises** to revisit the full list with the current order selected. Drag the handles to reorder, tap a handle to move an exercise one place, or use the up and down arrow keys while the handle has focus. Existing routines open directly in review.
 
-- Choose **Customize exercise** to change sets, set types, target range, rest and weight step for this routine only. A warm-up uses one set slot. Tap **Done** to close the fields or **Cancel** to discard those edits. To remove an existing customization, choose **⋯ → Use exercise defaults**.
+- Tap an exercise to change sets, set types, target range, rest and weight step for this routine only. A warm-up uses one set slot. Tap **Done** to close the fields or **Cancel** to discard those edits. To remove an existing customization, choose **⋯ → Use exercise defaults**.
 - To pair Seated Cable Row with Pull-ups, put Seated Cable Row immediately after Pull-ups. On Seated Cable Row, choose **⋯ → Superset with Pull-ups**. The app alternates between the exercises and starts the rest timer after each round. Choosing **Remove superset** or changing the preceding exercise clears the pairing.
 - Choose **Remove from routine** to take an exercise out of this routine. It stays in the library.
 

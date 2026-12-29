@@ -241,11 +241,12 @@ function filterChoices(container, matchesFilter) {
 function routineEditor(i = -1, draft = null, note = '') {
   const r = draft || db.routines[i] || { name: '', ids: [] };
   openEditor(
-    draft ? 'Save as routine' : i === -1 ? 'Create routine' : 'Edit routine',
-    `<form novalidate onsubmit="saveRoutine(event,${i})" ${draft ? 'data-from-workout' : ''}>
+    draft ? 'Save as routine' : i === -1 ? 'Review routine' : 'Edit routine',
+    `<form class="routine-review" novalidate onsubmit="saveRoutine(event,${i})" ${draft ? 'data-from-workout' : ''}>
     <label>Routine name<input name="name" required maxlength="80" placeholder="Upper A" value="${esc(r.name)}"></label>
     ${note ? `<p class="notice">${esc(note)}</p>` : ''}
-    <p class="muted routine-hint">Drag the handles to reorder. Tap ⋯ for options.</p>
+    <strong class="routine-total"></strong>
+    <p class="muted routine-hint">Drag to reorder. Tap an exercise to customize.</p>
     <div class="routine-list"></div>
     <button class="full routine-add" type="button">+ Add exercises</button>
     <div class="dialog-actions"><button class="primary full">Save routine</button>
@@ -256,7 +257,14 @@ function routineEditor(i = -1, draft = null, note = '') {
   for (const e of routineExercises(r)) appendRoutineExercise(list, e, r.plans?.[e.id]);
   updateSupersetOptions(r.groups);
   setupRoutineDrag(list);
-  dialog.querySelector('.routine-add').onclick = () => chooseRoutineExercises(list);
+  const add = dialog.querySelector('.routine-add');
+  add.onclick = () => chooseRoutineExercises(list);
+  if (i === -1 && !draft) {
+    const title = dialog.querySelector('#editor-title');
+    title.insertAdjacentHTML('beforebegin', '<button class="plain routine-back" aria-label="Back to exercises">&#8249;</button>');
+    title.previousElementSibling.onclick = add.onclick;
+    chooseRoutineExercises(list, true);
+  }
 }
 
 // Retain the actual form controls, selections and listeners while a nested editor is open.
@@ -272,61 +280,84 @@ function rememberEditor(trigger) {
     trigger.focus({ preventScroll: true });
   };
 }
-function chooseRoutineExercises(list) {
-  const included = new Set([...list.children].map((row) => routineDrafts.get(row).exercise));
-  const available = db.exercises.filter((e) => !e.deleted && !included.has(e));
+function chooseRoutineExercises(list, first = false) {
+  const rows = new Map([...list.children].map((row) => [routineDrafts.get(row).exercise, row]));
+  const selected = new Set(rows.keys());
+  const name = list.closest('form').elements.name;
   const back = rememberEditor(dialog.querySelector('.routine-add'));
-  const selected = new Set();
-  openEditor(
-    'Add exercises',
-    `<div class="routine-chooser">
-    ${libraryFilters(available, 'exercises')}
-    <button class="plain accent create-exercise">+ Create exercise</button>
-    <div class="choices">${exerciseChoices(
-      available,
-      (e, i) => `
-      <button class="list-item" value="${i}" aria-pressed="false">
-        <span>${esc(e.name)}</span><span class="choice-number" aria-hidden="true"></span>
-      </button>`
-    )}
-      <p hidden class="muted" role="status">No matching exercises.</p>
-    </div>
-    <div class="dialog-actions"><button class="primary full" disabled>Add selected</button></div>
-  </div>`
-  );
-  const chooser = dialog.querySelector('.routine-chooser');
-  setupLibraryFilters(chooser, available);
-  const add = chooser.querySelector('.primary');
-  const close = dialog.querySelector('[aria-label="Close"]');
-  close.onclick = dialog.oncancel = back;
-  chooser.querySelector('.choices').onclick = (event) => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    if (!selected.delete(button)) selected.add(button);
-    button.setAttribute('aria-pressed', String(selected.has(button)));
-    button.querySelector('.choice-number').textContent = '';
-    let n = 0;
-    for (const item of selected) item.querySelector('.choice-number').textContent = ++n;
-    add.disabled = !n;
-    add.textContent = n ? `Add selected (${n})` : 'Add selected';
-  };
-  function addToDraft(created) {
-    back();
-    for (const item of selected) appendRoutineExercise(list, available[item.value]);
-    if (created) appendRoutineExercise(list, created);
-    updateSupersetOptions();
-    dialog.scrollTop = dialog.scrollHeight;
+
+  function showChoices(title) {
+    const available = db.exercises.filter((e) => !e.deleted);
+    openEditor(
+      first ? 'Create routine' : 'Choose exercises',
+      `<div class="routine-chooser">
+        <label>Routine name<input name="name" required maxlength="80" placeholder="Push Day" value="${esc(title)}"></label>
+        ${libraryFilters(available, 'exercises')}
+        <button class="plain accent create-exercise">+ Create exercise</button>
+        <div class="choices">${exerciseChoices(available, (e, i) =>
+          `<button class="list-item" value="${i}" aria-pressed="false">
+            <span>${esc(e.name)}</span><span class="choice-number" aria-hidden="true"></span>
+          </button>`
+        )}
+          <p hidden class="muted" role="status">No matching exercises.</p>
+        </div>
+        <div class="dialog-actions"><button class="primary full">Review routine</button></div>
+      </div>`
+    );
+    const chooser = dialog.querySelector('.routine-chooser');
+    setupLibraryFilters(chooser, available);
+    const input = chooser.querySelector('[name=name]');
+    const review = chooser.querySelector('.primary');
+    if (!first) dialog.querySelector('[aria-label="Close"]').onclick = dialog.oncancel = back;
+    const buttons = chooser.querySelectorAll('.choices button');
+    function refresh() {
+      const order = new Map([...selected].map((e, i) => [e, i + 1]));
+      for (const button of buttons) {
+        const position = order.get(available[button.value]);
+        button.setAttribute('aria-pressed', String(!!position));
+        if (position) button.setAttribute('aria-description', 'Exercise ' + position + ' of ' + selected.size);
+        else button.removeAttribute('aria-description');
+        button.querySelector('.choice-number').textContent = position || '';
+      }
+      review.disabled = !selected.size;
+      review.textContent = selected.size ? 'Review routine (' + selected.size + ')' : 'Review routine';
+    }
+    refresh();
+    chooser.querySelector('.choices').onclick = (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const exercise = available[button.value];
+      if (!selected.delete(exercise)) selected.add(exercise);
+      refresh();
+    };
+    review.onclick = () => {
+      if (!input.value.trim()) input.value = '';
+      if (!input.reportValidity()) return;
+      name.value = input.value.trim();
+      back();
+      list.replaceChildren();
+      for (const exercise of selected) {
+        if (rows.has(exercise)) list.append(rows.get(exercise));
+        else appendRoutineExercise(list, exercise);
+      }
+      updateSupersetOptions();
+      dialog.scrollTop = 0;
+      dialog.querySelector('#editor-title').focus({ preventScroll: true });
+    };
+    const create = chooser.querySelector('.create-exercise');
+    create.onclick = () => {
+      const returnToChooser = rememberEditor(create);
+      exerciseEditor(-1, {
+        name: chooser.querySelector('input[type=search]').value.trim().slice(0, 80),
+        onCreate(exercise) {
+          selected.add(exercise);
+          showChoices(input.value);
+        },
+      });
+      dialog.querySelector('[aria-label="Close"]').onclick = dialog.oncancel = returnToChooser;
+    };
   }
-  add.onclick = () => addToDraft();
-  const create = chooser.querySelector('.create-exercise');
-  create.onclick = () => {
-    const returnToChooser = rememberEditor(create);
-    exerciseEditor(-1, {
-      name: chooser.querySelector('input[type=search]').value.trim().slice(0, 100),
-      onCreate: addToDraft,
-    });
-    dialog.querySelector('[aria-label="Close"]').onclick = dialog.oncancel = returnToChooser;
-  };
+  showChoices(name.value);
 }
 function saveRoutine(event, i) {
   event.preventDefault();

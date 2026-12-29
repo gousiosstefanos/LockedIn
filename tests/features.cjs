@@ -143,8 +143,7 @@ const assert = require('node:assert/strict');
     const summaries = p.locator('.routine-order .plan-summary:visible');
     assert.equal(await plan.count(), 0);
     assert.equal(await summaries.count(), 0);
-    await optionsFor('Pull ups');
-    await click('Customize exercise');
+    await click('Customize Pull ups');
     assert.ok(await plan.getByText('Only applies to this routine').isVisible());
     await field('sets').fill('2');
     await pick('Set 1', 'Failure');
@@ -155,11 +154,12 @@ const assert = require('node:assert/strict');
     await field('rest').fill('45');
     await click('Done');
     assert.equal(await plan.count(), 0);
-    assert.equal(await summaries.innerText(), '2 × 6 reps · 45s rest');
+    const pullTarget = p.locator('.routine-target').first();
+    assert.equal(await pullTarget.innerText(), '2 sets · 6 reps · 45s rest');
     const reorderPullUps = p.getByRole('button', { name: 'Reorder Pull ups' });
     await reorderPullUps.press('ArrowDown');
     assert.match(
-      await p.locator('.routine-order').nth(1).locator('.plan-summary').innerText(),
+      await p.locator('.routine-order').nth(1).locator('.routine-target').innerText(),
       /45s rest/
     );
     await reorderPullUps.press('ArrowUp');
@@ -174,11 +174,9 @@ const assert = require('node:assert/strict');
     await click('Edit routine');
     assert.equal(await plan.count(), 0);
     assert.deepEqual(await summaries.allInnerTexts(), [
-      '2 × 6 reps · 45s rest',
       'Superset with Pull ups',
     ]);
-    await optionsFor('Pull ups');
-    await click('Customize exercise');
+    await click('Customize Pull ups');
     assert.equal(await field('rest').inputValue(), '45');
     await field('rest').fill('75');
     await click('+ Add exercises');
@@ -186,7 +184,7 @@ const assert = require('node:assert/strict');
     await choices.filter({ hasText: 'Machine leg press' }).tap();
     await choices.filter({ hasText: 'Hammer curls' }).tap();
     await choices.filter({ hasText: /^\s*Shoulder press/ }).tap();
-    await click('Add selected (3)');
+    await click('Review routine (10)');
     assert.deepEqual((await p.locator('.routine-name').allTextContents()).slice(-3), [
       'Machine leg press',
       'Hammer curls',
@@ -194,7 +192,7 @@ const assert = require('node:assert/strict');
     ]);
     assert.equal(await field('rest').inputValue(), '75');
     await click('Cancel');
-    assert.equal(await summaries.first().innerText(), '2 × 6 reps · 45s rest');
+    assert.equal(await pullTarget.innerText(), '2 sets · 6 reps · 45s rest');
     await optionsFor('Pull ups');
     await click('Use exercise defaults');
     assert.equal(await summaries.innerText(), 'Superset with Pull ups');

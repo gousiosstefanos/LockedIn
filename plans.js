@@ -89,11 +89,15 @@ function appendRoutineExercise(list, exercise, plan) {
     <button type="button" class="plain routine-grip" aria-label="Reorder ${esc(name)}" aria-keyshortcuts="ArrowUp ArrowDown" aria-haspopup="dialog" aria-expanded="false" aria-controls="choice-picker">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
     </button>
-    <span class="routine-name">${esc(name)}</span>
+    <button type="button" class="plain routine-customize" aria-label="Customize ${esc(name)}">
+      <span class="routine-name">${esc(name)}</span>
+      <small class="routine-target"></small>
+    </button>
     <button type="button" class="routine-more" aria-label="Options for ${esc(name)}"
       aria-describedby="plan-summary-${esc(id)}" aria-haspopup="dialog" aria-controls="choice-picker"
       aria-expanded="false" data-align="end" onclick="routineMenu(this)">⋯</button>
     <small class="plan-summary" id="plan-summary-${esc(id)}"></small>`;
+  row.querySelector('.routine-customize').onclick = () => editRoutinePlan(row);
   routineDrafts.set(row, { exercise, plan });
   list.append(row);
 }
@@ -223,22 +227,33 @@ function updateSupersetOptions(groups) {
     updatePlanSummary(row);
     previous = draft.exercise;
   }
+  updateRoutineTotal();
+}
+function updateRoutineTotal() {
+  const rows = [...dialog.querySelectorAll('.routine-order')];
+  const total = sumBy(rows, (row) => {
+    const { exercise, plan } = routineDrafts.get(row);
+    const input = row.querySelector('[name=sets]');
+    return input && input.validity.valid ? +input.value : (plan || exercise).sets;
+  });
+  dialog.querySelector('.routine-total').textContent =
+    `${rows.length} ${rows.length === 1 ? 'exercise' : 'exercises'} · ${setCount(total)}`;
+  dialog.querySelector('.routine-review .primary.full').disabled = !rows.length;
 }
 function updatePlanSummary(row) {
   const { exercise, plan, partner, paired } = routineDrafts.get(row);
-  const lines = [];
-  if (plan) {
-    const range = plan.min === plan.max ? plan.min : plan.min + '–' + plan.max;
-    const unit = exercise.kind === 'timed' ? 's' : 'reps';
-    lines.push(`${plan.sets} × ${range} ${unit} · ${restSeconds(prescribed(exercise, plan))}s rest`);
-  }
-  if (paired) lines.push('Superset with ' + partner.name);
-  row.querySelector('.plan-summary').textContent = lines.join('\n');
+  const target = plan || exercise;
+  const range = target.min === target.max ? target.min : target.min + '–' + target.max;
+  const unit = exercise.kind === 'timed' ? 's' : 'reps';
+  row.querySelector('.routine-target').textContent =
+    `${setCount(target.sets)} · ${range} ${unit}` +
+    (plan ? ' · ' + restSeconds(prescribed(exercise, plan)) + 's rest' : '');
+  row.querySelector('.plan-summary').textContent = paired ? 'Superset with ' + partner.name : '';
 }
 function routineMenu(button) {
   const row = button.closest('.routine-order');
   const draft = routineDrafts.get(row);
-  const actions = [{ label: 'Customize exercise', run: () => editRoutinePlan(row) }];
+  const actions = [];
   if (draft.partner) {
     actions.push({
       label: draft.paired ? 'Remove superset' : 'Superset with ' + draft.partner.name,
@@ -255,6 +270,7 @@ function routineMenu(button) {
         draft.plan = null;
         row.querySelector('.plan')?.remove();
         updatePlanSummary(row);
+        updateRoutineTotal();
       },
     });
   }
@@ -305,11 +321,15 @@ function editRoutinePlan(row) {
     setupPickers(types);
   }
   types.onchange = () => (choices = [...types.querySelectorAll('select')].map((s) => s.value));
-  sets.oninput = draw;
+  sets.oninput = () => {
+    draw();
+    updateRoutineTotal();
+  };
   draw();
   function close() {
     fields.remove();
-    row.querySelector('.routine-more').focus({ preventScroll: true });
+    updateRoutineTotal();
+    row.querySelector('.routine-customize').focus({ preventScroll: true });
     row.scrollIntoView({ block: 'nearest' });
   }
   fields.querySelector('.plain').onclick = close;
