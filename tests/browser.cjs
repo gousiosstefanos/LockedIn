@@ -841,7 +841,8 @@ async function run(browser) {
   );
   await page.getByLabel('Set 3 weight').fill('7.5');
   await click('Notes');
-  const notes = page.locator('textarea');
+  const notes = page.getByRole('textbox', { name: 'Exercise notes', exact: true });
+  assert.equal(await notes.getAttribute('placeholder'), 'Add a note…');
   await checkLongPress(notes, true);
   await notes.fill('test note');
   await notes.press('ControlOrMeta+a');

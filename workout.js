@@ -174,7 +174,7 @@ function exerciseCard(item, i) {
     ${
       notesOpen.has(item.id)
         ? `${previousNote ? `<p class="muted">Last time · ${esc(previousNote)}</p>` : ''}
-      <label>Exercise notes <small>Optional</small><textarea rows="2" onfocus="rememberAction('note')" oninput="db.active.items[${i}].note=this.value;save();showUndo()">${esc(item.note)}</textarea></label>`
+      <label>Exercise notes<textarea rows="2" placeholder="Add a note…" onfocus="rememberAction('note')" oninput="db.active.items[${i}].note=this.value;save();showUndo()">${esc(item.note)}</textarea></label>`
         : ''
     }
     </div></section>`;
