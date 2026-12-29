@@ -25,7 +25,7 @@ function showFirstRun(visible, finishSetup) {
   screen.innerHTML = `
   <div class="intro-inner">
     <img alt="" src="icon.png" width="64" height="64">
-    <h1 tabindex="-1">Welcome to Locked<span class="accent">In.</span></h1>
+    <h1 tabindex="-1">Welcome to Locked<span class="accent">In</span></h1>
     <p class="lead">Set a goal for your week, then build a routine or jump straight into a workout.</p>
     <form id="intro-form" novalidate>
       <section class="week-card">

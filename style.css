@@ -48,6 +48,50 @@ body {
   max-width: 760px;
   overflow-wrap: anywhere;
 }
+/* Avoid flashing the header while the local workout is being read. */
+#launch[hidden] + header {
+  visibility: hidden;
+}
+#launch {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  background: #101114;
+  font-size: 39px;
+  line-height: 1;
+  letter-spacing: -1.7px;
+  animation: launch-exit 980ms both;
+}
+#launch svg {
+  animation: launch-settle 310ms 530ms both;
+}
+#launch g {
+  animation: launch-fade 130ms 610ms both;
+}
+#launch span {
+  animation: launch-light 150ms 510ms both;
+}
+@keyframes launch-exit {
+  0%, 85.71% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes launch-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes launch-settle {
+  0%, 100% { transform: none; }
+  18% { transform: translateY(3px) scale(.96); }
+  56% { transform: translateY(-1px) scale(1.015); }
+}
+@keyframes launch-light {
+  from { color: var(--muted); }
+  to { color: var(--lime); }
+}
 header,
 .between,
 .list-item,

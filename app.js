@@ -271,6 +271,26 @@ const bottomControls = new ResizeObserver((entries) => {
 for (const control of document.querySelectorAll('#nav, #timer')) {
   bottomControls.observe(control, { box: 'border-box' });
 }
+function launchAnimation() {
+  const screen = document.querySelector('#launch');
+  if (!screen) return;
+  const motion = screen.querySelector('animate');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (db.active || db.timer || reduced || !motion?.beginElement) {
+    screen.remove();
+    return;
+  }
+  screen.onanimationstart = (event) => {
+    if (event.target === screen) motion.beginElement();
+  };
+  screen.onanimationend = (event) => {
+    if (event.target === screen) screen.remove();
+  };
+  // Keep the app accessible if animations are interrupted or disabled.
+  screen.hidden = false;
+  setTimeout(() => screen.remove(), 1800);
+}
+launchAnimation();
 render();
 setInterval(updateTimer, 1000);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

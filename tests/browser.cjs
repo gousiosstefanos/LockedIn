@@ -111,7 +111,14 @@ async function run(browser) {
       'Unexpected horizontal scroll'
     );
   const site = 'http://localhost:34861/';
+  await page.addInitScript(() => {
+    document.addEventListener('animationstart', ({ target }) => {
+      if (target.id === 'launch') window.launchTitle = target.querySelector('strong').textContent;
+    });
+  });
   await page.goto(site + '#error=access_denied&error_code=otp_expired');
+  await page.waitForFunction(() => window.launchTitle === 'LockedIn');
+  await page.locator('#launch').waitFor({ state: 'detached' });
   await page.getByText('Link unavailable').waitFor();
   assert.equal(page.url(), site);
   await page.goto(site + '?test=expired#type=invite&access_token=expired');
@@ -1349,6 +1356,8 @@ async function run(browser) {
   assert.equal((await data()).timer, null);
   await page.reload();
   await page.locator('#elapsed').waitFor();
+  assert.equal(await page.locator('#launch').count(), 0);
+  assert.equal(await page.evaluate(() => window.launchTitle), undefined);
   assert.equal(await page.getByLabel('Set 1 reps').inputValue(), '12');
   await click('Complete set 1');
   await click('Complete set 1');

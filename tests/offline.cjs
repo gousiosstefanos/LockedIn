@@ -61,6 +61,7 @@ const server = http.createServer((req, res) => {
       click = (name) => p.getByRole('button', { name, exact: true }).first().click();
     const login = async () => {
       await p.goto(site);
+      assert.equal(await p.locator('#launch').count(), 0, 'Skip launch animation with reduced motion');
       await p.fill('[name=email]', 'demo@example.org');
       await p.fill('[name=password]', 'example-123');
       await click('Sign in');
