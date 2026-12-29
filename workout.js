@@ -519,10 +519,6 @@ function pickSwap(i) {
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
       <input type="search" aria-label="Search exercises" placeholder="Search name or muscle">
     </div>
-    <div class="swap-scope" role="group" aria-label="Exercise filter">
-      <button>Suggested</button>
-      <button>All exercises</button>
-    </div>
     <div class="swap-results"></div>`
   );
   const subtitle = document.createElement('small');
@@ -530,33 +526,37 @@ function pickSwap(i) {
   dialog.querySelector('#editor-title').append(subtitle);
   const search = dialog.querySelector('input');
   const results = dialog.querySelector('.swap-results');
-  const filters = dialog.querySelectorAll('.swap-scope button');
-  let all = false;
-
+  function choice(e, suggested) {
+    return `<button class="list-item${suggested ? ' muscle-match' : ''}" data-id="${esc(e.id)}">
+      <span>${esc(e.name)}</span></button>`;
+  }
   function updateResults() {
     const query = exerciseSearch(search.value);
-    const matches = candidates.filter(
-      (e) => exerciseSearch(e.name + ' ' + e.muscle).includes(query)
-    );
-    results.innerHTML = exerciseChoices(matches, (e) => {
-      const highlight = !all && e.muscle.trim().toLowerCase() === muscle;
-      return `<button class="list-item${highlight ? ' muscle-match' : ''}" data-id="${esc(e.id)}">
-        <span>${esc(e.name)}</span></button>`;
-    }, all ? '' : muscle) || '<p class="muted" role="status">No matching exercises.</p>';
+    const suggested = [];
+    const others = [];
+    for (const e of candidates) {
+      if (!exerciseSearch(e.name + ' ' + e.muscle).includes(query)) continue;
+      if (muscle && e.muscle.trim().toLowerCase() === muscle) suggested.push(e);
+      else others.push(e);
+    }
+    suggested.sort((a, b) => exerciseSort.compare(a.name, b.name));
+    const top = suggested.length
+      ? `<div class="exercise-group" role="group" aria-labelledby="swap-suggested">
+          <h3 class="muscle-heading" id="swap-suggested">Suggested · ${esc(original.muscle)}</h3>
+          ${joinHTML(suggested, (e) => choice(e, true))}
+        </div>`
+      : '';
+    const divider = top && others.length ? '<h3 class="swap-other">Other exercises</h3>' : '';
+    results.innerHTML = top + divider + exerciseChoices(others, (e) => choice(e, false)) ||
+      '<p class="muted" role="status">No matching exercises.</p>';
     results.scrollTop = 0;
   }
-  function selectFilter(index) {
-    all = index === 1;
-    filters.forEach((button, n) => button.setAttribute('aria-pressed', String(n === index)));
-    updateResults();
-  }
-  filters.forEach((button, n) => (button.onclick = () => selectFilter(n)));
   search.oninput = updateResults;
   results.onclick = (event) => {
     const button = event.target.closest('button');
     if (button) chooseExercise(button.dataset.id, i);
   };
-  selectFilter(0);
+  updateResults();
 }
 
 async function chooseExercise(id, i) {

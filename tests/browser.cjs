@@ -749,7 +749,7 @@ async function run(browser) {
   assert.deepEqual((await data()).active, initialSession);
   assert.ok(await undo.isDisabled());
   await click('Swap');
-  assert.equal(await page.locator('.swap-scope [aria-pressed=true]').innerText(), 'Suggested');
+  assert.equal(await page.locator('.swap-scope').count(), 0);
   await page.getByLabel('Search exercises').fill('Chest');
   assert.ok(await page.locator('#editor .list-item').filter({ hasText: 'Pec Deck Fly' }).isVisible());
   await page.getByLabel('Search exercises').fill('Pec Deck Fly');
@@ -1222,7 +1222,7 @@ async function run(browser) {
   await page.locator('.routine:has-text("Lower body") .primary').click();
   assert.match(await page.innerText('.current'), /Seat 4/);
   await click('Swap');
-  assert.equal(await page.locator('.swap-scope [aria-pressed=true]').innerText(), 'Suggested');
+  assert.equal(await page.locator('.swap-scope').count(), 0);
   assert.ok(await page.locator('.swap-results .muscle-match[data-id=e16]').isVisible());
   assert.match(await page.innerText('.swap-results'), /Pull ups/);
   await click('Close');

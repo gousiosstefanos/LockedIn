@@ -146,7 +146,7 @@ function setAlerts(enabled) {
 }
 const muscleOrder = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Hamstrings', 'Glutes', 'Hip adductors', 'Calves', 'Abs'];
 const exerciseSort = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
-function exerciseGroups(items, preferred = '') {
+function exerciseGroups(items) {
   const groups = new Map();
   items.forEach((exercise, index) => {
     const muscle = exercise.muscle.trim() || 'Other';
@@ -157,14 +157,13 @@ function exerciseGroups(items, preferred = '') {
     entries.sort((a, b) => exerciseSort.compare(a.exercise.name, b.exercise.name));
   }
   function rank(muscle) {
-    if (muscle.toLowerCase() === preferred) return -1;
     const index = muscleOrder.indexOf(muscle);
     return index === -1 ? muscleOrder.length : index;
   }
   return [...groups].sort(([a], [b]) => rank(a) - rank(b) || exerciseSort.compare(a, b));
 }
-function exerciseChoices(items, renderChoice, preferred) {
-  return joinHTML(exerciseGroups(items, preferred), ([muscle, entries]) =>
+function exerciseChoices(items, renderChoice) {
+  return joinHTML(exerciseGroups(items), ([muscle, entries]) =>
     `<div class="exercise-group" role="group" aria-label="${esc(muscle)}">
       <h3 class="muscle-heading">${esc(muscle)}</h3>
       ${joinHTML(entries, ({ exercise, index }) => renderChoice(exercise, index))}

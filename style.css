@@ -741,27 +741,12 @@ section .tabs {
   color: var(--muted);
   font-size: 14px;
 }
-.swap-scope {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 4px;
-  background: #111215;
-  border-radius: 12px;
-  margin: 12px 0 2px;
+.swap-other {
+  margin: 22px 0 0;
+  font-size: 16px;
 }
-.swap-scope button {
-  min-height: 40px;
-  font-size: 14px;
-  border: none;
-  background: none;
-  padding: 6px;
-  color: var(--muted);
-  border-radius: 9px;
-}
-.swap-scope [aria-pressed='true'] {
-  color: var(--lime);
-  background: #303824;
-  box-shadow: inset 0 0 0 1px #505f37;
+.swap-other + .exercise-group .muscle-heading {
+  margin-top: 10px;
 }
 .exercise-scroll,
 .swap-results {
