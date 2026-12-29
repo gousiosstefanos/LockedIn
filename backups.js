@@ -140,7 +140,7 @@ async function archiveCopy(data, reason) {
       data: structuredClone(data),
     });
   } catch {
-    notify('Automatic backup failed. Export a JSON copy in Settings.');
+    notify('Automatic backup failed. Download a backup in Settings.');
   }
 }
 async function viewCopies() {
@@ -151,8 +151,8 @@ async function viewCopies() {
     return showNotice('Backups unavailable', 'Browser storage is unavailable.');
   }
   openEditor(
-    'Recovery copies',
-    '<p class="muted">Last six distinct checkpoints on this device. Download a copy and use Restore backup to apply it.</p>' +
+    'Automatic backups',
+    '<p class="muted">Up to six backups are saved on this device. Download one, then choose Restore from backup.</p>' +
       (joinHTML(
         list,
         (c) =>
@@ -163,7 +163,7 @@ async function viewCopies() {
           ' sessions<small>' +
           new Date(c.time).toLocaleString() +
           ' ↓</small></button>'
-      ) || '<p>No checkpoints yet.</p>')
+      ) || '<p>No automatic backups yet.</p>')
   );
   dialog
     .querySelectorAll('.list-item')

@@ -153,29 +153,23 @@ function exerciseCard(item, i) {
     <span>${exerciseSetCountLabel(item, open)}</span></button>`;
   if (!open) return `<section class="exercise">${heading}</section>`;
   const p = previousPlan(item.id, w),
-    old = rows(p, item.id),
-    target = challenge(e, old);
-  // Coach indexes working sets only. A warm-up must not shift the suggested row.
-  const workingSets = item.sets.filter((s) => !s.warmup);
-  const targetSet = workingSets[target.index];
-  const hint = target.index == null || targetSet ? target.text : '';
-  const canApply = !editing && !w.past && targetSet && workingSets.every((s) => !s.done);
+    old = rows(p, item.id);
+  const hint = nextTarget(e, old, item.sets.filter((s) => !s.warmup).length);
   const previousNote = p?.items.find((x) => x.id === item.id)?.note;
   let work = 0;
   return `<section class="exercise current">${heading}<div class="exercise-body">
-    <p class="muted">${esc(e.muscle)} · ${e.min === e.max ? e.min : e.min + '–' + e.max}${e.kind === 'timed' ? ' s' : ' reps'}${restTimerEnabled() ? ' · ' + restLabel(restSeconds(e)) + ' rest' : ''}${e.kind === 'bodyweight' ? ' · Added kg' : ''}</p>
+    <p class="muted">${esc(e.muscle)} · ${e.min === e.max ? e.min : e.min + '–' + e.max}${e.kind === 'timed' ? ' s' : ' reps'}${restTimerEnabled() ? ' · ' + restLabel(restSeconds(e)) + ' rest' : ''}${e.kind === 'bodyweight' ? ' · Extra weight (kg)' : ''}</p>
     ${firstBodyweightTip(e, w)}
     ${e.machine ? '<p>' + esc(e.machine) + '</p>' : ''}
     ${hint ? `<p class="accent coach-tip" role="note" aria-label="LockedIn Coach">${coachLogo}${esc(hint)}</p>` : ''}
-    ${canApply ? `<button class="compact full" onclick="useChallenge(${i})">Use ${target.reps != null ? target.reps + ' reps' : fmt(target.kg) + ' kg'} on set ${target.index + 1}</button>` : ''}
-    ${e.goal ? `<p class="muted">Goal · ${goalLabel(e.goal)}</p>` : ''}
-    <div class="sets captions ${e.kind === 'timed' ? 'timed' : ''}"><span>Set</span><span>Last</span>${e.kind === 'timed' ? '<span>Seconds</span>' : '<span>kg</span><span>Reps</span>'}<span>Done</span></div>
+    ${e.goal ? `<small class="workout-goal">Goal · ${goalLabel(e.goal)}</small>` : ''}
+    <div class="sets captions ${e.kind === 'timed' ? 'timed' : ''}"><span>Set</span><span class="previous-set">Previous</span>${e.kind === 'timed' ? '<span>Seconds</span>' : '<span>kg</span><span>Reps</span>'}<span>Done</span></div>
     ${joinHTML(item.sets, (s, j) => {
       const label = setTypes[setType(s)].code || work + 1;
       return setRow(s, i, j, label, s.warmup ? null : old[work++], e);
     })}
     <button class="full" onclick="addSet(${i})">+ Set</button>
-    <div class="row tools"><button aria-label="Exercise history" onclick="recentLifts('${item.id}')">Logs</button><button onclick="toggleNotes(${i})">Notes${item.note || previousNote ? ' •' : ''}</button>
+    <div class="row tools"><button aria-label="Exercise history" onclick="recentLifts('${item.id}')">History</button><button onclick="toggleNotes(${i})">Notes${item.note || previousNote ? ' •' : ''}</button>
       <button onclick="pickSwap(${i})">Swap</button><button onclick="exerciseTools(${i})">More ⋯</button></div>
     ${
       notesOpen.has(item.id)
@@ -229,18 +223,8 @@ function expandItem(i) {
 }
 const cardScrollBehavior = () =>
   matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-function showSetCompletion(body, { index, top }) {
+function showSetCompletion(body, index) {
   const button = body.querySelectorAll('.set-completion')[index];
-  // Keep the tap aligned when the Coach action disappears above the row.
-  const shift = top - button.getBoundingClientRect().top;
-  if (shift > 1) {
-    const spacer = body.querySelector('.captions');
-    const margin = parseFloat(getComputedStyle(spacer).marginBottom);
-    spacer.animate(
-      [{ marginBottom: margin + shift + 'px' }, { marginBottom: margin + 'px' }],
-      { duration: 180, delay: 120, fill: 'backwards', easing: 'ease-out' }
-    );
-  }
   // The closing card still has the button from before the tap.
   button.setAttribute('aria-pressed', 'true');
   button.classList.add('done', 'completing');
@@ -356,10 +340,7 @@ function toggleSet(i, j) {
     s.sid ??= uid();
     db.timer = { sid: s.sid, started, end: started + restSeconds(currentExercise(item)) * 1000 };
   }
-  const completedSet =
-    s.done && cardScrollBehavior() !== 'instant'
-      ? { index: j, top: app.querySelectorAll('.current .set-completion')[j].getBoundingClientRect().top }
-      : null;
+  const completedSet = s.done && cardScrollBehavior() !== 'instant' ? j : null;
   const done = complete(item);
   const alternate = s.done && (partner || firstInGroup(item));
   if (alternate) expanded = alternate.id;
@@ -376,7 +357,7 @@ function toggleSet(i, j) {
   if (done || (alternate && alternate !== item)) return renderAdvance(completedSet);
   render();
   if (s.done && !editing) revealNextSet();
-  if (completedSet) showSetCompletion(app.querySelector('.current'), completedSet);
+  if (completedSet != null) showSetCompletion(app.querySelector('.current'), completedSet);
 }
 function renderAdvance(completedSet) {
   renderCardChange(() => {

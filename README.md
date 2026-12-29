@@ -8,7 +8,7 @@ The app expects a configured Supabase project, a sign-in account and the existin
 
 From this directory, run `python -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000`. Keep using the same address and browser to access that browser's saved data. No package installation or build is needed for the app.
 
-On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. By default, rest alerts use foreground audio and vibration. With the push backend configured, open **Settings → Notifications → Rest timer notifications** and allow notifications. On iPhone, use the Home Screen app on iOS 16.4 or newer. Push requires a connection and delivery can be delayed or silenced by Focus. While LockedIn is visible, only the in-app alert plays. Leaving the app or locking the screen schedules a notification for the remaining rest time. Returning cancels it. A connection failure or a push already in transit can cause a missed or late alert.
+On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. By default, rest alerts use foreground audio and vibration. With the push backend configured, open **Settings → Notifications → Background notifications** and allow notifications. On iPhone, use the Home Screen app on iOS 16.4 or newer. Push requires a connection and delivery can be delayed or silenced by Focus. While LockedIn is visible, only the in-app alert plays. Leaving the app or locking the screen schedules a notification for the remaining rest time. Returning cancels it. A connection failure or a push already in transit can cause a missed or late alert.
 
 ## Workout reminders
 
@@ -59,7 +59,7 @@ Setup appears only for newly created training logs. Existing logs open normally,
 
 New accounts start with 44 exercises in the library, no saved routines and no workout history. On **Workout**, tap **+ Create routine** to build your own plan or **+ Empty workout** to start training right away. Existing accounts keep their routines. To remove any routine, including the original Upper body or Lower body, tap its pencil, choose **Delete routine** and confirm. Saved workouts and active sessions stay intact.
 
-The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Tap the workout count beside **This week** to change your weekly workout target or set targets for individual muscles. The same targets are available in **Statistics → Overview → Targets**.
+The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Tap the workout count beside **This week** to change your weekly workout target or expand **Set targets per muscle** to set optional weekly set counts. The same targets are available in **Statistics → Overview → Targets**.
 
 The exercise library groups exercises by primary muscle and sorts each group alphabetically. The 44 built-in exercises include editable set counts, rep or time ranges, and weight steps where applicable. Push-ups and Hanging Leg Raises start with estimated shares of 70% and 30% of bodyweight for tracking. Pull-ups and Dips start at 100%. You can adjust these percentages in **Settings → Exercise library**. Plank uses a 30–60 second timer range.
 
@@ -97,9 +97,9 @@ After you finish, the headline shows training volume when it can be calculated. 
 
 Tap **Save as routine** on the completion screen or open a past workout’s **Summary** in History. Review the name, order, sets and supersets, then tap **Save routine**. This creates a separate routine. It keeps saved targets and otherwise uses the range of reps or seconds logged across working sets. Deleted exercises are skipped and each exercise can have up to 30 sets.
 
-- **Logs** compares working sets across the last three sessions, with the newest highlighted. Totals show reps or seconds. Personal bests use all previous sessions. For bodyweight exercises, BW means no added weight. Use **Notes** for exercise notes. The **Undo** arrow beside the workout name turns lime when available and restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
+- **History** compares working sets across the last three sessions, with the newest highlighted. Totals show reps or seconds. Personal bests use all previous sessions. For bodyweight exercises, BW means no added weight. Use **Notes** for exercise notes. The **Undo** arrow beside the workout name turns lime when available and restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
 - Tap **Details** beside the workout name to change the session name or date. Save to apply both changes, or tap outside to cancel.
-- Tap a set number and choose its type, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range and your configured weight step.
+- Tap a set number and choose its type, then tap **Apply**. Coach may suggest a change based on matching loads, your rep range and your configured weight step.
 - Turn on **Settings → Keep screen awake** to keep the display on during a workout if your browser supports it.
 - Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
 - Tap − or + to adjust reps by one or weight by the exercise's configured weight step. Tap either number to type it directly. Weights accept a comma or a dot. For pull-ups, enter only added weight and use zero for unweighted sets.
@@ -115,8 +115,8 @@ Tap **Save as routine** on the completion screen or open a past workout’s **Su
 **Statistics → Exercise** starts with the last exercise with working sets in your most recent completed workout. When you select a specific exercise, LockedIn remembers your choice on this device for your account.
 
 - Open **Statistics → Overview → Targets** to set a weekly frequency and optional muscle targets. The default frequency is three workouts. Choose up to three secondary muscles per exercise in Settings. Enable **Include secondary muscle estimates** in **Sets by muscle** to count each working set as one set for the primary muscle and half a set for each secondary muscle. This applies to past workouts too, regardless of earlier percentages. Month-to-date volume is scaled to seven days.
-- LockedIn Coach computes suggestions locally from your latest training. It has no external AI service. Average workout duration excludes zero-minute sessions.
-- In the **Last** column, F marks a previous working set tagged Failure. Older RIR values remain in backups and exports and do not influence suggestions.
+- LockedIn Coach computes suggestions locally from your latest training. Recommendations are text only. Enter any changes yourself. Average workout duration excludes zero-minute sessions.
+- In the **Previous** column, F marks a previous working set tagged Failure. Older RIR values remain in backups and exports and do not influence suggestions.
 - **Exercise** includes a relative strength metric (estimated total 1RM divided by dated bodyweight) and interactive charts. Tap or drag across an Exercise or Body chart to inspect entries. Use the arrow keys to step through points. On Exercise charts, tap **Open workout** or press Enter to view the selected session. Weight and reps goal lines show each threshold separately.
 - Choose **Week**, **Month** or **Year** at the top of Overview. Use the arrows to browse, tap the date to jump to a period, or tap **Today** to return to the current period. For a week, choose any date within it. The weekly streak is measured as of the selected period’s end or today.
 - Replacing or removing a goal archives it. Current goals are evaluated against saved sessions. Archived goals retain their result when archived.
@@ -141,7 +141,7 @@ Sync runs automatically when signed in and online. The header only shows offline
 
 Export a private JSON backup regularly. Restoring replaces the local dataset, clears the rest timer and can sync to the cloud. CSV exports workout sets, including set type and RIR. The sound and vibration preference is local to the device.
 
-Missing or unreadable local data with existing sync information opens a recovery screen and pauses uploads. Replacing a populated cloud history with an empty log requires confirmation. **Settings → Data and backups → Automatic recovery copies** lists up to six distinct local checkpoints made on workout saves and before destructive changes. Download a checkpoint and select it in **Restore backup**. Local checkpoints use IndexedDB on this browser and can be lost if site data is cleared. Keep private exports elsewhere.
+Missing or unreadable local data with existing sync information opens a recovery screen and pauses uploads. Replacing a populated cloud history with an empty log requires confirmation. **Settings → Data and backups → Automatic backups** lists up to six distinct local checkpoints made on workout saves and before destructive changes. Download a checkpoint and select it in **Restore from backup**. **Download backup** saves a full JSON backup. **Export workouts to Excel** provides a CSV spreadsheet for analysis. Local checkpoints use IndexedDB on this browser and can be lost if site data is cleared. Keep private exports elsewhere.
 
 ## Development checks
 

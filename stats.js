@@ -433,12 +433,15 @@ function bodyProgress() {
     suffix = bodyKey === 'weight' ? 'kg' : 'cm';
   return `<section><h2>Log measurements</h2><form onsubmit="saveBody(event)">
     <label class="date-picker">Date<input name="date" type="date" max="${day()}" value="${day()}" required></label>
-    <p class="muted">Enter at least one measurement. Other fields are optional and keep their saved values if left blank.</p>
-    <div class="measurements">${joinHTML(
-      Object.entries(bodyFields),
-      ([key, name]) => `<label>${name} (${key === 'weight' ? 'kg' : 'cm'})
-      <input inputmode="decimal" name="${key}" placeholder="—"></label>`
-    )}</div>
+    <label>Bodyweight (kg)<input inputmode="decimal" name="weight" placeholder="Enter your weight"></label>
+    <details class="optional-fields">
+      <summary>Other measurements <small>Optional</small></summary>
+      <small>You can log these without bodyweight. Blank fields keep their saved values.</small>
+      <div class="measurements">${joinHTML(
+        Object.entries(bodyFields).filter(([key]) => key !== 'weight'),
+        ([key, name]) => `<label>${name} (cm)<input inputmode="decimal" name="${key}"></label>`
+      )}</div>
+    </details>
     <button class="primary full">Save measurements</button></form></section>
     <section><label>Measurement<select onchange="bodyKey=this.value;render()">
       ${joinHTML(Object.entries(bodyFields), ([key, name]) => `<option value="${key}" ${key === bodyKey ? 'selected' : ''}>${name}</option>`)}</select></label>

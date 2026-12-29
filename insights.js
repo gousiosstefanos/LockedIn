@@ -70,11 +70,47 @@ function editTargets() {
   ].sort();
   openEditor(
     'Weekly targets',
-    `<form><label>Workouts per week<input name="frequency" type="number" inputmode="numeric" min="1" max="99" required value="${db.weekTarget || 3}"></label>
- <p class="muted">Weekly sets per muscle are optional. Leave a field blank to remove its target.</p><div class="measurements">${joinHTML(muscles, (m) => '<label>' + esc(m) + '<input type="number" inputmode="numeric" min="1" max="999" name="sets" value="' + esc(db.muscleTargets?.[m] ?? '') + '"></label>')}</div>
- <div class="dialog-actions"><button class="primary full">Save targets</button></div></form>`
+    `<form>
+      <label class="frequency-label" for="target-frequency">Workouts per week</label>
+      <div class="weekly-adjust">
+        <button type="button" aria-label="Decrease weekly goal">&minus;</button>
+        <input id="target-frequency" name="frequency" type="number" inputmode="numeric" min="1" max="99" required value="${db.weekTarget || 3}">
+        <button type="button" aria-label="Increase weekly goal">+</button>
+      </div>
+      <details class="optional-fields">
+        <summary>Set targets per muscle <small></small></summary>
+        <small>Enter weekly sets for any muscle. Clear a number to remove that target.</small>
+        <div class="measurements">${joinHTML(muscles, (m) =>
+          `<label>${esc(m)}<input type="number" inputmode="numeric" min="1" max="999" name="sets" value="${esc(db.muscleTargets?.[m] ?? '')}"></label>`
+        )}</div>
+      </details>
+      <div class="dialog-actions"><button class="primary full">Save targets</button></div>
+    </form>`
   );
-  dialog.querySelector('form').onsubmit = (e) => {
+  const form = dialog.querySelector('form');
+  const frequency = form.elements.frequency;
+  const [less, more] = form.querySelectorAll('.weekly-adjust button');
+  const details = form.querySelector('details');
+  const count = details.querySelector('summary small');
+  const targets = details.querySelectorAll('input');
+  function refresh() {
+    less.disabled = frequency.valueAsNumber <= 1;
+    more.disabled = frequency.valueAsNumber >= 99;
+    const active = [...targets].filter((input) => input.value && input.validity.valid).length;
+    count.textContent = active ? active + ' active' : 'Optional';
+  }
+  less.onclick = () => {
+    frequency.stepDown();
+    refresh();
+  };
+  more.onclick = () => {
+    frequency.stepUp();
+    refresh();
+  };
+  form.oninput = refresh;
+  details.addEventListener('invalid', () => { details.open = true; }, true);
+  refresh();
+  form.onsubmit = (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     db.weekTarget = +fd.get('frequency');
@@ -118,7 +154,7 @@ function coach(all) {
     if (line || challenge) lines.push({ date: last.date, id: e.id, text: line + challenge });
   }
   return `<section class="week-card"><h2 class="overview-title">${coachLogo}LockedIn Coach</h2>
- ${joinHTML(lines.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), (x) => `<button class="list-item insight" onclick="showExercise('${x.id}')"><strong>${esc(ex(x.id).name)}</strong><small>${esc(x.text)}</small></button>`) || '<small>Log working sets to see recent changes and optional targets.</small>'}
+ ${joinHTML(lines.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), (x) => `<div class="list-item insight"><strong>${esc(ex(x.id).name)}</strong><small>${esc(x.text)}</small></div>`) || '<small>Log working sets to see recent changes and optional targets.</small>'}
  </section>`;
 }
 function showExercise(id) {

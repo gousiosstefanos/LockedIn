@@ -89,8 +89,8 @@ function settings() {
             <option value="custom">Custom…</option>
           </select></label>
           <small id="rest-hint">Exercises with a custom duration keep their own timer.</small>
-          <label class="setting-switch">Rest completion alert<input role="switch" type="checkbox" aria-describedby="alert-hint" ${restTimerEnabled() && alertsEnabled() ? 'checked' : ''} onchange="setAlerts(this.checked)"></label>
-          <small id="alert-hint">Play a sound and vibrate while LockedIn is open.</small>
+          <label class="setting-switch">Sound and vibration<input role="switch" type="checkbox" aria-describedby="alert-hint" ${restTimerEnabled() && alertsEnabled() ? 'checked' : ''} onchange="setAlerts(this.checked)"></label>
+          <small id="alert-hint">Play a sound and vibrate when rest ends while LockedIn is open.</small>
         </fieldset>
       </details>
       <label class="setting-switch">${settingsIcon('screen')}<span>Keep screen awake${navigator.wakeLock ? '' : '<small>Unavailable on this browser.</small>'}</span>
@@ -111,17 +111,20 @@ function settings() {
       <details id="settings-notifications" ${keepOpen('settings-notifications')}>
         <summary>${settingsIcon('notifications')}Notifications</summary>
         <div id="rest-push">
-          <label class="setting-switch">Rest timer notifications<input role="switch" type="checkbox" aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"></label>
+          <label class="setting-switch">Background notifications<input role="switch" type="checkbox" aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"></label>
           <small id="push-hint" role="status"></small>
         </div>
         ${restPush.workoutSwitch()}
       </details>
       <details id="settings-backups" ${keepOpen('settings-backups')}>
         <summary>${settingsIcon('backups')}Data and backups</summary>
-        <p class="muted">Data is stored on this device and synchronised when signed in and online. Export backups regularly.</p>
-        <button class="full" onclick="viewCopies()">Automatic recovery copies</button><button class="full" onclick="exportJSON()">Export full backup (JSON)</button>
-        <button class="full" onclick="exportCSV()">Export workouts (Excel-compatible CSV)</button>
-        <label>Restore backup (replaces local data)<input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
+        <button class="full" onclick="exportJSON()">Download backup</button>
+        <small>Save a full copy of your data as a JSON file.</small>
+        <button class="full" onclick="exportCSV()">Export workouts to Excel</button>
+        <small>Download a CSV file you can open in Excel.</small>
+        <button class="full" onclick="viewCopies()">Automatic backups</button>
+        <small>View up to six backups saved on this device.</small>
+        <label>Restore from backup<small>Choose a LockedIn JSON file. Restoring replaces your data on this device and may replace the synced copy.</small><input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
       </details>
     </section>`;
   restPush.status();

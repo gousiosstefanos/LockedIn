@@ -696,12 +696,16 @@ async function run(browser) {
   await page.getByText('Log a working set to see your progress.').waitFor();
   await click('Body');
   await page.locator('[name=weight]').fill('72,1');
+  await click('Save measurements');
+  assert.ok(await page.locator('[name=arm]').isHidden());
+  await page.locator('#app .optional-fields summary').click();
   await page.locator('[name=arm]').fill('32,5');
   await click('Save measurements');
   await pick('Measurement', 'Arm');
   await page.locator('.progress-chart').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Expand chart' }).count(), 0);
   assert.equal((await data()).measurements[0].v, 32.5);
+  assert.equal((await data()).body.at(-1).v, 72.1);
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") .primary').click();
   const workoutClock = page.locator('header #workout-clock');
@@ -1169,10 +1173,10 @@ async function run(browser) {
   const backups = page.locator('#settings-backups summary');
   assert.ok(await page.locator('[type=file]').isHidden());
   await backups.click();
-  for (const label of ['Export full backup (JSON)', 'Export workouts (Excel-compatible CSV)']) {
+  for (const label of ['Download backup', 'Export workouts to Excel']) {
     const [download] = await Promise.all([page.waitForEvent('download'), click(label)]);
     assert.equal(await download.failure(), null);
-    if (label.includes('CSV')) {
+    if (label.includes('Excel')) {
       const csv = await require('node:fs/promises').readFile(await download.path(), 'utf8');
       assert.match(csv, /"Failure","0"/);
       assert.match(csv, /"Drop set",""/);
@@ -1229,7 +1233,7 @@ async function run(browser) {
   const timerToggle = page.getByLabel('Enable rest timer');
   await timerSummary.tap();
   assert.equal(await page.getByLabel('Completion sounds').isChecked(), false);
-  const sound = page.getByLabel('Rest completion alert');
+  const sound = page.getByLabel('Sound and vibration');
   await trackSounds();
   assert.ok(
     await page.evaluate(() => {
@@ -1287,7 +1291,7 @@ async function run(browser) {
     restPush.status();
   });
   await page.locator('#settings-notifications summary').tap();
-  const push = page.getByLabel('Rest timer notifications');
+  const push = page.getByLabel('Background notifications');
   const workoutPush = page.getByLabel('Workout reminders', { exact: true });
   assert.equal(await workoutPush.isChecked(), false);
   assert.equal(workoutSettings.length, 0);

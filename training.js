@@ -217,33 +217,27 @@ function suggestion(e, old) {
   return `Set 1 · ${fmt(+old[0].kg)} → ${next} kg${e.kind === 'bodyweight' ? ' added' : ''} · target reached last time`;
 }
 
-/** @typedef {{text:string, index?:number, kg?:number, reps?:number}} Challenge */
-/** @returns {Challenge} A single optional change for a comparable working set. */
-function challenge(e, old) {
-  const none = { text: '' };
+// A recommendation describes the next session and never edits a set.
+function nextTarget(e, old, workingCount = Infinity) {
   if (
     !old.length ||
     e.kind === 'timed' ||
     old.some((s) => s.tag === 'drop') ||
     !old.every((s) => +s.kg === +old[0].kg)
   )
-    return none;
+    return '';
   const planned = e.types ? e.types.filter((t) => t !== 'warmup').length : e.sets;
-  if (!planned || old.length !== planned) return none;
+  if (!planned || old.length !== planned) return '';
   const weight = suggestion({ ...e, sets: planned }, old);
-  if (weight) return { text: weight, index: 0, kg: +(+old[0].kg + e.increment).toFixed(6) };
+  if (weight) return workingCount ? weight : '';
   const kg = +old[0].kg;
   const load = e.kind === 'bodyweight' ? (kg ? signed(kg) + ' kg' : 'bodyweight') : fmt(kg) + ' kg';
   const n = totalReps(old),
     index = old.findIndex((s) => +s.reps < e.max);
   if (n < planned * e.max && index >= 0) {
     const reps = +old[index].reps + 1;
-    return {
-      text: `Set ${index + 1} · ${+old[index].reps} → ${reps} reps at ${load} · ${n + 1} total reps`,
-      index,
-      reps,
-    };
+    if (index >= workingCount) return '';
+    return `Set ${index + 1} · ${+old[index].reps} → ${reps} reps at ${load} · ${n + 1} total reps`;
   }
-  return { text: `Repeat ${load} · aim for ${e.max} reps on every set` };
+  return `Repeat ${load} · aim for ${e.max} reps on every set`;
 }
-const nextTarget = (e, old) => challenge(e, old).text;

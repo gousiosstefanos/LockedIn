@@ -49,7 +49,7 @@ const restPush = (() => {
         unavailable ||
         (!restTimerEnabled()
           ? 'Enable the rest timer to receive these notifications.'
-          : 'Get notified on this device when the timer ends in the background.');
+          : 'Notify me when rest ends while LockedIn is in the background.');
     }
     if (workouts) {
       const input = workouts.querySelector('input');
@@ -62,7 +62,7 @@ const restPush = (() => {
         unavailable ||
         (!eligible && !input.checked
           ? 'Available after you finish your first workout.'
-          : 'Get a reminder on this device around 18:00 after 14, 30 and 60 days without a logged workout.');
+          : 'Get a reminder around 18:00 after 14, 30 and 60 days without a logged workout.');
     }
   }
   function saveDevice() {

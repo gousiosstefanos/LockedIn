@@ -23,19 +23,6 @@ function editMachine(index) {
     render();
   };
 }
-function useChallenge(i) {
-  const item = db.active.items[i],
-    e = currentExercise(item);
-  const old = rows(previousPlan(item.id, db.active), item.id);
-  const target = challenge(e, old);
-  const set = item.sets.filter((s) => !s.warmup)[target.index];
-  if (!set || set.done) return;
-  rememberAction('target');
-  if (target.kg != null) set.kg = String(target.kg);
-  else set.reps = String(target.reps);
-  save();
-  render();
-}
 function rememberAction(label) {
   undoFrame = { label, active: structuredClone(db.active), timer: structuredClone(db.timer), expanded };
 }
@@ -63,7 +50,7 @@ function logSet(e, set, showUnit = false) {
 
 function logComparison(e, recent) {
   const timed = e.kind === 'timed';
-  const units = timed ? 'Seconds' : e.kind === 'bodyweight' ? 'Added kg × reps' : 'kg × reps';
+  const units = timed ? 'Seconds' : e.kind === 'bodyweight' ? 'Extra weight (kg) × reps' : 'kg × reps';
   const sessions = recent.map((w) => rows(w, e.id));
   const indices = Array.from({ length: Math.max(...sessions.map((s) => s.length)) }, (_, i) => i);
   const title = recent.length === 1 ? 'Last session' : 'Last ' + recent.length + ' sessions';

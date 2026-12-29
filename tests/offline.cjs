@@ -120,7 +120,7 @@ const server = http.createServer((req, res) => {
     assert.ok(await menu.isHidden());
     await p.click('#settings-backups summary');
     await p.waitForFunction(async () => (await copiesFor(archiveOwner())).length > 0);
-    await click('Automatic recovery copies');
+    await click('Automatic backups');
     await p.waitForSelector('#editor .list-item');
     await click('Close');
     await p.context().setOffline(false);

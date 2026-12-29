@@ -107,7 +107,7 @@ body:has(#first-run) > :is(header, #app, #nav, #cloud-panel) {
 #first-run .week-card {
   text-align: center;
 }
-#weekly-count {
+.weekly-adjust input {
   padding: 0;
   width: 100%;
   min-width: 0;
@@ -203,7 +203,7 @@ body:has(#first-run) > :is(header, #app, #nav, #cloud-panel) {
   .weekly-adjust {
     margin: 5px 0;
   }
-  #weekly-count {
+  .weekly-adjust input {
     font-size: 36px;
   }
   #first-run small {
@@ -648,6 +648,7 @@ dialog > .preview-heading {
 }
 .insight {
   display: block;
+  padding: 10px 0;
 }
 .insight > small {
   max-width: 100%;
@@ -772,4 +773,13 @@ dialog > .preview-heading {
 #report-date {
   font-size: 14px;
   padding-inline: 4px;
+}
+.frequency-label {
+  text-align: center;
+}
+#target-frequency {
+  appearance: textfield;
+}
+#target-frequency::-webkit-inner-spin-button {
+  appearance: none;
 }

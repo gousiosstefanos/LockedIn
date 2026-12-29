@@ -661,7 +661,15 @@ details + details {
 #account #recover {
   grid-column: 1 / -1;
 }
-#settings-backups p {
+#settings-backups button.full {
+  margin-bottom: 4px;
+}
+#settings-backups > small {
+  margin-bottom: 16px;
+}
+#settings-backups small {
+  display: block;
+  font-weight: 400;
   margin-top: 0;
 }
 #settings-backups label {
@@ -1911,28 +1919,28 @@ dialog > .between {
     margin-top: 0;
   }
 }
-.exercise-options {
+:is(.exercise-options, .optional-fields) {
   margin: 4px 0 0;
   border-block: 1px solid var(--line);
 }
-.exercise-options > summary {
+:is(.exercise-options, .optional-fields) > summary {
   font-weight: 600;
   gap: 8px;
 }
-.exercise-options > summary::after {
+:is(.exercise-options, .optional-fields) > summary::after {
   color: var(--lime);
   font-size: 19px;
 }
-.exercise-options small,
+:is(.exercise-options, .optional-fields) small,
 .routine-inclusion small {
   font-weight: 400;
   font-size: 13px;
 }
-.exercise-options label > input + small {
+:is(.exercise-options, .optional-fields) label > input + small {
   display: block;
   margin-top: 5px;
 }
-.exercise-options[open] {
+:is(.exercise-options, .optional-fields)[open] {
   padding-bottom: 4px;
 }
 .routine-inclusion {
@@ -2067,4 +2075,23 @@ dialog > .between {
   #timer strong {
     font-size: 23px;
   }
+}
+.optional-fields > small {
+  display: block;
+  margin-bottom: 12px;
+}
+.optional-fields + button {
+  margin-top: 12px;
+}
+.workout-goal {
+  display: block;
+  margin: 6px 0;
+}
+.sets.captions {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.previous-set {
+  white-space: nowrap;
+  justify-self: center;
 }

@@ -35,7 +35,7 @@
     panel.innerHTML =
       '<section><h2>Recover your training log</h2><p>The saved log is missing or unreadable. Uploads are paused. ' +
       esc(message) +
-      '</p><div class="cloud-actions"><button id="retry-recovery">Check cloud</button><button id="copies">Local backups</button></div><label>Restore JSON<input type="file" accept=".json"></label></section>';
+      '</p><div class="cloud-actions"><button id="retry-recovery">Check cloud</button><button id="copies">Automatic backups</button></div><label>Restore from backup (JSON)<input type="file" accept=".json"></label></section>';
     if (recoveredRow && !busy) {
       const use = document.createElement('button');
       use.textContent = 'Restore cloud · ' + recoveredRow.data.workouts.length + ' workouts';
