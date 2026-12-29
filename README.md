@@ -8,7 +8,15 @@ The app expects a configured Supabase project, a sign-in account and the existin
 
 From this directory, run `python -m http.server 8000 --bind 127.0.0.1` and open `http://127.0.0.1:8000`. Keep using the same address and browser to access that browser's saved data. No package installation or build is needed for the app.
 
-On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. By default, rest alerts use foreground audio and vibration. With the push backend configured, open **Settings → Rest timer → Rest notifications on this device** and allow notifications. On iPhone, use the Home Screen app on iOS 16.4 or newer. Push requires a connection and delivery can be delayed or silenced by Focus. While LockedIn is visible, only the in-app alert plays. Leaving the app or locking the screen schedules a notification for the remaining rest time. Returning cancels it. A connection failure or a push already in transit can cause a missed or late alert.
+On iPhone, open the HTTPS deployment in Safari and use Share → Add to Home Screen. Launch it online and sign in first. Give the service worker time to cache the files, then close and reopen the app before testing airplane mode. By default, rest alerts use foreground audio and vibration. With the push backend configured, open **Settings → Notifications → Rest timer notifications** and allow notifications. On iPhone, use the Home Screen app on iOS 16.4 or newer. Push requires a connection and delivery can be delayed or silenced by Focus. While LockedIn is visible, only the in-app alert plays. Leaving the app or locking the screen schedules a notification for the remaining rest time. Returning cancels it. A connection failure or a push already in transit can cause a missed or late alert.
+
+## Workout reminders
+
+After your first workout, you can turn on **Workout reminders** on the completion screen or in **Settings → Notifications**. This optional switch is independent of rest timer notifications. Each enabled device receives up to three reminders around 18:00 in its last reported time zone, 14, 30 and 60 calendar days after the latest completed workout in the synced log. A newer workout resets the schedule once it syncs. Tapping the reminder opens Workout.
+
+Sign out or turn the switch off to stop reminders on that device. If a change is pending, reopen LockedIn online to finish syncing it. An alert already in transit may still arrive.
+
+For a new deployment, configure rest notifications below first. Deploy the `workout-push` Edge Function with the verification setting in `supabase/config.toml`, then apply the `workout_reminders` and `protect_workout_devices` migrations in order. Update the project and app URLs for other environments. The `lockedin-workout-push` job checks eligibility every 15 minutes. A second check in the 18:00–18:29 window covers missed scheduler runs. The dispatcher claims each device once per local date. Run `supabase/tests/workout_reminders.sql` to verify dates, time zones and permissions with synthetic data.
 
 ## Rest notifications setup
 

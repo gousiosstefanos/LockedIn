@@ -31,6 +31,7 @@ function saveDefaultRest(seconds) {
 }
 
 const settingsIcons = {
+  notifications: 'M6 9a6 6 0 0 1 12 0c0 5 2 6 3 8H3c1-2 3-3 3-8Zm4 11a2.5 2.5 0 0 0 4 0M12 3V2',
   routines: 'M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2',
   rest: 'M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM10 2h4M12 2v4M18 8l2-2M12 14l3-4',
   screen: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18h2',
@@ -90,10 +91,6 @@ function settings() {
           <small id="rest-hint">Exercises with a custom duration keep their own timer.</small>
           <label class="setting-switch">Rest completion alert<input role="switch" type="checkbox" aria-describedby="alert-hint" ${restTimerEnabled() && alertsEnabled() ? 'checked' : ''} onchange="setAlerts(this.checked)"></label>
           <small id="alert-hint">Play a sound and vibrate while LockedIn is open.</small>
-          <div id="rest-push">
-            <label class="setting-switch">Rest notifications on this device<input role="switch" type="checkbox" aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"></label>
-            <small id="push-hint" role="status"></small>
-          </div>
         </fieldset>
       </details>
       <label class="setting-switch">${settingsIcon('screen')}<span>Keep screen awake${navigator.wakeLock ? '' : '<small>Unavailable on this browser.</small>'}</span>
@@ -103,6 +100,14 @@ function settings() {
     </section>
     <h2 class="settings-title" id="general-title">General</h2>
     <section class="settings-group" aria-labelledby="general-title">
+      <details id="settings-notifications" ${keepOpen('settings-notifications')}>
+        <summary>${settingsIcon('notifications')}Notifications</summary>
+        <div id="rest-push">
+          <label class="setting-switch">Rest timer notifications<input role="switch" type="checkbox" aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"></label>
+          <small id="push-hint" role="status"></small>
+        </div>
+        ${restPush.workoutSwitch()}
+      </details>
       ${
         window.lockedInCloud
           ? `<details id="settings-account" ${keepOpen('settings-account')}>

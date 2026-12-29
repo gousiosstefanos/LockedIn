@@ -514,11 +514,13 @@ details + details {
 .settings-group > .setting-switch,
 #settings-rest > .setting-switch,
 #rest-options > .setting-switch,
-#rest-push {
+#settings-notifications > div {
   border-top: 1px solid var(--line);
 }
 .setting-switch small,
-#rest-options small {
+#rest-options small,
+#settings-notifications small,
+.reminder-offer small {
   display: block;
   margin-top: 3px;
   font-weight: 400;
@@ -588,8 +590,17 @@ details + details {
   min-width: 92px;
   margin-top: 0;
 }
-#rest-options .setting-switch {
+#rest-options .setting-switch,
+#settings-notifications .setting-switch,
+.reminder-offer .setting-switch {
   padding-bottom: 4px;
+}
+.reminder-offer .setting-switch {
+  min-height: 44px;
+  padding-top: 0;
+}
+#settings-notifications small {
+  margin: 0 0 12px;
 }
 #rest-options > small {
   margin: 0 0 12px;

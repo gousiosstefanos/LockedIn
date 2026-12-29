@@ -650,9 +650,9 @@
     )
       return;
     if (stopped || busy || !session) return;
-    if (restPush.enabled()) await restPush.toggle(false);
     busy = true;
     try {
+      await restPush.logout();
       if (navigator.onLine) {
         const t = await token();
         await request('/auth/v1/logout?scope=local', 'POST', undefined, t);
@@ -676,7 +676,8 @@
     refresh: show,
     owner: () => session?.user?.id,
     async restRequest(name, body) {
-      if (stopped || !session || !['rest_push_key', 'schedule_rest'].includes(name)) throw Error();
+      if (stopped || !session || !['rest_push_key', 'schedule_rest', 'set_workout_reminders'].includes(name))
+        throw Error();
       const bearer = await token();
       const response = await fetch(root + '/rest/v1/rpc/' + name, {
         method: 'POST',

@@ -1,3 +1,7 @@
 [functions.rest-push]
 # Only pg_cron calls this endpoint. take_rest_push verifies its private dispatch token.
 verify_jwt = false
+
+[functions.workout-push]
+# take_workout_push checks the scheduler token before releasing any jobs.
+verify_jwt = false

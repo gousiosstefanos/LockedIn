@@ -44,4 +44,17 @@ test('rest push shows a generic notification and reopens LockedIn', async () => 
   await event.task;
   assert.deepEqual(opened, [scope, 'focus']);
   assert.equal(closed, 2);
+  event.data = {
+    json: () => ({ notification: { tag: 'lockedin-workout', body: 'One workout is all it takes.' } }),
+  };
+  handlers.push(event);
+  await event.task;
+  assert.equal(notifications[1].title, 'LockedIn');
+  assert.equal(notifications[1].options.tag, 'lockedin-workout');
+  assert.equal(notifications[1].options.body, 'One workout is all it takes.');
+  windows[0].postMessage = (data) => opened.push(data);
+  event.notification.tag = 'lockedin-workout';
+  handlers.notificationclick(event);
+  await event.task;
+  assert.deepEqual(opened.slice(-2), ['open-workout', 'focus']);
 });

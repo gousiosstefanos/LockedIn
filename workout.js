@@ -640,12 +640,20 @@ async function finish() {
   db.workouts.push(w);
   month = w.date.slice(0, 7);
   const celebrate = !editing && w.date === day();
+  const firstWorkout = !editing && db.workouts.length === 1;
   editing = null;
   db.active = null;
   db.timer = null;
   save();
   archiveCopy(db, 'Workout saved');
   openSummary(w.id);
+  if (firstWorkout && restPush.canOffer()) {
+    app.querySelector('.summary').insertAdjacentHTML(
+      'afterend',
+      `<section class="reminder-offer">${restPush.workoutSwitch()}</section>`
+    );
+    restPush.status();
+  }
   if (celebrate) playCompletionSound(true);
 }
 async function cancelWorkout() {

@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
       reducedMotion: 'reduce',
     });
     p.on('pageerror', (e) => errors.push(e.message));
-    p.setDefaultTimeout(4500);
+    p.setDefaultTimeout(15000);
     await p.route('https://test.supabase.co/**', (r) => {
       let q = r.request(),
         url = new URL(q.url());

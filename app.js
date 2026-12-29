@@ -273,5 +273,12 @@ for (const control of document.querySelectorAll('#nav, #timer')) {
 }
 render();
 setInterval(updateTimer, 1000);
-if ('serviceWorker' in navigator && location.protocol !== 'file:')
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data !== 'open-workout' || document.body.classList.contains('cloud-locked')) return;
+    const open = () => changeTab('Workout');
+    if (dialog.open) dialog.addEventListener('close', open, { once: true });
+    else open();
+  });
   navigator.serviceWorker.register('./sw.js').catch(console.warn);
+}

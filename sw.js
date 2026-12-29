@@ -1,4 +1,4 @@
-const CACHE = 'lockedin-shell-v96';
+const CACHE = 'lockedin-shell-v97';
 const FILES = [
   './',
   './index.html',
@@ -58,11 +58,13 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener('push', (event) => {
+  const notification = event.data?.json()?.notification;
+  const workout = notification?.tag === 'lockedin-workout';
   event.waitUntil(
-    self.registration.showNotification('Rest complete', {
-      body: 'Ready for your next set?',
+    self.registration.showNotification(workout ? 'LockedIn' : 'Rest complete', {
+      body: workout ? notification.body : 'Ready for your next set?',
       icon: './icon.png',
-      tag: 'lockedin-rest',
+      tag: workout ? 'lockedin-workout' : 'lockedin-rest',
       renotify: true,
       silent: false,
     })
@@ -74,7 +76,10 @@ self.addEventListener('notificationclick', (event) => {
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const app = windows.find((w) => w.url.startsWith(self.registration.scope));
-      if (app) return app.focus();
+      if (app) {
+        if (event.notification.tag === 'lockedin-workout') app.postMessage('open-workout');
+        return app.focus();
+      }
       return self.clients.openWindow(self.registration.scope);
     })()
   );

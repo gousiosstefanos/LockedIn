@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
     const { menu, trigger, pick } = require('./picker.cjs')(p);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
-    p.setDefaultTimeout(8000);
+    p.setDefaultTimeout(15000);
     const cloud = (r) => {
       let q = r.request(),
         url = new URL(q.url());

@@ -20,10 +20,12 @@ async function run(browser) {
     errors.push(d.message());
     return d.dismiss();
   });
-  page.setDefaultTimeout(4000);
+  // Headless Chrome can spend 10 seconds opening its first AudioContext on Windows.
+  page.setDefaultTimeout(15000);
   let row = null,
     failSync = false;
   const reminders = [];
+  const workoutSettings = [];
   const linkRequests = [];
   const verifications = [];
   const serve = async (route) => {
@@ -31,6 +33,11 @@ async function run(browser) {
       url = new URL(req.url());
     if (url.hostname === 'test.supabase.co') {
       if (url.pathname === '/rest/v1/rpc/rest_push_key') return route.fulfill({ json: 'B'.repeat(87) });
+      if (url.pathname === '/rest/v1/rpc/set_workout_reminders') {
+        assert.equal(req.headers().authorization, 'Bearer mock');
+        workoutSettings.push(req.postDataJSON());
+        return route.fulfill({ status: 204 });
+      }
       if (url.pathname === '/rest/v1/rpc/schedule_rest') {
         assert.equal(req.headers().authorization, 'Bearer mock');
         reminders.push(req.postDataJSON());
@@ -809,9 +816,17 @@ async function run(browser) {
   assert.equal(await page.locator('.exercise-body').count(), 1);
   await click('+30s');
   await click('Dismiss');
+  await page.evaluate(() => {
+    window.PushManager = class {};
+    window.Notification = { permission: 'default' };
+  });
   await click('Finish workout');
   await respond('Save workout');
   await page.getByText('Workout complete').waitFor();
+  const offer = page.getByRole('switch', { name: 'Workout reminders' });
+  assert.ok(await offer.isVisible());
+  assert.ok(!(await offer.isChecked()));
+  assert.equal(workoutSettings.length, 0);
   assert.ok(await workoutClock.isHidden());
   assert.deepEqual(await completionNotes(), [659, 523, 784]);
   assert.match(await page.locator('.summary').innerText(), /120 kg/);
@@ -1203,9 +1218,11 @@ async function run(browser) {
         return (this.permission = 'granted');
       },
     };
+    window.unsubscribed = 0;
     const sub = {
-      toJSON: () => ({ endpoint: 'https://web.push.apple.com/test' }),
-      unsubscribe: async () => true,
+      endpoint: 'https://web.push.apple.com/test',
+      toJSON: () => ({ endpoint: 'https://web.push.apple.com/test', keys: {auth: 'mock', p256dh: 'mock'} }),
+      unsubscribe: async () => ++window.unsubscribed,
     };
     Object.defineProperty(navigator, 'serviceWorker', {
       value: {
@@ -1217,13 +1234,25 @@ async function run(browser) {
     });
     restPush.status();
   });
-  const push = page.getByLabel('Rest notifications on this device');
+  await page.locator('#settings-notifications summary').tap();
+  const push = page.getByLabel('Rest timer notifications');
+  const workoutPush = page.getByLabel('Workout reminders', { exact: true });
+  assert.equal(await workoutPush.isChecked(), false);
+  assert.equal(workoutSettings.length, 0);
   const reminderSent = () =>
     page.waitForFunction(
       () => JSON.parse(localStorage.getItem('lockedin-rest-push'))?.pending === false
     );
   await push.click();
   await reminderSent();
+  assert.ok(await push.isChecked());
+  assert.equal(workoutSettings.length, 0);
+  await workoutPush.click();
+  await page.waitForFunction(
+    () => JSON.parse(localStorage.getItem('lockedin-rest-push')).workoutPending === false
+  );
+  assert.equal(workoutSettings[0].sub.endpoint, 'https://web.push.apple.com/test');
+  assert.equal(workoutSettings[0].tz, await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
   assert.ok(await push.isChecked());
   assert.equal(reminders.at(-1).end_ms, null);
   const firstRestEnd = (await data()).timer.end;
@@ -1287,6 +1316,8 @@ async function run(browser) {
     assert.ok(await child.isDisabled());
     assert.equal(await child.isChecked(), false);
   }
+  assert.ok(await workoutPush.isChecked());
+  assert.ok(await workoutPush.isEnabled());
   await timerToggle.check();
   for (const child of [sound, push]) {
     assert.ok(await child.isEnabled());
@@ -1295,6 +1326,13 @@ async function run(browser) {
   assert.equal((await data()).timer, null);
   await push.click();
   await reminderSent();
+  assert.equal(await page.evaluate(() => window.unsubscribed), 0);
+  assert.ok(await workoutPush.isChecked());
+  assert.equal(workoutSettings.length, 1);
+  await workoutPush.click();
+  await page.waitForFunction(() => window.unsubscribed === 1);
+  assert.equal(workoutSettings.at(-1).sub, null);
+  assert.ok(workoutSettings.at(-1).version_ms > workoutSettings[0].version_ms);
   await sound.uncheck();
   await timerToggle.uncheck();
   await timerToggle.check();
