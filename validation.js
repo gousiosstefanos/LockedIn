@@ -35,6 +35,7 @@ function validBackup(d) {
   try {
     if (
       d?.version !== 1 ||
+      !optional(d.libraryVersion, (x) => integer(x)) ||
       !uniqueIds(d.exercises) ||
       !d.exercises.length ||
       !uniqueIds(d.workouts) ||

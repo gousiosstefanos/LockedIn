@@ -235,7 +235,9 @@ function goalEditor(id) {
     'Training goal',
     `<form onsubmit="saveGoal(event)">
     <label>Exercise<select name="exercise" onchange="goalEditor(this.value)">
-      ${joinHTML(options, (x) => `<option value="${x.id}" ${x === e ? 'selected' : ''}>${esc(x.name)}</option>`)}</select></label>
+      ${joinHTML(exerciseGroups(options), ([muscle, entries]) =>
+        `<optgroup label="${esc(muscle)}">${joinHTML(entries, ({exercise: x}) =>
+          `<option value="${x.id}" ${x === e ? 'selected' : ''}>${esc(x.name)}</option>`)}</optgroup>`)}</select></label>
     <div class="row"><label>${e.kind === 'bodyweight' ? 'Added kg' : 'Weight (kg)'}
       <input name="kg" inputmode="decimal" required value="${e.goal?.kg ?? (e.kind === 'bodyweight' ? 0 : '')}"></label>
       <label>Reps<input name="reps" type="number" min="1" step="1" required value="${e.goal?.reps ?? e.max}"></label></div>
@@ -267,11 +269,11 @@ function pickProgressExercise() {
     'Choose exercise',
     `
     <input type="search" autofocus placeholder="Search name or muscle" aria-label="Search exercises" oninput="filterList(this)">
-    <div class="choices">${joinHTML(
+    <div class="choices exercise-scroll">${exerciseChoices(
       progressExercises(),
       (e) => `<button class="list-item" value="${esc(e.id)}"
       aria-current="${e.id === selected}" onclick="selected=this.value;dialog.close();render();document.getElementById('progress-choice').focus()">
-      <span>${progressName(e)}${e.id === selected ? ' ✓' : ''}</span><small>${esc(e.muscle)}</small></button>`
+      <span>${progressName(e)}${e.id === selected ? ' ✓' : ''}</span></button>`
     )}
       <p class="muted" role="status" hidden>No matching exercises.</p></div>`
   );

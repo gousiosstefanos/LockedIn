@@ -504,10 +504,10 @@ function pickExercise() {
     'Add exercise',
     `<button class="full spaced" onclick="exerciseEditor(-1,{addToSession:true})">+ Create exercise</button>
     <input type="search" placeholder="Search name or muscle" aria-label="Search exercises" oninput="filterList(this)">
-    <div class="choices">${joinHTML(
+    <div class="choices exercise-scroll">${exerciseChoices(
       items,
       (e) => `<button class="list-item" onclick="chooseExercise('${e.id}',-1)">
-      ${esc(e.name)}<small>${esc(e.muscle)}</small></button>`
+      ${esc(e.name)}</button>`
     )}
       <p class="muted" ${items.length ? 'hidden' : ''}>No matching exercises.</p></div>`
   );
@@ -540,35 +540,16 @@ function pickSwap(i) {
   const filters = dialog.querySelectorAll('.swap-scope button');
   let all = false;
 
-  function group(title, exercises, highlight = false) {
-    if (!exercises.length) return '';
-    return `<h3>${title}</h3>${joinHTML(
-      exercises,
-      (e) => `<button class="list-item${highlight ? ' muscle-match' : ''}" data-id="${esc(e.id)}">
-        <span>${esc(e.name)}</span><small>${esc(e.muscle)}</small></button>`
-    )}`;
-  }
   function updateResults() {
-    const query = search.value.trim().toLowerCase();
+    const query = exerciseSearch(search.value);
     const matches = candidates.filter(
-      (e) => (all || allowed(e, type)) && (e.name + ' ' + e.muscle).toLowerCase().includes(query)
+      (e) => (all || allowed(e, type)) && exerciseSearch(e.name + ' ' + e.muscle).includes(query)
     );
-    if (!matches.length) {
-      results.innerHTML = '<p class="muted" role="status">No matching exercises.</p>';
-    } else if (all) {
-      matches.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
-      results.innerHTML = group('All exercises · ' + matches.length, matches);
-    } else {
-      const same = [];
-      const other = [];
-      for (const e of matches) {
-        if (e.muscle.trim().toLowerCase() === muscle) same.push(e);
-        else other.push(e);
-      }
-      const label = categoryName ? categoryName.toLowerCase() + ' exercises' : 'exercises';
-      results.innerHTML =
-        group('Same muscle group', same, true) + group((same.length ? 'Other ' : '') + label, other);
-    }
+    results.innerHTML = exerciseChoices(matches, (e) => {
+      const highlight = !all && e.muscle.trim().toLowerCase() === muscle;
+      return `<button class="list-item${highlight ? ' muscle-match' : ''}" data-id="${esc(e.id)}">
+        <span>${esc(e.name)}</span></button>`;
+    }, all ? '' : muscle) || '<p class="muted" role="status">No matching exercises.</p>';
     results.scrollTop = 0;
   }
   function selectFilter(index) {

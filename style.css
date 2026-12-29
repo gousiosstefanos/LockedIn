@@ -412,9 +412,6 @@ details + details {
 .list-item > small {
   text-align: right;
 }
-.choices .list-item > small {
-  flex-shrink: 0;
-}
 .check {
   display: flex;
   align-items: center;
@@ -510,6 +507,9 @@ details + details {
 .settings-group .list-item::after {
   width: 6px;
   height: 6px;
+}
+.settings-group .exercise-group .list-item::after {
+  margin-left: auto;
 }
 .settings-group > .setting-switch,
 #settings-rest > .setting-switch,
@@ -637,7 +637,7 @@ section .tabs {
   padding: 7px;
   min-height: 40px;
 }
-#editor[open]:has(.swap-results) {
+#editor[open]:has(.swap-results, .exercise-scroll) {
   display: flex;
   flex-direction: column;
   width: min(92%, 440px);
@@ -699,30 +699,38 @@ section .tabs {
   background: #303824;
   box-shadow: inset 0 0 0 1px #505f37;
 }
+.exercise-scroll,
 .swap-results {
   overflow-y: auto;
   overscroll-behavior: contain;
   height: 370px;
   min-height: 100px;
 }
-.swap-results h3 {
-  margin: 19px 0 7px;
+.muscle-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 4px;
   letter-spacing: 1px;
-  color: var(--muted);
+  color: var(--lime);
   font-size: 11px;
   text-transform: uppercase;
   font-weight: 650;
+}
+.muscle-heading::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.picker-list .muscle-heading {
+  margin: 12px 12px 4px;
 }
 .swap-results .list-item {
   gap: 8px;
   min-height: 54px;
   padding: 8px 3px 8px 0;
   font-weight: 600;
-}
-.swap-results small {
-  margin-left: auto;
-  font-weight: 450;
-  flex-shrink: 0;
 }
 .swap-results .list-item::after {
   content: '';
@@ -742,7 +750,6 @@ section .tabs {
   background: #292f20;
   color: var(--lime);
 }
-.swap-results .muscle-match small,
 .swap-results .muscle-match::after {
   color: var(--lime);
 }

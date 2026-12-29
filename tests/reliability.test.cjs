@@ -9,8 +9,12 @@ const src = ['training', 'validation', 'storage', 'insights']
   .join('\n');
 const model = vm.runInNewContext(
   src +
-    '\n({initial,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts})',
-  { localStorage: { getItem: () => null }, ex: (id) => model.db.exercises.find((e) => e.id === id) }
+    '\n({initial,upgradeLog,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts})',
+  {
+    structuredClone,
+    localStorage: { getItem: () => null },
+    ex: (id) => model.db.exercises.find((e) => e.id === id),
+  }
 );
 const set = (kg, reps, rir) => ({ kg, reps, rir, done: true });
 function log() {
@@ -28,12 +32,64 @@ function log() {
 }
 test('new accounts have an exercise library and no routines or training history', () => {
   const d = model.initial();
-  assert.equal(d.exercises.length, 20);
+  assert.equal(d.exercises.length, 44);
+  assert.equal(new Set(d.exercises.map((e) => e.name)).size, 44);
+  assert.deepEqual(
+    d.exercises.filter((e) => e.kind === 'bodyweight').map((e) => e.name),
+    ['Pull-ups', 'Push-ups', 'Dips', 'Hanging Leg Raises']
+  );
+  assert.deepEqual(
+    d.exercises.filter((e) => e.kind === 'timed').map((e) => e.name),
+    ['Plank']
+  );
+  for (const e of d.exercises) {
+    assert.ok(['upper', 'lower', 'both'].includes(e.category));
+    assert.ok(e.secondary.length <= 3);
+    assert.ok(e.secondary.every((s) => s.name !== e.muscle && s.share === 50));
+    assert.ok(e.max > e.min);
+  }
   assert.equal(d.routines.length, 0);
   assert.equal(d.workouts.length, 0);
   assert.equal(d.body.length, 0);
   assert.equal(d.active, null);
   assert.ok(model.validBackup(d));
+});
+test('upgrading a library respects existing IDs, custom plans, names, deletions and history', () => {
+  const d = structuredClone(log());
+  delete d.libraryVersion;
+  d.exercises = structuredClone(require('./legacy-exercises.cjs'));
+  d.exercises.pop();
+  d.exercises[0].deleted = true;
+  Object.assign(d.exercises[1], { name: 'My rows', min: 3, goal: { kg: 55, reps: 6 } });
+  d.active = { ...structuredClone(d.workouts[0]), id: 'active' };
+  d.exercises.push(
+    { ...d.exercises[2], id: 'mine', name: '  DB bench press ' },
+    { ...d.exercises[2], id: 'old', name: 'Push ups', deleted: true },
+    { ...d.exercises[2], id: 'e23', name: 'Custom' }
+  );
+  assert.ok(model.validBackup(d));
+  const before = structuredClone(d);
+  model.upgradeLog(d);
+  assert.ok(model.validBackup(d));
+  assert.equal(d.exercises.length, before.exercises.length + 21);
+  assert.deepEqual(d.exercises.slice(0, before.exercises.length), before.exercises);
+  assert.ok(!d.exercises.some((e) => ['e19', 'e20', 'e24'].includes(e.id)));
+  for (const key of ['routines', 'workouts', 'active']) assert.deepEqual(d[key], before[key]);
+  d.exercises.find((e) => e.id === 'mine').name = 'Renamed press';
+  d.exercises.find((e) => e.id === 'e25').secondary[0].name = 'Custom';
+  const upgraded = JSON.stringify(d);
+  model.upgradeLog(d);
+  assert.equal(JSON.stringify(d), upgraded);
+  assert.equal(model.initial().exercises.find((e) => e.id === 'e25').secondary[0].name, 'Biceps');
+});
+test('upgrading a library cannot repair a broken exercise reference in an invalid backup', () => {
+  const d = log();
+  delete d.libraryVersion;
+  d.exercises = structuredClone(require('./legacy-exercises.cjs'));
+  d.workouts[0].items[0].id = 'e23';
+  model.upgradeLog(d);
+  assert.ok(!model.validBackup(d));
+  assert.equal(d.exercises.length, 20);
 });
 test('backup validation accepts old logs but rejects bad dates, IDs, timer and numeric data', () => {
   assert.ok(model.validBackup(log()));
@@ -48,6 +104,7 @@ test('backup validation accepts old logs but rejects bad dates, IDs, timer and n
     (d) => (d.timer = { end: 'invalid' }),
     (d) => d.body.push({ date: '2024-02-29', v: 0 }),
     (d) => (d.version = 9),
+    (d) => (d.libraryVersion = 'unknown'),
   ]) {
     const d = log();
     breakLog(d);
@@ -90,7 +147,11 @@ test('routine estimates average timed workouts, ignore zero durations and round 
 test('previous working sets retain explicit failure tags without inferring them from zero RIR', () => {
   const d = log();
   const w = d.workouts[0];
-  w.items[0].sets = [{ ...set(20, 5), warmup: true }, set(50, 8, 0), { ...set(50, 7, 0), tag: 'failure' }];
+  w.items[0].sets = [
+    { ...set(20, 5), warmup: true },
+    set(50, 8, 0),
+    { ...set(50, 7, 0), tag: 'failure' },
+  ];
   assert.ok(model.validBackup(d));
   const previous = model.rows(w, 'e1');
   assert.equal(previous.length, 2);
@@ -101,7 +162,10 @@ test('previous working sets retain explicit failure tags without inferring them 
 test('secondary muscles each get half credit even for legacy percentages', () => {
   const d = log();
   const e = d.exercises.find((x) => x.id === 'e1');
-  e.secondary = [{ name: 'Biceps', share: 30 }, { name: 'Forearms', share: 80 }];
+  e.secondary = [
+    { name: 'Biceps', share: 30 },
+    { name: 'Forearms', share: 80 },
+  ];
   d.workouts[0].items[0].sets.push(set(50, 7), set(50, 6), { ...set(20, 8), warmup: true });
   assert.ok(model.validBackup(d));
   const previous = model.db.exercises;

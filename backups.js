@@ -66,6 +66,7 @@ async function importJSON(input) {
   try {
     const d = JSON.parse(await input.files[0].text());
     if (!validBackup(d)) throw Error('Invalid backup');
+    upgradeLog(d);
     if (
       [...d.workouts, ...d.body, ...(d.measurements || []), ...(d.active ? [d.active] : [])].some(
         (item) => item.date > day()
@@ -110,7 +111,6 @@ function backupPreview(d) {
 }
 function persistRestored(d) {
   const restored = structuredClone(d);
-  removeLegacyProfileLinks(restored);
   restored.timer = null;
   for (const item of restored.active?.items || []) for (const s of item.sets) delete s.clock;
   try {

@@ -20,8 +20,8 @@
     changedTimer,
     message = '',
     stopped = false;
-  // Compare all three versions without obsolete links so upgrading alone isn't an edit.
-  removeLegacyProfileLinks(meta?.base);
+  // Upgrade the sync baseline too so a library update alone isn't a local edit.
+  upgradeLog(meta?.base);
   const configured =
     /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(root) &&
     key.startsWith('sb_publishable_') &&
@@ -288,7 +288,7 @@
   const path = () => '/rest/v1/gym_data?user_id=eq.' + encodeURIComponent(session.user.id);
   async function read(t) {
     const rows = await request(path() + '&select=data,updated_at', 'GET', undefined, t);
-    removeLegacyProfileLinks(rows[0]?.data);
+    upgradeLog(rows[0]?.data);
     return rows[0] || null;
   }
   async function write(t, x, row) {

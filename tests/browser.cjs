@@ -165,10 +165,12 @@ async function run(browser) {
     document.querySelector('#sync-status').textContent.includes('Synced')
   );
   // Restore a former profile as a standalone exercise, retaining its original ID.
-  assert.equal(row.data.exercises.length, 20);
+  assert.equal(row.data.exercises.length, 44);
   assert.deepEqual(row.data.routines, []);
   assert.deepEqual(row.data.workouts, []);
   const legacy = structuredClone(row.data);
+  const additions = legacy.exercises.slice(20);
+  legacy.exercises = structuredClone(require('./legacy-exercises.cjs'));
   legacy.routines = structuredClone(require('./legacy-routines.json'));
   legacy.exercises.push({
     ...legacy.exercises[7],
@@ -178,6 +180,7 @@ async function run(browser) {
     goal: { kg: 55, reps: 12 },
   });
   legacy.routines[1].ids[0] = 'gym-b';
+  legacy.exercises.push(...additions);
   legacy.workouts.push({
     id: 'before',
     name: 'Old lower day',
@@ -201,18 +204,29 @@ async function run(browser) {
   await click('+ Create routine');
   await field('name').fill('Push day');
   await click('+ Add exercises');
-  await page.locator('.routine-chooser .list-item').filter({ hasText: 'Shoulder press' }).tap();
   const searchDraft = page.getByLabel('Search exercises', { exact: true });
-  await searchDraft.fill('Cable fly');
+  const draftGroups = page.locator('.routine-chooser .exercise-group:visible');
+  assert.equal(await draftGroups.count(), 11);
+  assert.deepEqual(await draftGroups.first().locator('.list-item span:first-child').allTextContents(), [
+    'Barbell Bench Press', 'Cable Fly', 'Dumbbell Bench Press', 'Incline Dumbbell Press',
+    'Incline Machine Press', 'Machine Chest Press', 'Pec Deck Fly', 'Push-ups',
+  ]);
+  await searchDraft.fill('pull ups');
+  assert.deepEqual(await draftGroups.locator('h3').allTextContents(), ['Back']);
+  assert.equal(await draftGroups.locator('button:visible').innerText(), 'Pull-ups');
+  await searchDraft.fill('');
+  await page.getByRole('button', { name: 'Shoulder Press', exact: true }).tap();
+  await searchDraft.fill('Low Cable Fly');
+  assert.equal(await draftGroups.count(), 0);
   await click('+ Create exercise');
-  assert.equal(await field('name').inputValue(), 'Cable fly');
+  assert.equal(await field('name').inputValue(), 'Low Cable Fly');
   await page.keyboard.press('Escape');
-  assert.equal(await searchDraft.inputValue(), 'Cable fly');
+  assert.equal(await searchDraft.inputValue(), 'Low Cable Fly');
   assert.ok(await page.getByText('Add selected (1)').isVisible());
   await click('+ Create exercise');
   await pick('Primary muscle', 'Chest');
   await click('Create exercise');
-  assert.deepEqual(await page.locator('.routine-name').allTextContents(), ['Shoulder press', 'Cable fly']);
+  assert.deepEqual(await page.locator('.routine-name').allTextContents(), ['Shoulder Press', 'Low Cable Fly']);
   assert.equal(await field('name').inputValue(), 'Push day');
   assert.deepEqual((await data()).routines, []);
   await click('Save routine');
@@ -225,7 +239,7 @@ async function run(browser) {
   await click('Delete routine');
   await respond('Delete routine');
   await page.getByText('Create your first routine').waitFor();
-  assert.equal((await data()).exercises.at(-1).name, 'Cable fly');
+  assert.equal((await data()).exercises.at(-1).name, 'Low Cable Fly');
   await trackSounds();
   await click('Settings');
   const defaultRest = trigger('Default rest duration');
@@ -307,19 +321,19 @@ async function run(browser) {
   const used = new Set((await data()).exercises.map((e) => e.muscle));
   assert.deepEqual(options, ['All muscles', 'Upper body', 'Lower body', ...[...used].sort()]);
   await page.keyboard.press('Escape');
-  await librarySearch.fill('Chest');
+  await librarySearch.fill('no matching exercise');
   assert.equal(await libraryResults.count(), 0);
   assert.ok(await page.locator('#settings-library .choices [role=status]').isVisible());
   await librarySearch.fill('  PrEsS  ');
   await pick('Filter by muscle', 'Chest');
-  assert.equal(await libraryResults.count(), 2);
+  assert.equal(await libraryResults.count(), 5);
   assert.equal(await libraryResults.filter({ hasText: /bench press/i }).count(), 2);
   await pick('Filter by muscle', 'Lower body');
-  assert.match(await libraryResults.innerText(), /Machine leg press/);
+  assert.match(await libraryResults.innerText(), /^Leg Press$/);
   await pick('Filter by muscle', 'Upper body');
-  assert.equal(await libraryResults.count(), 3);
+  assert.equal(await libraryResults.count(), 7);
   await pick('Filter by muscle', 'All muscles');
-  assert.equal(await libraryResults.count(), 4);
+  assert.equal(await libraryResults.count(), 8);
   await librarySearch.fill('');
   await click('+ Exercise');
   await checkEditorSpacing();
@@ -405,7 +419,7 @@ async function run(browser) {
   await open('Filter by muscle');
   assert.equal(await option('Forearms').count(), 0);
   await page.keyboard.press('Escape');
-  await librarySearch.fill('seated rows');
+  await librarySearch.fill('seated cable row');
   await libraryResults.click();
   assert.equal(await field('restMode').inputValue(), 'default');
   assert.equal(await primaryMuscle.inputValue(), 'Back');
@@ -441,57 +455,57 @@ async function run(browser) {
   await respond('OK');
   assert.equal(await field('name').inputValue(), 'Upper A');
   const names = () => page.locator('.routine-name').allTextContents();
-  const choice = (name) => page.locator('.routine-chooser .list-item').filter({ hasText: name });
+  const choice = (name) => page.locator('.routine-chooser .list-item').filter({ hasText: new RegExp('^\\s*' + name) });
   const routineSearch = page.getByLabel('Search exercises', { exact: true });
   assert.deepEqual(await names(), []);
   await click('+ Add exercises');
-  await choice('Pull ups').tap();
+  await choice('Pull-ups').tap();
   await page.touchscreen.tap(2, 2);
   assert.deepEqual(await names(), []);
   assert.equal(await field('name').inputValue(), 'Upper A');
   await click('+ Add exercises');
-  await choice('Pull ups').tap();
+  await choice('Pull-ups').tap();
   await page.keyboard.press('Escape');
   assert.deepEqual(await names(), []);
   assert.equal(await field('name').inputValue(), 'Upper A');
   await click('+ Add exercises');
-  await routineSearch.fill('rows');
-  await choice('Seated rows').tap();
+  await routineSearch.fill('row');
+  await choice('Seated Cable Row').tap();
   await pick('Filter exercises by muscle', 'Chest');
   assert.ok(await page.locator('.routine-chooser [role=status]').isVisible());
   await routineSearch.fill('');
-  await choice('Pec fly').tap();
+  await choice('Pec Deck Fly').tap();
   await pick('Filter exercises by muscle', 'All muscles');
-  await choice('Pull ups').tap();
-  await choice('Lateral raises').tap();
-  await choice('Pull ups').tap();
-  assert.equal(await choice('Lateral raises').locator('.choice-number').innerText(), '3');
+  await choice('Pull-ups').tap();
+  await choice('Lateral Raises').tap();
+  await choice('Pull-ups').tap();
+  assert.equal(await choice('Lateral Raises').locator('.choice-number').innerText(), '3');
   await click('Add selected (3)');
-  assert.deepEqual(await names(), ['Seated rows', 'Pec fly', 'Lateral raises']);
+  assert.deepEqual(await names(), ['Seated Cable Row', 'Pec Deck Fly', 'Lateral Raises']);
   await click('+ Add exercises');
-  assert.equal(await choice('Pec fly').count(), 0);
+  assert.equal(await choice('Pec Deck Fly').count(), 0);
   await click('Close');
-  assert.equal(await librarySearch.inputValue(), 'seated rows');
+  assert.equal(await librarySearch.inputValue(), 'seated cable row');
   const more = (name) => page.getByRole('button', { name: 'Options for ' + name, exact: true });
   assert.equal(await page.locator('.routine-more:visible').count(), 3);
   assert.equal(await page.locator('.routine-order [role=switch]').count(), 0);
-  await more('Seated rows').tap();
+  await more('Seated Cable Row').tap();
   assert.deepEqual(await menu.locator('button').allTextContents(), [
     'Customize exercise',
     'Remove from routine',
   ]);
   await page.touchscreen.tap(2, 2);
   assert.ok(await menu.isHidden());
-  await more('Lateral raises').tap();
-  await option('Superset with Pec fly').tap();
+  await more('Lateral Raises').tap();
+  await option('Superset with Pec Deck Fly').tap();
   const summaries = page.locator('.routine-order .plan-summary:visible');
-  assert.equal(await summaries.innerText(), 'Superset with Pec fly');
-  await more('Pec fly').tap();
+  assert.equal(await summaries.innerText(), 'Superset with Pec Deck Fly');
+  await more('Pec Deck Fly').tap();
   await option('Remove from routine').tap();
   assert.equal(await summaries.count(), 0, 'Removing a partner must not create another pair');
-  await more('Lateral raises').tap();
-  await option('Superset with Seated rows').tap();
-  const grip = page.getByRole('button', { name: 'Reorder Lateral raises' });
+  await more('Lateral Raises').tap();
+  await option('Superset with Seated Cable Row').tap();
+  const grip = page.getByRole('button', { name: 'Reorder Lateral Raises' });
   const handle = await grip.boundingBox();
   const x = handle.x + handle.width / 2;
   const y = handle.y + handle.height / 2;
@@ -509,21 +523,21 @@ async function run(browser) {
     }
   }
   await dragUp('touchCancel');
-  assert.deepEqual(await names(), ['Seated rows', 'Lateral raises']);
-  assert.equal(await summaries.innerText(), 'Superset with Seated rows');
+  assert.deepEqual(await names(), ['Seated Cable Row', 'Lateral Raises']);
+  assert.equal(await summaries.innerText(), 'Superset with Seated Cable Row');
   await dragUp('touchEnd');
-  assert.deepEqual(await names(), ['Lateral raises', 'Seated rows']);
+  assert.deepEqual(await names(), ['Lateral Raises', 'Seated Cable Row']);
   assert.ok(await menu.isHidden());
   assert.equal(await summaries.count(), 0);
   await grip.tap();
   await option('Move down').tap();
-  assert.deepEqual(await names(), ['Seated rows', 'Lateral raises']);
+  assert.deepEqual(await names(), ['Seated Cable Row', 'Lateral Raises']);
   await grip.press('ArrowUp');
-  assert.deepEqual(await names(), ['Lateral raises', 'Seated rows']);
-  await more('Seated rows').press('Enter');
-  assert.ok(await option('Superset with Lateral raises').isVisible());
+  assert.deepEqual(await names(), ['Lateral Raises', 'Seated Cable Row']);
+  await more('Seated Cable Row').press('Enter');
+  assert.ok(await option('Superset with Lateral Raises').isVisible());
   await page.keyboard.press('Escape');
-  assert.ok(await more('Seated rows').evaluate((el) => el === document.activeElement));
+  assert.ok(await more('Seated Cable Row').evaluate((el) => el === document.activeElement));
   await click('Save routine');
   assert.deepEqual((await data()).routines.at(-1).ids, ['e4', 'e1']);
   assert.deepEqual((await data()).routines.at(-1).groups, {});
@@ -553,7 +567,7 @@ async function run(browser) {
   await swipeUp(3);
   await page.waitForFunction((y) => window.scrollY > y, backgroundY);
   await click('+ Goal');
-  await pick('Exercise', 'Seated rows');
+  await pick('Exercise', 'Seated Cable Row');
   await field('kg').fill('7,5');
   await field('reps').fill('9');
   await click('Save goal');
@@ -611,8 +625,8 @@ async function run(browser) {
   await click('Swap');
   assert.equal(await page.locator('.swap-scope [aria-pressed=true]').innerText(), 'Suggested');
   await page.getByLabel('Search exercises').fill('Chest');
-  assert.ok(await page.locator('#editor .list-item').filter({ hasText: 'Pec fly' }).isVisible());
-  await page.getByLabel('Search exercises').fill('Pec fly');
+  assert.ok(await page.locator('#editor .list-item').filter({ hasText: 'Pec Deck Fly' }).isVisible());
+  await page.getByLabel('Search exercises').fill('Pec Deck Fly');
   await page.locator('dialog .list-item:visible').click();
   assert.equal((await data()).active.items[0].id, 'e3');
   assert.equal((await data()).routines.at(-1).ids[0], 'e4');
@@ -726,7 +740,7 @@ async function run(browser) {
   assert.deepEqual(await completionNotes(), []);
   await click('Complete set 3');
   assert.deepEqual(await completionNotes(), [659]);
-  assert.match(await page.locator('.current .card-title').innerText(), /Pec fly/);
+  assert.match(await page.locator('.current .card-title').innerText(), /Pec Deck Fly/);
   await page.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
   assert.equal(await page.locator('.exercise-body').count(), 1);
   await click('+30s');
@@ -763,8 +777,8 @@ async function run(browser) {
   const search = page.getByRole('searchbox', { name: 'Search exercises' });
   const muscle = page
     .locator('dialog .list-item')
-    .filter({ hasText: 'Single arm overhead' })
-    .locator('small');
+    .filter({ hasText: 'Overhead Triceps Extension' })
+    .locator('..').locator('.muscle-heading');
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ ...mobileSize, width });
     assert.equal(
@@ -779,9 +793,9 @@ async function run(browser) {
   await page.setViewportSize(mobileSize);
   await search.fill('no such exercise');
   await page.getByText('No matching exercises.').waitFor();
-  await search.fill('RoWs');
-  await page.getByRole('button', { name: /Seated rows/ }).click();
-  assert.equal(await picker.innerText(), 'Seated rows');
+  await search.fill('RoW');
+  await page.getByRole('button', { name: /Seated Cable Row/ }).click();
+  assert.equal(await picker.innerText(), 'Seated Cable Row');
   assert.doesNotMatch(await page.innerText('#app'), /Failure sets in period|Failure rate/i);
   assert.match(await goalLine.innerText(), /8 \/ 9 reps/);
   await assertFit();
@@ -805,7 +819,7 @@ async function run(browser) {
   assert.deepEqual(await completionNotes(), [659, 523, 784]);
   const personalRecords = page.locator('.summary-records');
   assert.equal(await personalRecords.locator('h2').innerText(), '3 personal records');
-  assert.equal(await personalRecords.locator('details[open] summary').innerText(), 'Seated rows');
+  assert.equal(await personalRecords.locator('details[open] summary').innerText(), 'Seated Cable Row');
   assert.equal(await personalRecords.locator('.best-row:visible').count(), 3);
   if (process.env.SHOTS)
     await page.screenshot({ path: path.join(process.env.SHOTS, 'summary.png'), fullPage: true });
@@ -817,7 +831,7 @@ async function run(browser) {
   await click('View all records');
   await page.getByText('All-time personal bests').waitFor();
   await click('Show recent');
-  const bests = page.locator('.personal-bests details').filter({ hasText: 'Seated rows' });
+  const bests = page.locator('.personal-bests details').filter({ hasText: 'Seated Cable Row' });
   await bests.locator('summary .record-badge').waitFor();
   await bests.locator('summary').click();
   assert.equal(await bests.locator('time').count(), 4);
@@ -836,11 +850,11 @@ async function run(browser) {
   await pick('Metric', 'Total reps');
   await picker.click();
   await search.fill('back');
-  await page.getByRole('button', { name: /Pull ups/ }).click();
+  await page.getByRole('button', { name: /Pull-ups/ }).click();
   assert.equal(await trigger('Period').innerText(), 'All time');
   assert.equal(await trigger('Metric').innerText(), 'Total reps');
   await picker.click();
-  await page.getByRole('button', { name: /Seated rows/ }).click();
+  await page.getByRole('button', { name: /Seated Cable Row/ }).click();
   assert.equal(await page.innerText('.chart-value'), '17 reps');
   await assertFit();
   await click('Settings');
@@ -990,11 +1004,11 @@ async function run(browser) {
   assert.equal((await data()).workouts.length, 2);
   await click('Settings');
   await library.click();
-  await page.getByLabel('Search library').fill('seated rows');
+  await page.getByLabel('Search library').fill('seated cable row');
   await page.locator('.choices button:visible').click();
   await click('Delete exercise');
   await respond('Cancel');
-  assert.equal(await field('name').inputValue(), 'Seated rows');
+  assert.equal(await field('name').inputValue(), 'Seated Cable Row');
   await click('Delete exercise');
   await respond('Delete exercise');
   assert.deepEqual((await data()).routines.at(-1).ids, ['e4']);
@@ -1009,7 +1023,7 @@ async function run(browser) {
   await date.fill('2024-02-29');
   await page.getByLabel('Duration (minutes)').fill('45');
   await click('+ Add exercise');
-  await page.getByLabel('Search exercises').fill('Pec fly');
+  await page.getByLabel('Search exercises').fill('Pec Deck Fly');
   await page.locator('dialog .list-item:visible').click();
   await page.getByLabel('Set 1 weight').fill('20');
   await click('Complete set 1');
@@ -1046,6 +1060,8 @@ async function run(browser) {
   await page.waitForFunction(() => document.querySelector('[type=file]').files.length === 0);
   assert.deepEqual(await data(), backup);
   const linkedBackup = structuredClone(legacy);
+  delete linkedBackup.libraryVersion;
+  linkedBackup.exercises.splice(21);
   linkedBackup.exercises.at(-1).profileOf = 'e7';
   await page.locator('[type=file]').setInputFiles({
     name: 'legacy.json',
@@ -1072,7 +1088,7 @@ async function run(browser) {
   assert.match(await page.innerText('.current'), /Seat 4/);
   await click('Swap');
   assert.equal(await page.locator('.swap-scope [aria-pressed=true]').innerText(), 'Lower body');
-  assert.ok(await page.locator('.swap-results .muscle-match').filter({ hasText: 'Squat' }).isVisible());
+  assert.ok(await page.locator('.swap-results .muscle-match[data-id=e16]').isVisible());
   assert.doesNotMatch(await page.innerText('.swap-results'), /Pull ups/);
   await click('Close');
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '40');

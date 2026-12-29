@@ -113,7 +113,15 @@ function showPickerChoices(trigger, choices, choose) {
   pickerTrigger = trigger;
   trigger.setAttribute('aria-expanded', 'true');
   pickerDialog.setAttribute('aria-label', trigger.dataset.title || trigger.getAttribute('aria-label'));
+  let group;
   for (const option of choices) {
+    if (option.parentElement?.tagName === 'OPTGROUP' && group !== option.parentElement) {
+      group = option.parentElement;
+      const heading = document.createElement('h3');
+      heading.className = 'muscle-heading';
+      heading.textContent = group.label;
+      pickerList.append(heading);
+    }
     const row = document.createElement('button');
     row.type = 'button';
     row.textContent = option.label;

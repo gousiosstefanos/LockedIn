@@ -43,7 +43,10 @@ const assert = require('node:assert/strict');
       await p.goto(site);
       // Simulate an existing account signing in on a device with no cached data.
       row = {
-        data: { ...(await ev(() => initial())), routines: require('./legacy-routines.json') },
+        data: {
+          version: 1, exercises: require('./legacy-exercises.cjs'), routines: require('./legacy-routines.json'),
+          workouts: [], body: [], active: null, timer: null,
+        },
         updated_at: '2025-01-01T00:00:00Z',
       };
       await p.fill('[name=email]', 'demo@example.org');
@@ -65,6 +68,8 @@ const assert = require('node:assert/strict');
     };
     await p.route(site + '**', serve);
     await login();
+    assert.deepEqual(await ev(() => db.exercises.slice(0, 20)), require('./legacy-exercises.cjs'));
+    assert.equal(await ev(() => db.exercises.length), 44);
     assert.deepEqual(await ev(() => db.routines), require('./legacy-routines.json'));
     assert.ok(requests.every(([method]) => method === 'GET'));
 
@@ -77,8 +82,19 @@ const assert = require('node:assert/strict');
       await p.waitForSelector('#notice', { state: 'hidden' });
     };
     const field = (name) => p.locator('#editor [name="' + name + '"]').first();
+    // Both cached copies predate the new library. A real remote edit still wins.
+    await p.evaluate((oldLog) => {
+      const metaKey = 'lockedin-cloud-v1:https://test.supabase.co:meta';
+      const meta = JSON.parse(localStorage.getItem(metaKey));
+      localStorage.setItem('lockedin-v1', JSON.stringify(oldLog));
+      localStorage.setItem(metaKey, JSON.stringify({ ...meta, base: oldLog }));
+    }, row.data);
+    row.data.weekTarget = 3;
+    row.updated_at = '2025-01-02T00:00:00Z';
     await p.reload();
     await sync();
+    assert.deepEqual(await ev(() => [db.exercises.length, db.weekTarget]), [44, 3]);
+    assert.ok(requests.every(([method]) => method === 'GET'));
     assert.ok(await p.locator('#home-date').isVisible());
     const weeklyTarget = p.getByRole('button', { name: /Edit weekly targets/ });
     assert.equal(await weeklyTarget.innerText(), '0 / 3 workouts');
@@ -160,7 +176,7 @@ const assert = require('node:assert/strict');
     const choices = p.locator('.routine-chooser .list-item');
     assert.equal(await choices.filter({ hasText: 'Machine leg press' }).count(), 0);
     await choices.filter({ hasText: 'Hammer curls' }).tap();
-    await choices.filter({ hasText: 'Shoulder press' }).tap();
+    await choices.filter({ hasText: /^\s*Shoulder press/ }).tap();
     await click('Add selected (2)');
     assert.deepEqual((await p.locator('.routine-name').allTextContents()).slice(-2), [
       'Hammer curls',
@@ -192,18 +208,23 @@ const assert = require('node:assert/strict');
     const swapNames = () => swapResults.locator('button span').allTextContents();
     assert.match(await p.innerText('#editor-title'), /Swap Pull ups/);
     assert.equal(await swapFilter.innerText(), 'Upper body');
-    assert.equal(await swapResults.locator('.muscle-match span').innerText(), 'Lat pulldown');
-    assert.equal((await swapNames())[0], 'Lat pulldown');
+    const alternatives = ['Barbell Row', 'Chest-Supported Row', 'Deadlift', 'Dumbbell Row', 'Lat pulldown'];
+    assert.deepEqual(await swapResults.locator('.muscle-match span').allTextContents(), alternatives);
+    assert.deepEqual((await swapNames()).slice(0, alternatives.length), alternatives);
     assert.ok(!(await swapNames()).includes('Squat'));
     const swapSearch = p.getByLabel('Search exercises', { exact: true });
     await swapSearch.fill('quads');
     assert.ok(await swapResults.getByRole('status').isVisible());
     await click('All exercises');
-    assert.deepEqual(await swapNames(), ['Leg extensions', 'Machine leg press', 'Squat']);
+    assert.deepEqual(await swapNames(), ['Bulgarian Split Squat', 'Hack Squat', 'Leg extensions', 'Machine leg press', 'Squat']);
     await swapSearch.fill('');
     const allNames = await swapNames();
-    assert.deepEqual(allNames, [...allNames].sort());
-    assert.equal(allNames.length, 13);
+    const groups = await swapResults.locator('.exercise-group').evaluateAll((sections) =>
+      sections.map((section) => [...section.querySelectorAll('button span')].map((span) => span.textContent))
+    );
+    for (const group of groups)
+      assert.deepEqual(group, [...group].sort((a, b) => a.localeCompare(b, 'en')));
+    assert.equal(allNames.length, 37);
     assert.ok(!allNames.includes('Pull ups') && !allNames.includes('Seated rows'));
     await p.setViewportSize({ width: 320, height: 600 });
     assert.ok(await swapResults.evaluate((el) => el.scrollWidth <= el.clientWidth));
@@ -301,7 +322,7 @@ const assert = require('node:assert/strict');
     await click('+ Empty workout');
     await click('+ Add exercise');
     await click('+ Create exercise');
-    await field('name').fill('Plank');
+    await field('name').fill('Side plank');
     await pick('Primary muscle', 'Core');
     await pick('Load type', 'Timed exercise');
     await field('sets').fill('1');
@@ -346,7 +367,7 @@ const assert = require('node:assert/strict');
     assert.ok(!(await metricOptions.allTextContents()).includes('Working sets'));
     await p.touchscreen.tap(2, 2);
     await p.click('#progress-choice');
-    await p.getByRole('button', { name: /Plank/ }).click();
+    await p.getByRole('button', { name: /Side plank/ }).click();
     assert.equal(await p.innerText('.chart-value'), '42 s');
     await trigger('Metric').tap();
     assert.deepEqual(await metricOptions.allTextContents(), ['Longest set', 'Total time']);
@@ -492,7 +513,7 @@ const assert = require('node:assert/strict');
     await p.touchscreen.tap(2, 2);
     assert.ok(await copies.isHidden());
     await p.click('#settings-library summary');
-    await p.locator('#settings-library .list-item').first().click();
+    await p.locator('#settings-library .list-item').filter({ hasText: /^Pull ups$/ }).click();
     assert.doesNotMatch(await p.innerText('#editor'), /Equipment profile/i);
     assert.equal(await field('machine').inputValue(), 'Rack 3');
     await click('Close');
@@ -756,7 +777,7 @@ const assert = require('node:assert/strict');
     const prGroups = p.locator('.summary-records details');
     assert.equal(await p.innerText('.summary-records h2'), '3 personal records');
     assert.deepEqual(await prGroups.locator('summary strong').allTextContents(), [
-      'Pull ups', 'Incline machine bench press',
+      'Pull-ups', 'Incline Machine Press',
     ]);
     assert.deepEqual(await prGroups.locator('.record-badge').allTextContents(), ['1 PR', '2 PRs']);
     assert.equal(await prGroups.locator('.best-row:visible').count(), 0);
@@ -769,6 +790,7 @@ const assert = require('node:assert/strict');
     // A suggested rep increase should still target working set 2 after inserting a warm-up.
     await ev(() => {
       db = initial();
+      Object.assign(ex('e0'), { sets: 2, max: 6 });
       db.routines.push({ id: 'upper', name: 'Upper body', ids: ['e0', 'e1'] });
       db.workouts.push({
         id: uid(),

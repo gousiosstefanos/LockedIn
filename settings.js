@@ -71,12 +71,8 @@ function settings() {
         <summary>${navIcon(0)}Exercise library<small>${library.length}</small></summary>
         <button class="full" onclick="exerciseEditor()">+ Exercise</button>
         ${libraryFilters(library, 'library', libraryQuery, libraryGroup)}
-        <div class="choices">${joinHTML(db.exercises, (e, i) =>
-          e.deleted
-            ? ''
-            : `
-          <button class="list-item" value="${i}" onclick="exerciseEditor(${i})">
-            ${esc(e.name)}<small>${esc(e.muscle)}</small></button>`
+        <div class="choices">${exerciseChoices(library, (e, i) =>
+          `<button class="list-item" value="${i}" onclick="exerciseEditor(${db.exercises.indexOf(e)})">${esc(e.name)}</button>`
         )}
           <p hidden class="muted" role="status">No matching exercises.</p></div>
       </details>
@@ -124,7 +120,7 @@ function settings() {
       </details>
     </section>`;
   restPush.status();
-  setupLibraryFilters(app.querySelector('#settings-library'), db.exercises, true);
+  setupLibraryFilters(app.querySelector('#settings-library'), library, true);
   for (const summary of app.querySelectorAll('.settings-group summary')) {
     summary.onclick = () => {
       const details = summary.parentElement;
@@ -139,6 +135,36 @@ function setWorkoutSounds(enabled) {
 function setAlerts(enabled) {
   localStorage.setItem('lockedin-alerts', enabled ? 'on' : 'off');
   if (enabled) prepareSound();
+}
+const muscleOrder = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Hamstrings', 'Glutes', 'Hip adductors', 'Calves', 'Abs'];
+const exerciseSort = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+function exerciseGroups(items, preferred = '') {
+  const groups = new Map();
+  items.forEach((exercise, index) => {
+    const muscle = exercise.muscle.trim() || 'Other';
+    if (!groups.has(muscle)) groups.set(muscle, []);
+    groups.get(muscle).push({ exercise, index });
+  });
+  for (const entries of groups.values()) {
+    entries.sort((a, b) => exerciseSort.compare(a.exercise.name, b.exercise.name));
+  }
+  function rank(muscle) {
+    if (muscle.toLowerCase() === preferred) return -1;
+    const index = muscleOrder.indexOf(muscle);
+    return index === -1 ? muscleOrder.length : index;
+  }
+  return [...groups].sort(([a], [b]) => rank(a) - rank(b) || exerciseSort.compare(a, b));
+}
+function exerciseChoices(items, renderChoice, preferred) {
+  return joinHTML(exerciseGroups(items, preferred), ([muscle, entries]) =>
+    `<div class="exercise-group" role="group" aria-label="${esc(muscle)}">
+      <h3 class="muscle-heading">${esc(muscle)}</h3>
+      ${joinHTML(entries, ({ exercise, index }) => renderChoice(exercise, index))}
+    </div>`
+  );
+}
+function exerciseSearch(text) {
+  return text.toLowerCase().replace(/[\s_-]+/g, '');
 }
 function libraryFilters(items, id, query = '', group = 'all') {
   const muscles = new Set(items.map((e) => e.muscle.trim()).filter(Boolean));
@@ -161,7 +187,7 @@ function setupLibraryFilters(container, items, remember = false) {
   const search = container.querySelector('input[type=search]');
   const select = container.querySelector('.library-filters select');
   function filter() {
-    const query = search.value.trim().toLowerCase();
+    const query = exerciseSearch(search.value);
     const group = select.value;
     if (remember) {
       libraryQuery = search.value;
@@ -170,7 +196,7 @@ function setupLibraryFilters(container, items, remember = false) {
     filterChoices(container, (button) => {
       const e = items[button.value];
       return (
-        e.name.toLowerCase().includes(query) &&
+        exerciseSearch(e.name).includes(query) &&
         (group.startsWith('muscle:') ? group === 'muscle:' + e.muscle.trim() : allowed(e, group))
       );
     });
@@ -179,8 +205,10 @@ function setupLibraryFilters(container, items, remember = false) {
   filter();
 }
 function filterList(input) {
-  const query = input.value.trim().toLowerCase();
-  filterChoices(input.parentElement, (button) => button.textContent.toLowerCase().includes(query));
+  const query = exerciseSearch(input.value);
+  filterChoices(input.parentElement, (button) =>
+    exerciseSearch(button.textContent + ' ' + button.parentElement.getAttribute('aria-label')).includes(query)
+  );
 }
 function filterChoices(container, matchesFilter) {
   const list = container.querySelector('.choices');
@@ -189,7 +217,11 @@ function filterChoices(container, matchesFilter) {
     button.hidden = !matchesFilter(button);
     if (!button.hidden) matches++;
   }
+  for (const group of list.querySelectorAll('.exercise-group')) {
+    group.hidden = !group.querySelector('.list-item:not([hidden])');
+  }
   list.querySelector('p').hidden = matches > 0;
+  list.scrollTop = 0;
 }
 
 function routineEditor(i = -1) {
@@ -237,11 +269,11 @@ function chooseRoutineExercises(list, routineId) {
     `<div class="routine-chooser">
     ${libraryFilters(available, 'exercises')}
     <button class="plain accent create-exercise">+ Create exercise</button>
-    <div class="choices">${joinHTML(
+    <div class="choices">${exerciseChoices(
       available,
       (e, i) => `
       <button class="list-item" value="${i}" aria-pressed="false">
-        <span>${esc(e.name)}<small>${esc(e.muscle)}</small></span><span class="choice-number" aria-hidden="true"></span>
+        <span>${esc(e.name)}</span><span class="choice-number" aria-hidden="true"></span>
       </button>`
     )}
       <p hidden class="muted" role="status">No matching exercises.</p>
@@ -323,7 +355,7 @@ async function deleteRoutine(i) {
 
 function muscleOptions(current) {
   const groups = new Set([
-    ...seed.map(([, muscle]) => muscle),
+    ...seed.map((e) => e.muscle),
     'Core',
     'Forearms',
     'Hip abductors',
