@@ -340,6 +340,10 @@ async function run(browser) {
   const timerValue = timerSummary.locator('small');
   assert.equal(await timerValue.innerText(), '2:00');
   assert.ok(await defaultRest.isHidden());
+  assert.deepEqual(
+    await page.locator('[aria-labelledby="general-title"] > details').evaluateAll((rows) => rows.map((row) => row.id)),
+    ['settings-account', 'settings-notifications', 'settings-backups']
+  );
   assert.equal(await page.locator('.settings-group details[open]').count(), 0);
   assert.equal(await page.getByRole('switch').count(), 2);
   for (const width of [320, 375, 430]) {

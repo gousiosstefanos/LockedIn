@@ -100,14 +100,6 @@ function settings() {
     </section>
     <h2 class="settings-title" id="general-title">General</h2>
     <section class="settings-group" aria-labelledby="general-title">
-      <details id="settings-notifications" ${keepOpen('settings-notifications')}>
-        <summary>${settingsIcon('notifications')}Notifications</summary>
-        <div id="rest-push">
-          <label class="setting-switch">Rest timer notifications<input role="switch" type="checkbox" aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"></label>
-          <small id="push-hint" role="status"></small>
-        </div>
-        ${restPush.workoutSwitch()}
-      </details>
       ${
         window.lockedInCloud
           ? `<details id="settings-account" ${keepOpen('settings-account')}>
@@ -116,6 +108,14 @@ function settings() {
         </details>`
           : ''
       }
+      <details id="settings-notifications" ${keepOpen('settings-notifications')}>
+        <summary>${settingsIcon('notifications')}Notifications</summary>
+        <div id="rest-push">
+          <label class="setting-switch">Rest timer notifications<input role="switch" type="checkbox" aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"></label>
+          <small id="push-hint" role="status"></small>
+        </div>
+        ${restPush.workoutSwitch()}
+      </details>
       <details id="settings-backups" ${keepOpen('settings-backups')}>
         <summary>${settingsIcon('backups')}Data and backups</summary>
         <p class="muted">Data is stored on this device and synchronised when signed in and online. Export backups regularly.</p>
