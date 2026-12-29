@@ -774,7 +774,7 @@ async function run(browser) {
   assert.equal(nextRest.end - nextRest.started, 5000);
   await click('Set 3 options');
   await click('Remove set');
-  await click('Undo');
+  await click('Undo removed set');
   await click('Set 3 options');
   await tag('Drop set');
   await click('Apply');
