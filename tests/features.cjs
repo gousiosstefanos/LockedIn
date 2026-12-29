@@ -313,6 +313,9 @@ const assert = require('node:assert/strict');
     await completedWeight.blur();
     assert.equal(await completedWeight.inputValue(), '50');
     assert.match(await p.innerText('#toast'), /Invalid entry/);
+    // Wait for the app's focus handler to finish positioning the caret before clearing.
+    await completedWeight.focus();
+    await completedWeight.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
     await completedWeight.fill('');
     await completedWeight.pressSequentially('52,5');
     await click('Save edited workout');
@@ -958,7 +961,4 @@ const assert = require('node:assert/strict');
   } finally {
     await b.close();
   }
-})().catch((e) => {
-  console.error(e);
-  process.exitCode = 1;
-});
+})().catch(require('./mobile-failure.cjs'));

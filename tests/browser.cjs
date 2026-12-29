@@ -1480,7 +1480,4 @@ async function run(browser) {
   } finally {
     await browser.close();
   }
-})().catch((err) => {
-  console.error(err);
-  process.exitCode = 1;
-});
+})().catch(require('./mobile-failure.cjs'));
