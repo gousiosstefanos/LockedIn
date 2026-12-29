@@ -34,7 +34,7 @@ document.addEventListener('focusin', ({ target }) => {
 });
 
 let tab = 'Workout',
-  selected = 'e0',
+  selected = null,
   period = '365',
   metric = 'strength',
   month = day().slice(0, 7);

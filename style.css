@@ -1259,6 +1259,23 @@ section.session-list {
 }
 .summary .metric {
   font-size: 32px;
+  text-wrap: balance;
+}
+.summary .volume-hint {
+  color: var(--muted);
+  margin: 8px auto 0;
+  max-width: 34ch;
+  font-size: 13px;
+}
+.save-as-routine {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  color: var(--lime);
+  border-color: #505d3d;
+  background: #272e21;
+  font-size: 14px;
 }
 .badges {
   justify-content: center;

@@ -363,6 +363,7 @@ const assert = require('node:assert/strict');
     assert.equal(await ev(() => db.weekTarget), 4);
     await click('Exercise');
     const metricOptions = menu.locator('.picker-list button');
+    assert.equal(await p.innerText('#progress-choice'), 'Side plank');
     await trigger('Metric').tap();
     assert.ok(!(await metricOptions.allTextContents()).includes('Working sets'));
     await p.touchscreen.tap(2, 2);
@@ -856,6 +857,51 @@ const assert = require('node:assert/strict');
     assert.ok(await ev(() => !!db.timer));
     await p.locator('.exercise-body[inert]').waitFor({ state: 'detached' });
     assert.equal(await p.locator('.completing').count(), 0);
+    // Saving a workout creates an independent, editable draft using only completed sets.
+    const original = await ev(() => {
+      db = initial();
+      db.workouts = [{
+        id: 'source', name: 'Mixed', date: day(), started: Date.now(), duration: 720,
+        items: [
+          { id: 'e0', group: 'pair', sets: [6, 6].map((reps) => ({ kg: 0, reps, done: true })) },
+          { id: 'e43', sets: [30, 45].map((seconds) => ({ kg: 0, reps: '', seconds, done: true })) },
+          { id: 'e1', group: 'pair',
+            plan: { sets: 4, min: 8, max: 12, rest: 90, customRest: true, increment: 1.25 },
+            sets: [
+              { kg: 10, reps: 6, done: true, warmup: true },
+              { kg: 50, reps: 9, done: true, tag: 'failure', rir: 0 },
+              { kg: 35, reps: 7, done: true, tag: 'drop' },
+            ] },
+        ],
+      }];
+      openSummary('source');
+      return db.workouts;
+    });
+    await p.setViewportSize({ width: 320, height: 640 });
+    assert.equal(await p.innerText('.summary .metric'), '28 reps · 75 s');
+    await fit();
+    await click('Save as routine');
+    assert.deepEqual(await p.locator('.routine-name').allTextContents(), ['Pull-ups', 'Plank', 'Seated Cable Row']);
+    await click('Close');
+    assert.equal(await ev(() => db.routines.length), 0);
+    await click('Save as routine');
+    await field('name').fill('My circuit');
+    await click('Save routine');
+    const template = await ev(() => db.routines[0]);
+    assert.equal(template.name, 'My circuit');
+    assert.deepEqual(template.ids, ['e0', 'e43', 'e1']);
+    assert.ok(template.groups.e0 && template.groups.e0 === template.groups.e1);
+    assert.equal(template.groups.e43, undefined);
+    assert.deepEqual(template.plans.e1.types, ['warmup', 'failure', 'drop']);
+    assert.deepEqual([template.plans.e1.min, template.plans.e1.max, template.plans.e1.rest], [8, 12, 90]);
+    assert.deepEqual([template.plans.e43.min, template.plans.e43.max], [30, 45]);
+    assert.equal(template.plans.e1.sets, 3);
+    assert.deepEqual(await ev(() => db.workouts), original);
+    assert.ok(await ev(() => validBackup(db)));
+    await click('Workout');
+    await click('Start workout');
+    assert.deepEqual(await ev(() => db.active.items.map((item) => item.sets.length)), [2, 2, 3]);
+    assert.ok(await ev(() => db.active.items.every((item) => item.sets.every((set) => !set.done))));
     assert.deepEqual(errors, []);
     console.log(
       'Routine plans, supersets, undo, timers, machine settings, recovery, reporting and history passed.'

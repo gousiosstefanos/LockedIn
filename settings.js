@@ -229,12 +229,13 @@ function filterChoices(container, matchesFilter) {
   list.scrollTop = 0;
 }
 
-function routineEditor(i = -1) {
-  const r = db.routines[i] || { name: '', ids: [] };
+function routineEditor(i = -1, draft = null, note = '') {
+  const r = draft || db.routines[i] || { name: '', ids: [] };
   openEditor(
-    i === -1 ? 'Create routine' : 'Edit routine',
-    `<form novalidate onsubmit="saveRoutine(event,${i})">
+    draft ? 'Save as routine' : i === -1 ? 'Create routine' : 'Edit routine',
+    `<form novalidate onsubmit="saveRoutine(event,${i})" ${draft ? 'data-from-workout' : ''}>
     <label>Name<input name="name" required maxlength="80" placeholder="Upper A" value="${esc(r.name)}"></label>
+    ${note ? `<p class="notice">${esc(note)}</p>` : ''}
     <p class="muted routine-hint">Drag the handles to reorder. Tap ⋯ for options.</p>
     <div class="routine-list"></div>
     <button class="full routine-add" type="button">+ Add exercises</button>
@@ -339,6 +340,13 @@ function saveRoutine(event, i) {
   else Object.assign(db.routines[i], { name, ids, ...config });
   dialog.close();
   save();
+  if (event.target.hasAttribute('data-from-workout')) {
+    const button = app.querySelector('.save-as-routine');
+    button.textContent = 'Routine saved';
+    button.disabled = true;
+    notify('Routine saved to Workout');
+    return;
+  }
   render();
 }
 async function deleteRoutine(i) {

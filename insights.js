@@ -122,7 +122,7 @@ function coach(all) {
  </section>`;
 }
 function showExercise(id) {
-  selected = id;
+  rememberProgressExercise(id);
   statsPage = 'Exercise';
   changeTab('Statistics');
 }

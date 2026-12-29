@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'training.js'), 'utf8');
 const model = vm.runInNewContext(
   source +
-    '\n({rows,volumeTotals,volumeLabel,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,goalProgress,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
+    '\n({rows,volumeTotals,volumeLabel,workoutHeadline,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,goalProgress,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
   {
     db: {
       body: [
@@ -49,6 +49,23 @@ test('unweighted sets keep zero added kg and reps when bodyweight is missing', (
   assert.equal(bests.reps.value, 8);
   assert.equal(bests.volume, undefined);
   assert.equal(bests.strength, undefined);
+});
+
+test('workout headlines count working reps when bodyweight is unknown and keep volume accurate', () => {
+  const headline = (w) => model.workoutHeadline(w, model.volumeTotals([w])).value;
+  const w = { ...workout(1, [set(0, 3, true), set(0, 6), set(0, 6)], 'pullup'), date: '2025-01-01' };
+  assert.equal(headline(w), '12 reps');
+  assert.equal(headline({ ...w, date: '2026-01-02' }), '960 kg');
+  w.items.push({ id: 'row', sets: [set(10, 4)] });
+  assert.equal(headline(w), '16 reps');
+  assert.equal(model.volumeTotals([w]).kg, 40);
+  assert.ok(model.volumeTotals([w]).incomplete);
+  const plank = { id: 'plank', sets: [{ seconds: 45, kg: 0, reps: '', done: true }] };
+  w.items.push(plank);
+  assert.equal(headline(w), '16 reps · 45 s');
+  assert.equal(headline({ items: [plank] }), '45 s');
+  assert.equal(headline(workout(1, [set(5, 6, true)])), '1 warm-up set');
+  assert.equal(headline(workout(1, [set(60, 8)])), '480 kg');
 });
 
 test('legacy sets count, warm-ups and incomplete sets stay out of working data', () => {

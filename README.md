@@ -89,6 +89,10 @@ On the **Workout** tab, tap **Preview** to check exercise order, muscles, rest t
 
 ## During a workout
 
+After you finish, the headline shows training volume when it can be calculated. If bodyweight is missing, it highlights working reps and any timed work. Warm-ups are excluded from working totals.
+
+Tap **Save as routine** on the completion screen or open a past workout’s **Summary** in History. Review the name, order, sets and supersets, then tap **Save routine**. This creates a separate routine. It keeps saved targets and otherwise uses the range of reps or seconds logged across working sets. Deleted exercises are skipped and each exercise can have up to 30 sets.
+
 - **Logs** compares working sets across the last three sessions, with the newest highlighted. Totals show reps or seconds. Personal bests use all previous sessions. For bodyweight exercises, BW means no added weight. Use **Notes** for exercise notes. The **Undo** arrow beside the workout name turns lime when available and restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
 - Tap **Details** beside the workout name to change the session name or date. Save to apply both changes, or tap outside to cancel.
 - Tap a set number and choose its type, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range and your configured increment.
@@ -103,6 +107,8 @@ On the **Workout** tab, tap **Preview** to check exercise order, muscles, rest t
 - In **History**, switch to **Year** and choose an activity year. The activity calendar shows a yearly heatmap, total workouts, average workouts per week and the busiest month or months with workout counts. The average runs from the first workout of the selected year through today or December 31 for past years. The first seven days count as one week.
 
 ## Reports and insights
+
+**Statistics → Exercise** starts with the last exercise with working sets in your most recent completed workout. When you select a specific exercise, LockedIn remembers your choice on this device for your account.
 
 - Open **Statistics → Overview → Targets** to set a weekly frequency and optional muscle targets. The default frequency is three workouts. Choose up to three secondary muscles per exercise in Settings. Enable **Include secondary muscle estimates** in **Sets by muscle** to count each working set as one set for the primary muscle and half a set for each secondary muscle. This applies to past workouts too, regardless of earlier percentages. Month-to-date volume is scaled to seven days.
 - LockedIn Coach computes suggestions locally from your latest training. It has no external AI service. Average workout duration excludes zero-minute sessions.

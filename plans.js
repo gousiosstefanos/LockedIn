@@ -44,6 +44,41 @@ function routinePreview(i) {
     </div>`
   );
 }
+function routineFromWorkout(id) {
+  const workout = db.workouts.find((w) => w.id === id);
+  const items = workout.items.filter((item) => !ex(item.id).deleted);
+  const base = workout.name.trim() || 'Custom workout';
+  const names = new Set(db.routines.map((r) => r.name.toLowerCase()));
+  let name = base.slice(0, 80);
+  for (let n = 2; names.has(name.toLowerCase()); n++) {
+    const suffix = ' (' + n + ')';
+    name = base.slice(0, 80 - suffix.length) + suffix;
+  }
+  const draft = { name, ids: [], plans: {}, groups: {} };
+  const notes = [];
+  if (items.length < workout.items.length) notes.push('Deleted exercises were left out.');
+  if (items.some((item) => item.sets.length > 30))
+    notes.push('Routines keep the first 30 sets of each exercise.');
+  for (const item of items) {
+    const e = currentExercise(item);
+    const sets = item.sets.slice(0, 30);
+    const targets = sets.filter(working).map((s) => +(s.seconds ?? s.reps));
+    const useLoggedRange = !item.plan && targets.length > 0;
+    draft.ids.push(item.id);
+    draft.plans[item.id] = {
+      sets: sets.length,
+      min: useLoggedRange ? Math.min(...targets) : e.min,
+      max: useLoggedRange ? Math.max(...targets) : e.max,
+      rest: e.rest,
+      customRest: !!e.customRest,
+      increment: e.increment,
+      types: sets.map(setType),
+    };
+    if (item.group) draft.groups[item.id] = item.group;
+  }
+  routineEditor(-1, draft, notes.join(' '));
+}
+
 // Routine edits stay with their rows until the user saves the whole routine.
 const routineDrafts = new WeakMap();
 function appendRoutineExercise(list, exercise, plan) {
@@ -168,17 +203,25 @@ function setupRoutineDrag(list) {
 }
 
 function updateSupersetOptions(groups) {
-  let partner = null;
+  let previous = null;
+  const groupTails = new Map();
+  const seen = new Set();
   for (const row of dialog.querySelectorAll('.routine-order')) {
     const draft = routineDrafts.get(row);
-    // Reordering must never silently pair an exercise with a different partner.
-    if (draft.partner !== partner) draft.paired = false;
-    if (partner && groups) {
-      draft.paired = !!groups[partner.id] && groups[partner.id] === groups[draft.exercise.id];
+    if (groups) {
+      // Exercises can have moved apart while logging the workout.
+      const group = groups[draft.exercise.id];
+      draft.paired = !!group && groupTails.has(group);
+      draft.partner = draft.paired ? groupTails.get(group) : previous;
+      if (group) groupTails.set(group, draft.exercise);
+    } else if (!draft.paired || draft.previous !== previous || !seen.has(draft.partner)) {
+      draft.paired = false;
+      draft.partner = previous;
     }
-    draft.partner = partner;
+    draft.previous = previous;
+    seen.add(draft.exercise);
     updatePlanSummary(row);
-    partner = draft.exercise;
+    previous = draft.exercise;
   }
 }
 function updatePlanSummary(row) {

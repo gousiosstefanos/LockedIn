@@ -58,6 +58,21 @@ function volumeLabel(total) {
   const time = fmt(total.seconds) + ' s';
   return total.kg || total.incomplete ? load + ' · ' + time : time;
 }
+// A missing measurement affects volume, but the work itself is still known.
+function workoutHeadline(workout, total) {
+  if (!total.incomplete && total.kg > 0)
+    return { value: volumeLabel(total), label: 'Training volume' };
+  const sets = workout.items.flatMap((item) => item.sets);
+  const reps = totalReps(sets.filter((s) => working(s) && s.seconds == null));
+  const time = total.seconds ? fmt(total.seconds) + ' s' : '';
+  if (reps) {
+    const value = fmt(reps) + (reps === 1 ? ' rep' : ' reps');
+    return { value: time ? value + ' · ' + time : value, label: time ? 'Reps and time' : 'Total reps' };
+  }
+  if (time) return { value: time, label: 'Total time' };
+  const n = sets.filter((s) => valid(s) && s.warmup).length;
+  return { value: n + (n === 1 ? ' warm-up set' : ' warm-up sets'), label: 'Warm-up complete' };
+}
 function sessionStrength(sets, e, date) {
   const base = bodyLoad(e, date);
   if (!Number.isFinite(base) || e.kind === 'timed') return NaN;

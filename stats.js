@@ -69,6 +69,7 @@ function summary() {
         w.items.every((item) => rows(x, item.id).length === item.sets.filter(working).length)
     );
   const total = volumeTotals([w]),
+    headline = workoutHeadline(w, total),
     last = prior && volumeTotals([prior]);
   const comparisons = w.items
     .filter((x) => x.sets.some(working))
@@ -87,16 +88,26 @@ function summary() {
     ({ e, sets }) => goalMet(e.goal, sets) && !past.some((x) => goalMet(e.goal, rows(x, e.id)))
   );
   const statuses = ['Improved', 'Maintained', 'Decreased', 'Changed', 'New'];
+  const duration = w.duration < 60 ? '&lt;1' : Math.round(w.duration / 60);
+  const details = [
+    friendlyDate(w.date),
+    w.duration && duration + ' min',
+    count(w) && setCount(count(w), true),
+  ].filter(Boolean);
+  const label = total.incomplete && comparisons.length === 1 ? comparisons[0].e.name : headline.label;
   app.innerHTML = `<section class="summary">
     <strong class="eyebrow">Workout complete</strong><h1>${esc(w.name)}</h1>
-    <p>${friendlyDate(w.date)} · ${Math.round(w.duration / 60)} min · ${setCount(count(w), true)}</p>
-    <div class="metric">${volumeLabel(total)}</div><small>Training volume</small>
-    ${total.incomplete ? volumeNotice : ''}
+    <p>${details.join(' · ')}</p>
+    <div class="metric">${headline.value}</div><small>${esc(label)}</small>
+    ${total.incomplete ? `<p class="volume-hint">${total.kg ? fmt(total.kg) + ' kg counted. ' : ''}Log bodyweight in Statistics → Body for full volume.</p>` : ''}
     ${last && !last.incomplete && !total.incomplete && last.kg > 0 ? `<p>${percentage(total.kg, last.kg)} vs matching session · ${friendlyDate(prior.date)}</p>` : ''}
     <div class="badges">${joinHTML(statuses, (status) => {
       const n = comparisons.filter((x) => x.status === status).length;
       return n ? `<span>${n} ${status.toLowerCase()}</span>` : '';
-    })}</div></section>
+    })}</div>
+    ${w.items.some((item) => !ex(item.id).deleted) ? `<button class="save-as-routine" aria-haspopup="dialog" onclick="routineFromWorkout('${w.id}')">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Save as routine</button>` : ''}
+    </section>
     ${targets.length ? `<section><h2 class="accent">Goals reached</h2>${joinHTML(targets, ({ e }) => `<p>${esc(e.name)} · ${goalLabel(e.goal)}</p>`)}</section>` : ''}
     ${summaryRecords(records)}
     <h2>Exercise comparison</h2>
@@ -220,7 +231,7 @@ function overview() {
       stalled.length
         ? `<section><h2 class="overview-title">${statIcon('plateau')}Possible plateaus</h2>
       <p class="muted">No new rep high across the last four sessions with matching weights and set counts.</p>
-      ${joinHTML(stalled, (e) => `<button class="list-item" onclick="selected='${e.id}';statsPage='Exercise';render()">${esc(e.name)} ›</button>`)}
+      ${joinHTML(stalled, (e) => `<button class="list-item" onclick="showExercise('${e.id}')">${esc(e.name)} ›</button>`)}
     </section>`
         : ''
     }
@@ -261,6 +272,33 @@ function saveGoal(event) {
   render();
 }
 
+// An automatic choice follows new workouts until the user picks a specific exercise.
+const progressPreferenceKey = () => 'lockedin-progress-exercise:' + (window.lockedInCloud?.owner() || 'local');
+let progressPreference;
+function rememberProgressExercise(id) {
+  progressPreference = id;
+  try {
+    localStorage.setItem(progressPreferenceKey(), id);
+  } catch {
+    // Keep the selection for this session if storage is unavailable.
+  }
+}
+function progressSelection(choices) {
+  if (progressPreference === undefined) {
+    try {
+      progressPreference = localStorage.getItem(progressPreferenceKey());
+    } catch {
+      progressPreference = null;
+    }
+  }
+  const preferred = choices.find((e) => e.id === progressPreference);
+  if (preferred) return preferred;
+  for (const w of completedLog().reverse()) {
+    const last = w.items.findLast((item) => item.sets.some(working) && !ex(item.id)?.deleted);
+    if (last) return ex(last.id);
+  }
+  return choices.find((e) => !e.deleted) || choices[0];
+}
 function progressName(e) {
   return esc(e.name) + (e.deleted ? ' (deleted)' : '');
 }
@@ -272,7 +310,7 @@ function pickProgressExercise() {
     <div class="choices exercise-scroll">${exerciseChoices(
       progressExercises(),
       (e) => `<button class="list-item" value="${esc(e.id)}"
-      aria-current="${e.id === selected}" onclick="selected=this.value;dialog.close();render();document.getElementById('progress-choice').focus()">
+      aria-current="${e.id === selected}" onclick="rememberProgressExercise(this.value);dialog.close();render();document.getElementById('progress-choice').focus()">
       <span>${progressName(e)}${e.id === selected ? ' ✓' : ''}</span></button>`
     )}
       <p class="muted" role="status" hidden>No matching exercises.</p></div>`
@@ -314,9 +352,9 @@ function openSessionRecords() {
 }
 
 function exerciseProgress() {
-  const choices = progressExercises(),
-    e = choices.find((x) => x.id === selected) || choices[0];
+  const e = progressSelection(progressExercises());
   if (!e) return '<p>Create an exercise in Settings to get started.</p>';
+  const changed = selected !== e.id;
   selected = e.id;
   const { all, recent } = exerciseSessions(e.id);
   const body = e.kind === 'bodyweight';
@@ -331,6 +369,8 @@ function exerciseProgress() {
   const log = recordLog(all);
   const estimates = new Map(all.map((w) => [w, sessionStrength(rows(w, e.id), e, w.date)]));
   const available = [...estimates.values()].filter(Number.isFinite);
+  if (changed && body && recent.length && metric === 'strength' &&
+    !recent.some((w) => Number.isFinite(estimates.get(w)))) metric = 'total';
   const points = recent
     .map((w) => ({
       d: w.date,

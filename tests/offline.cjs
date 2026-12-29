@@ -99,6 +99,18 @@ const server = http.createServer((req, res) => {
     await click('Finish workout');
     await p.click('#notice button[value=accept]');
     await p.waitForSelector('.summary');
+    await click('Save as routine');
+    await p.fill('#editor [name=name]', 'Short workout');
+    await click('Save routine');
+    await click('Statistics');
+    await click('Exercise');
+    assert.equal(await p.innerText('#progress-choice'), 'Pull-ups');
+    await p.click('#progress-choice');
+    await click('Seated Cable Row');
+    await p.reload();
+    await click('Statistics');
+    await click('Exercise');
+    assert.equal(await p.innerText('#progress-choice'), 'Seated Cable Row');
     await click('Settings');
     const { open, menu } = require('./picker.cjs')(p);
     await p.locator('#settings-rest summary').tap();
@@ -116,6 +128,8 @@ const server = http.createServer((req, res) => {
     assert.equal(row.data.setupComplete, true);
     assert.equal(row.data.body[0].v, 80.5);
     assert.equal(row.data.routines[0].name, 'Offline routine');
+    assert.equal(row.data.routines[1].name, 'Short workout');
+    assert.deepEqual(row.data.routines[1].ids, ['e0']);
     assert.deepEqual(errors, []);
     console.log('Service worker offline reopening and reconnect passed.');
   } finally {
