@@ -531,6 +531,7 @@ const assert = require('node:assert/strict');
     await second.route('https://test.supabase.co/**', cloud);
     await second.route(site + '**', serve);
     await second.goto(site);
+    await second.locator('#launch').waitFor({ state: 'detached' });
     await second.fill('[name=email]', 'demo@example.org');
     await second.fill('[name=password]', 'example-123');
     await second.click('#cloud-login button');

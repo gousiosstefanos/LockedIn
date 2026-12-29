@@ -111,19 +111,31 @@ async function run(browser) {
       'Unexpected horizontal scroll'
     );
   const site = 'http://localhost:34861/';
+  const waitForLaunch = (tab) => tab.locator('#launch').waitFor({ state: 'detached' });
   await page.addInitScript(() => {
     document.addEventListener('animationstart', ({ target }) => {
-      if (target.id === 'launch') window.launchTitle = target.querySelector('strong').textContent;
+      if (target.id !== 'launch') return;
+      window.launchTitle = target.querySelector('strong').textContent;
+      const exit = target.getAnimations()[0].effect;
+      const settle = target.querySelector('svg').getAnimations()[0].effect;
+      const end = exit.getComputedTiming().endTime;
+      const fadeStart = end * exit.getKeyframes().at(-2).computedOffset;
+      window.launchTiming = [
+        Math.round(fadeStart - settle.getComputedTiming().endTime),
+        Math.round(end - fadeStart),
+      ];
     });
   });
   await page.goto(site + '#error=access_denied&error_code=otp_expired');
   await page.waitForFunction(() => window.launchTitle === 'LockedIn');
-  await page.locator('#launch').waitFor({ state: 'detached' });
+  await waitForLaunch(page);
+  assert.deepEqual(await page.evaluate(() => window.launchTiming), [400, 350]);
   await page.getByText('Link unavailable').waitFor();
   assert.equal(page.url(), site);
   await page.goto(site + '?test=expired#type=invite&access_token=expired');
   await page.getByText('Could not verify this link').waitFor();
   await page.goto(site + '#invite=mock-hash');
+  await waitForLaunch(page);
   await page.getByText('You’re invited.').waitFor();
   assert.equal(page.url(), site);
   assert.deepEqual(verifications, []);
@@ -145,6 +157,7 @@ async function run(browser) {
   assert.equal(row, null);
   assert.equal(await page.evaluate(() => localStorage.length), 0);
   await page.goto(site + '?test=reuse#invite=mock-hash');
+  await waitForLaunch(page);
   await click('Continue');
   await page.getByText('Invitation unavailable').waitFor();
   await click('Return to LockedIn');
@@ -163,6 +176,7 @@ async function run(browser) {
   assert.ok(await page.locator('#nav').isHidden());
   assert.ok(await page.locator('#app').isHidden());
   await page.reload();
+  await waitForLaunch(page);
   await page.locator('#first-run').waitFor();
   const goal = page.getByLabel('Workouts per week', { exact: true });
   const weightSetup = page.locator('#first-weight');
@@ -236,6 +250,7 @@ async function run(browser) {
     second.setDefaultTimeout(4000);
     await second.route('**/*', serve);
     await second.goto(site);
+    await waitForLaunch(second);
     await second.fill('[name=email]', 'demo@example.org');
     await second.fill('[name=password]', 'mock');
     await second.getByRole('button', { name: 'Sign in' }).click();
@@ -974,6 +989,7 @@ async function run(browser) {
   assert.equal(row.data.workouts.length, 2);
   assert.equal(row.data.measurements[0].v, 32.5);
   await page.reload();
+  await waitForLaunch(page);
   await page.getByText('Your routines').waitFor();
   await click('History');
   const monthButton = page.locator('#history-month');
@@ -1419,6 +1435,7 @@ async function run(browser) {
   assert.ok(await page.locator('#sync-now').isDisabled());
   const saved = await page.evaluate(() => JSON.stringify(localStorage));
   await page.goto(site + '?test=other#type=invite&access_token=mock-link');
+  await waitForLaunch(page);
   await page.getByLabel('New password').fill('demo-password');
   await page.getByLabel('Confirm password').fill('demo-password');
   await click('Set password');
