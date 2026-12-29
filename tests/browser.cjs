@@ -341,15 +341,7 @@ async function run(browser) {
   assert.equal(await timerValue.innerText(), '2:00');
   assert.ok(await defaultRest.isHidden());
   assert.equal(await page.locator('.settings-group details[open]').count(), 0);
-  assert.equal(await page.getByRole('switch').count(), 3);
-  const startup = page.getByRole('switch', { name: 'Startup sound' });
-  assert.equal(await startup.isChecked(), false);
-  const preview = page.waitForResponse((response) => response.url().endsWith('/lock.wav'));
-  await startup.check();
-  assert.ok((await preview).ok());
-  assert.equal(await page.evaluate(() => startupSoundEnabled()), true);
-  await startup.uncheck();
-  assert.equal(await page.evaluate(() => startupSoundEnabled()), false);
+  assert.equal(await page.getByRole('switch').count(), 2);
   for (const width of [320, 375, 430]) {
     await page.setViewportSize({ width, height: 760 });
     await assertFit();

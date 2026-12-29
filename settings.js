@@ -100,8 +100,6 @@ function settings() {
     </section>
     <h2 class="settings-title" id="general-title">General</h2>
     <section class="settings-group" aria-labelledby="general-title">
-      <label class="setting-switch">${settingsIcon('sound')}<span><span id="startup-label">Startup sound</span><small id="startup-hint">Play a click when the lock closes. Some browsers block autoplay.</small></span>
-        <input role="switch" type="checkbox" aria-labelledby="startup-label" aria-describedby="startup-hint" ${startupSoundEnabled() ? 'checked' : ''} onchange="setStartupSound(this.checked)"></label>
       <details id="settings-notifications" ${keepOpen('settings-notifications')}>
         <summary>${settingsIcon('notifications')}Notifications</summary>
         <div id="rest-push">
@@ -134,10 +132,6 @@ function settings() {
       if (!details.open) requestAnimationFrame(() => details.scrollIntoView({ block: 'nearest' }));
     };
   }
-}
-function setStartupSound(enabled) {
-  localStorage.setItem('lockedin-startup-sound', enabled ? 'on' : 'off');
-  if (enabled) playLockSound(new Audio('lock.wav'));
 }
 function setWorkoutSounds(enabled) {
   localStorage.setItem('lockedin-workout-sounds', enabled ? 'on' : 'off');

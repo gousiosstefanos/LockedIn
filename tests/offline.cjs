@@ -6,9 +6,9 @@ const assert = require('node:assert/strict');
 const server = http.createServer((req, res) => {
   let f = path.basename(new URL(req.url, 'http://127.0.0.1').pathname) || 'index.html';
   if (
-    !/^[\w.-]+\.(js|html|css|json|png|wav)$/.test(f) ||
+    !/^[\w.-]+\.(js|html|css|json|png)$/.test(f) ||
     !fs.existsSync(f) ||
-    !['png', 'css', 'js', 'json', 'html', 'wav'].includes(path.extname(f).slice(1))
+    !['png', 'css', 'js', 'json', 'html'].includes(path.extname(f).slice(1))
   )
     return res.writeHead(404).end();
   res.setHeader(
@@ -18,7 +18,6 @@ const server = http.createServer((req, res) => {
       css: 'text/css',
       html: 'text/html',
       png: 'image/png',
-      wav: 'audio/wav',
       json: 'application/json',
     }[f.split('.').pop()]
   );
@@ -72,7 +71,6 @@ const server = http.createServer((req, res) => {
     await login();
     await p.context().setOffline(true);
     await p.reload();
-    assert.ok(await ev(async () => (await fetch('lock.wav')).ok));
     await click('Continue');
     await p.waitForSelector('.first-routine');
     assert.deepEqual(await ev(() => [db.setupComplete, db.weekTarget, db.body]), [true, 3, []]);
