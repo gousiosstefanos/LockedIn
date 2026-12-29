@@ -67,7 +67,7 @@ function historyFields(w) {
   return `<div class="history-fields">
     <label>Workout name<input value="${esc(w.name)}" onchange="rememberAction('workout name');showUndo();db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
     <label class="date-picker">Workout date<input type="date" max="${day()}" value="${w.date}" onchange="updateSessionDate(this)"></label>
-    <label>Duration (minutes)<input type="number" min="0" value="${Math.round(w.duration / 60)}" onchange="rememberAction('duration');showUndo();db.active.duration=Math.max(0,+this.value)*60;save()"></label>
+    <label>Duration (minutes) <small>Optional</small><input type="number" min="0" value="${Math.round(w.duration / 60)}" onchange="rememberAction('duration');showUndo();db.active.duration=Math.max(0,+this.value)*60;save()"></label>
   </div>`;
 }
 
@@ -180,7 +180,7 @@ function exerciseCard(item, i) {
     ${
       notesOpen.has(item.id)
         ? `${previousNote ? `<p class="muted">Last time · ${esc(previousNote)}</p>` : ''}
-      <label>Exercise notes<textarea rows="2" onfocus="rememberAction('note')" oninput="db.active.items[${i}].note=this.value;save();showUndo()">${esc(item.note)}</textarea></label>`
+      <label>Exercise notes <small>Optional</small><textarea rows="2" onfocus="rememberAction('note')" oninput="db.active.items[${i}].note=this.value;save();showUndo()">${esc(item.note)}</textarea></label>`
         : ''
     }
     </div></section>`;
@@ -484,7 +484,7 @@ function exerciseTools(i) {
     ex(items[i].id).name,
     `<div class="between">Move exercise<div class="order-controls">
     ${orderButtons(i, items.length, 'moveItem')}</div></div>
-    <button class="full spaced" onclick="editMachine(${i})">Machine settings</button>
+    <button class="full spaced" onclick="editMachine(${i})">Equipment notes</button>
     ${items[i].group || items[i + 1] ? `<button class="full spaced" onclick="pairExercise(${i})">${items[i].group ? 'Unlink superset' : 'Superset with next exercise'}</button>` : ''}
     <button class="danger full" onclick="removeItem(${i})">Remove from this workout</button>`
   );
@@ -530,10 +530,8 @@ function pickExercise() {
 function pickSwap(i) {
   const w = db.active;
   const original = ex(w.items[i].id);
-  const type = workoutType(w);
-  const categoryName = type === 'upper' ? 'Upper body' : type === 'lower' ? 'Lower body' : '';
   const muscle = original.muscle.trim().toLowerCase();
-  const candidates = available(w, true);
+  const candidates = available(w);
   openEditor(
     'Swap ' + original.name,
     `<div class="swap-search">
@@ -541,7 +539,7 @@ function pickSwap(i) {
       <input type="search" aria-label="Search exercises" placeholder="Search name or muscle">
     </div>
     <div class="swap-scope" role="group" aria-label="Exercise filter">
-      <button>${categoryName || 'Suggested'}</button>
+      <button>Suggested</button>
       <button>All exercises</button>
     </div>
     <div class="swap-results"></div>`
@@ -557,7 +555,7 @@ function pickSwap(i) {
   function updateResults() {
     const query = exerciseSearch(search.value);
     const matches = candidates.filter(
-      (e) => (all || allowed(e, type)) && exerciseSearch(e.name + ' ' + e.muscle).includes(query)
+      (e) => exerciseSearch(e.name + ' ' + e.muscle).includes(query)
     );
     results.innerHTML = exerciseChoices(matches, (e) => {
       const highlight = !all && e.muscle.trim().toLowerCase() === muscle;
@@ -575,14 +573,14 @@ function pickSwap(i) {
   search.oninput = updateResults;
   results.onclick = (event) => {
     const button = event.target.closest('button');
-    if (button) chooseExercise(button.dataset.id, i, all);
+    if (button) chooseExercise(button.dataset.id, i);
   };
   selectFilter(0);
 }
 
-async function chooseExercise(id, i, allCategories = false) {
+async function chooseExercise(id, i) {
   const w = db.active;
-  if (!available(w, i >= 0 && allCategories).some((e) => e.id === id)) return;
+  if (!available(w).some((e) => e.id === id)) return;
   const item = newItem(id, w);
   if (i < 0) {
     rememberAction('added exercise');

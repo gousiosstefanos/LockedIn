@@ -188,6 +188,16 @@ function libraryFilters(items, id, query = '', group = 'all') {
     </select>
   </div>`;
 }
+// Body areas are search shortcuts only. Older backups may still contain a category.
+function matchesMuscle(muscle, group) {
+  const name = muscle.trim();
+  if (group === 'all') return true;
+  if (group.startsWith('muscle:')) return group === 'muscle:' + name;
+  if (/^full body$/i.test(name)) return true;
+  if (group === 'upper')
+    return /^(back|lower back|chest|shoulders|delts|biceps|triceps|forearms|traps|lats|arms|pecs)$/i.test(name);
+  return /^(quads|quadriceps|hamstrings|glutes|calves|legs|hip abductors|hip adductors|adductors|abductors)$/i.test(name);
+}
 function setupLibraryFilters(container, items, remember = false) {
   const search = container.querySelector('input[type=search]');
   const select = container.querySelector('.library-filters select');
@@ -200,10 +210,7 @@ function setupLibraryFilters(container, items, remember = false) {
     }
     filterChoices(container, (button) => {
       const e = items[button.value];
-      return (
-        exerciseSearch(e.name).includes(query) &&
-        (group.startsWith('muscle:') ? group === 'muscle:' + e.muscle.trim() : allowed(e, group))
-      );
+      return exerciseSearch(e.name).includes(query) && matchesMuscle(e.muscle, group);
     });
   }
   search.oninput = select.onchange = filter;
@@ -234,7 +241,7 @@ function routineEditor(i = -1, draft = null, note = '') {
   openEditor(
     draft ? 'Save as routine' : i === -1 ? 'Create routine' : 'Edit routine',
     `<form novalidate onsubmit="saveRoutine(event,${i})" ${draft ? 'data-from-workout' : ''}>
-    <label>Name<input name="name" required maxlength="80" placeholder="Upper A" value="${esc(r.name)}"></label>
+    <label>Routine name<input name="name" required maxlength="80" placeholder="Upper A" value="${esc(r.name)}"></label>
     ${note ? `<p class="notice">${esc(note)}</p>` : ''}
     <p class="muted routine-hint">Drag the handles to reorder. Tap ⋯ for options.</p>
     <div class="routine-list"></div>
@@ -247,7 +254,7 @@ function routineEditor(i = -1, draft = null, note = '') {
   for (const e of routineExercises(r)) appendRoutineExercise(list, e, r.plans?.[e.id]);
   updateSupersetOptions(r.groups);
   setupRoutineDrag(list);
-  dialog.querySelector('.routine-add').onclick = () => chooseRoutineExercises(list, r.id);
+  dialog.querySelector('.routine-add').onclick = () => chooseRoutineExercises(list);
 }
 
 // Retain the actual form controls, selections and listeners while a nested editor is open.
@@ -263,11 +270,9 @@ function rememberEditor(trigger) {
     trigger.focus({ preventScroll: true });
   };
 }
-function chooseRoutineExercises(list, routineId) {
+function chooseRoutineExercises(list) {
   const included = new Set([...list.children].map((row) => routineDrafts.get(row).exercise));
-  const available = db.exercises.filter(
-    (e) => !e.deleted && allowed(e, routineId) && !included.has(e)
-  );
+  const available = db.exercises.filter((e) => !e.deleted && !included.has(e));
   const back = rememberEditor(dialog.querySelector('.routine-add'));
   const selected = new Set();
   openEditor(
@@ -316,7 +321,6 @@ function chooseRoutineExercises(list, routineId) {
     const returnToChooser = rememberEditor(create);
     exerciseEditor(-1, {
       name: chooser.querySelector('input[type=search]').value.trim().slice(0, 100),
-      routineId,
       onCreate: addToDraft,
     });
     dialog.querySelector('[aria-label="Close"]').onclick = dialog.oncancel = returnToChooser;
@@ -395,7 +399,6 @@ function exerciseEditor(i = -1, options = {}) {
     name: options.name || '',
     muscle: '',
     kind: 'weight',
-    category: 'both',
     sets: 3,
     min: 8,
     max: 12,
@@ -405,43 +408,52 @@ function exerciseEditor(i = -1, options = {}) {
   openEditor(
     i === -1 ? 'Create exercise' : 'Edit exercise',
     `<form>
-    <label>Name<input name="name" value="${esc(e.name)}" required maxlength="100"></label>
+    <label>Exercise name<input name="name" placeholder="e.g. Bench press" value="${esc(e.name)}" required maxlength="100"></label>
     <label>Primary muscle<select name="muscle" required>
       <option value="" disabled ${e.muscle ? '' : 'selected'}>Select muscle group</option>
       ${muscleOptions(e.muscle)}
     </select></label>
-    <div class="secondary-muscles">
-      <label for="add-secondary">Secondary muscles <small>Optional</small></label>
-      <div class="muscle-tags"></div>
-      <select id="add-secondary" aria-describedby="secondary-hint">
-        <option value="" disabled selected>Add a muscle</option>${muscleOptions()}
-      </select>
-      <small id="secondary-hint">Choose up to 3. Each counts as half a set when estimates are enabled.</small>
-    </div>
     ${
       i < 0
-        ? `<label>Load type<select name="kind" onchange="changeLoadType(this)"><option value="weight">External weight</option>
-      <option value="bodyweight">Bodyweight + added kg</option><option value="timed">Timed exercise</option></select></label>`
+        ? `<label>Exercise type<select name="kind" onchange="changeExerciseType(this)"><option value="weight">Weighted</option>
+      <option value="bodyweight">Bodyweight</option><option value="timed">Timed exercise</option></select></label>`
         : ''
     }
-    <label ${e.kind === 'bodyweight' ? '' : 'hidden'}>Bodyweight lifted (%) for volume and 1RM
-      <input name="bodyPercent" type="number" min="1" max="100" step="any" required value="${bodyPercent(e)}" ${e.kind === 'bodyweight' ? '' : 'disabled'}>
-      <small>Use 100 for pull-ups. For push-ups, enter the share you lift. Applies to all sessions.</small></label>
-    <label>Machine settings<input name="machine" placeholder="Gym, seat, pin or handle" maxlength="160" value="${esc(e.machine)}"></label>
- <label>Workout category<select name="category" onchange="updateMemberships(this)">${categoryOptions(category(e))}</select></label>
     <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
       <label><span class="min-label">${e.kind === 'timed' ? 'Min seconds' : 'Min reps'}</span><input name="min" type="number" min="1" required value="${e.min}"></label>
       <label><span class="max-label">${e.kind === 'timed' ? 'Max seconds' : 'Max reps'}</span><input name="max" type="number" min="1" required value="${e.max}"></label></div>
-    <div ${restTimerEnabled() ? '' : 'hidden'}>
-    <label>Rest duration<select name="restMode" onchange="this.form.elements.rest.disabled=this.form.elements.rest.parentElement.hidden=this.value==='default'">
-      <option value="default">Use global default (${restLabel(defaultRest())})</option>
-      <option value="custom" ${e.customRest ? 'selected' : ''}>Custom</option>
-    </select></label>
-    <label ${e.customRest ? '' : 'hidden'}>Rest (seconds)<input name="rest" type="number" inputmode="numeric" min="1" required
-      ${e.customRest ? '' : 'disabled'} value="${restSeconds(e)}"></label>
-    </div>
-    <label ${e.kind === 'timed' ? 'hidden' : ''}>Increment (kg)<input name="increment" inputmode="decimal" required value="${e.increment}"></label>
-    ${memberships.length ? '<p>Include in routines</p>' : ''}
+    <details class="exercise-options">
+      <summary>Advanced options <small>Optional</small></summary>
+      <div class="secondary-muscles">
+        <label for="add-secondary">Secondary muscles <small>Optional</small></label>
+        <div class="muscle-tags"></div>
+        <select id="add-secondary" aria-describedby="secondary-hint">
+          <option value="" disabled selected>Add a muscle</option>${muscleOptions()}
+        </select>
+        <small id="secondary-hint">Choose up to 3 other muscles this exercise works. Each gets half a set when estimates are on.</small>
+      </div>
+      <label><span class="between">Equipment notes <small>Optional</small></span>
+        <input name="machine" placeholder="e.g. Seat 4, wide grip" maxlength="160" value="${esc(e.machine)}" aria-describedby="equipment-hint">
+        <small id="equipment-hint">Shown during workouts so you can set up the equipment the same way.</small>
+      </label>
+      <div ${restTimerEnabled() ? '' : 'hidden'}>
+        <label>Rest duration<select name="restMode" onchange="this.form.elements.rest.disabled=this.form.elements.rest.parentElement.hidden=this.value==='default'">
+          <option value="default">Default (${restLabel(defaultRest())})</option>
+          <option value="custom" ${e.customRest ? 'selected' : ''}>Custom</option>
+        </select></label>
+        <label ${e.customRest ? '' : 'hidden'}>Rest (seconds)<input name="rest" type="number" inputmode="numeric" min="1" required
+          ${e.customRest ? '' : 'disabled'} value="${restSeconds(e)}"></label>
+      </div>
+      <label ${e.kind === 'timed' ? 'hidden' : ''}>Weight step (kg)
+        <input name="increment" inputmode="decimal" placeholder="${e.increment}" value="${e.increment}" aria-describedby="step-hint" ${e.kind === 'timed' ? 'disabled' : ''}>
+        <small id="step-hint">The + and &minus; buttons change the weight by this amount. It also sets the size of suggested increases.</small>
+      </label>
+      <label ${e.kind === 'bodyweight' ? '' : 'hidden'}>Bodyweight lifted (%)
+        <input name="bodyPercent" type="number" min="1" max="100" step="any" placeholder="${bodyPercent(e)}" value="${bodyPercent(e)}" aria-describedby="percent-hint" ${e.kind === 'bodyweight' ? '' : 'disabled'}>
+        <small id="percent-hint">Estimate how much of your weight you lift, e.g. 100% for pull-ups or 70% for push-ups. This affects volume and strength estimates for all sessions.</small>
+      </label>
+    </details>
+    ${memberships.length ? '<p class="between routine-inclusion">Include in routines <small>Optional</small></p>' : ''}
     ${joinHTML(
       memberships,
       (r) => `<label class="check"><input type="checkbox" name="routine" value="${r.id}"
@@ -451,9 +463,13 @@ function exerciseEditor(i = -1, options = {}) {
       ${i < 0 ? '' : `<button type="button" class="danger full plain" onclick="deleteExercise(${i})">Delete exercise</button>`}</div>
     </form>`
   );
-  dialog.querySelector('form').onsubmit = (event) => saveExercise(event, i, options);
+  const form = dialog.querySelector('form');
+  form.onsubmit = (event) => saveExercise(event, i, options);
+  const advanced = form.querySelector('.exercise-options');
+  advanced.addEventListener('invalid', () => {
+    advanced.open = true;
+  }, true);
   setupSecondaryMuscles(e.secondary || []);
-  updateMemberships(dialog.querySelector('[name=category]'));
 }
 function setupSecondaryMuscles(saved) {
   const primary = dialog.querySelector('[name=muscle]');
@@ -495,42 +511,32 @@ function setupSecondaryMuscles(saved) {
   };
   refresh();
 }
-function updateMemberships(select) {
-  for (const input of dialog.querySelectorAll('[name=routine]')) {
-    input.disabled =
-      ['upper', 'lower'].includes(input.value) && ![input.value, 'both'].includes(select.value);
-  }
-}
-function changeLoadType(input) {
+function changeExerciseType(input) {
   const f = input.form,
     timed = input.value === 'timed';
   f.elements.bodyPercent.disabled = f.elements.bodyPercent.parentElement.hidden =
     input.value !== 'bodyweight';
-  f.elements.increment.parentElement.hidden = timed;
+  f.elements.increment.disabled = f.elements.increment.parentElement.hidden = timed;
   f.querySelector('.min-label').textContent = timed ? 'Min seconds' : 'Min reps';
   f.querySelector('.max-label').textContent = timed ? 'Max seconds' : 'Max reps';
   f.elements.min.value = timed ? 30 : 8;
   f.elements.max.value = timed ? 60 : 12;
 }
-function saveExercise(event, i, { addToSession, routineId, onCreate }) {
+function saveExercise(event, i, { addToSession, onCreate }) {
   event.preventDefault();
   const f = new FormData(event.target);
   const name = f.get('name').trim(),
     muscle = (f.get('muscle') || '').trim(),
-    inc = normalizeWeight(f.get('increment'));
+    inc = normalizeWeight(f.get('increment')?.trim() || String(db.exercises[i]?.increment ?? 2.5));
   if (!name || !muscle)
     return showNotice('Check exercise details', 'Enter a name and select a primary muscle.');
-  if (!isWeight(inc) || !Number.isFinite(+inc) || +inc <= 0)
-    return showNotice('Check exercise details', 'Enter a positive increment.');
+  if (!isWeight(inc) || !Number.isFinite(+inc) || +inc <= 0) {
+    event.target.querySelector('.exercise-options').open = true;
+    return showNotice('Check weight step', 'Enter a weight step greater than zero.');
+  }
   if (+f.get('min') > +f.get('max'))
-    return showNotice('Check exercise details', 'Minimum reps cannot exceed maximum reps.');
+    return showNotice('Check exercise details', 'The minimum cannot be higher than the maximum.');
   const e = db.exercises[i] || { id: uid(), kind: f.get('kind') };
-  const type = addToSession ? workoutType(db.active) : routineId;
-  if (!allowed({ id: e.id, category: f.get('category'), muscle }, type))
-    return showNotice(
-      'Workout category',
-      'Choose a matching category or select Upper and lower body.'
-    );
   const secondary = f
     .getAll('secondary')
     .filter(Boolean)
@@ -540,11 +546,10 @@ function saveExercise(event, i, { addToSession, routineId, onCreate }) {
     return showNotice('Check muscles', 'Choose each muscle only once.');
   e.secondary = secondary;
   e.machine = f.get('machine').trim();
-  if (e.kind === 'bodyweight') e.bodyPercent = +f.get('bodyPercent');
+  if (e.kind === 'bodyweight') e.bodyPercent = +(f.get('bodyPercent') || bodyPercent(e));
   Object.assign(e, {
     name,
     muscle,
-    category: f.get('category'),
     increment: +inc,
     sets: +f.get('sets'),
     min: +f.get('min'),

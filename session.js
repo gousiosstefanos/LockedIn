@@ -12,8 +12,8 @@ function previousPlan(id, w) {
 function editMachine(index) {
   const e = ex(db.active.items[index].id);
   openEditor(
-    'Machine settings',
-    `<form><label>${esc(e.name)}<input name="machine" placeholder="Gym, seat, pin or handle" maxlength="160" value="${esc(e.machine)}"></label><button class="full primary">Save settings</button></form>`
+    'Equipment notes',
+    `<form><label>${esc(e.name)} <small>Optional</small><input name="machine" placeholder="e.g. Seat 4, wide grip" maxlength="160" value="${esc(e.machine)}"></label><button class="full primary">Save notes</button></form>`
   );
   dialog.querySelector('form').onsubmit = (event) => {
     event.preventDefault();

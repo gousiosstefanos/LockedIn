@@ -1903,6 +1903,43 @@ dialog > .between {
   background: var(--card);
   padding: 12px 0;
 }
+@media (max-height: 620px) {
+  #editor:has(.exercise-options) {
+    max-height: calc(100dvh - 24px);
+  }
+  #editor:has(.exercise-options) form > .row label {
+    margin-top: 0;
+  }
+}
+.exercise-options {
+  margin: 4px 0 0;
+  border-block: 1px solid var(--line);
+}
+.exercise-options > summary {
+  font-weight: 600;
+  gap: 8px;
+}
+.exercise-options > summary::after {
+  color: var(--lime);
+  font-size: 19px;
+}
+.exercise-options small,
+.routine-inclusion small {
+  font-weight: 400;
+  font-size: 13px;
+}
+.exercise-options label > input + small {
+  display: block;
+  margin-top: 5px;
+}
+.exercise-options[open] {
+  padding-bottom: 4px;
+}
+.routine-inclusion {
+  margin: 14px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
 .secondary-muscles {
   border-bottom: 1px solid var(--line);
   padding-bottom: 14px;

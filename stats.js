@@ -414,7 +414,7 @@ function exerciseProgress() {
       ${tile(labels.strength, available.length ? fmt(Math.max(...available)) + ' kg' : '—')}
       ${tile('Sessions', all.length)}
     </div>
-    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM uses Epley.${body ? ' Volume and 1RM use ' + bodyPercent(e) + '% of your latest bodyweight on or before each workout plus added weight. The 1RM shows only the extra kg.' : ''}</p>`
+    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM is the weight you could lift for one rep.${body ? ' Volume and 1RM use ' + bodyPercent(e) + '% of your latest bodyweight on or before each workout plus added weight. The 1RM shows only the extra kg.' : ''}</p>`
     }
     <div class="between history-latest"><h2>Session records</h2>
       ${recent.length > 3 ? '<button class="plain accent" aria-haspopup="dialog" onclick="openSessionRecords()">View all</button>' : ''}
@@ -433,12 +433,12 @@ function bodyProgress() {
     suffix = bodyKey === 'weight' ? 'kg' : 'cm';
   return `<section><h2>Log measurements</h2><form onsubmit="saveBody(event)">
     <label class="date-picker">Date<input name="date" type="date" max="${day()}" value="${day()}" required></label>
+    <p class="muted">Enter at least one measurement. Other fields are optional and keep their saved values if left blank.</p>
     <div class="measurements">${joinHTML(
       Object.entries(bodyFields),
       ([key, name]) => `<label>${name} (${key === 'weight' ? 'kg' : 'cm'})
       <input inputmode="decimal" name="${key}" placeholder="—"></label>`
     )}</div>
-    <p class="muted">Fill in any fields. Only those entries will be updated for that date.</p>
     <button class="primary full">Save measurements</button></form></section>
     <section><label>Measurement<select onchange="bodyKey=this.value;render()">
       ${joinHTML(Object.entries(bodyFields), ([key, name]) => `<option value="${key}" ${key === bodyKey ? 'selected' : ''}>${name}</option>`)}</select></label>

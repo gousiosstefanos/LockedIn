@@ -81,52 +81,12 @@ const previous = (id, w) =>
     .reverse()
     .find((x) => before(x, w) && rows(x, id).length);
 // Categories are independent of muscle labels and can be overridden in Settings.
-function category(e) {
-  if (['upper', 'lower', 'both'].includes(e.category)) return e.category;
-  const m = e.muscle.trim().toLowerCase();
-  if (
-    /^(quads|quadriceps|hamstrings|glutes|calves|abs|abdominals|core|legs|hip abductors|hip adductors|adductors|abductors)$/.test(
-      m
-    )
-  )
-    return 'lower';
-  if (/^(back|chest|shoulders|delts|biceps|triceps|forearms|traps|lats|arms|pecs)$/.test(m))
-    return 'upper';
-  const memberships = db.routines.filter((r) => r.ids.includes(e.id)).map((r) => r.id);
-  return memberships.includes('upper') && memberships.includes('lower')
-    ? 'both'
-    : memberships.includes('upper')
-      ? 'upper'
-      : memberships.includes('lower')
-        ? 'lower'
-        : 'unclassified';
-}
-function workoutType(w) {
-  if (w.routineId) return w.routineId;
-  return db.routines.find((r) => r.name === w.name)?.id || 'custom';
-}
-function allowed(e, type) {
-  return !!e && (!['upper', 'lower'].includes(type) || [type, 'both'].includes(category(e)));
-}
-function available(w, allCategories = false) {
-  const type = workoutType(w);
-  return db.exercises.filter(
-    (e) => !e.deleted && (allCategories || allowed(e, type)) && !w.items.some((x) => x.id === e.id)
-  );
+function available(w) {
+  return db.exercises.filter((e) => !e.deleted && !w.items.some((x) => x.id === e.id));
 }
 function progressExercises() {
   const logged = new Set(db.workouts.flatMap((w) => w.items.map((item) => item.id)));
   return db.exercises.filter((e) => !e.deleted || logged.has(e.id));
-}
-function categoryOptions(value) {
-  return [
-    ['upper', 'Upper body'],
-    ['lower', 'Lower body'],
-    ['both', 'Upper and lower body'],
-    ['unclassified', 'Unclassified'],
-  ]
-    .map(([v, n]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${n}</option>`)
-    .join('');
 }
 function orderButtons(i, n, action) {
   return [-1, 1]

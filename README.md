@@ -55,13 +55,13 @@ If you leave bodyweight blank, you can still log reps and added weight. During y
 
 Setup appears only for newly created training logs. Existing logs open normally, even with no saved routines. Setup completion syncs with your training log. On a new device, sign in online so LockedIn can check for your existing log first.
 
-## Routines and machine settings
+## Routines and exercises
 
 New accounts start with 44 exercises in the library, no saved routines and no workout history. On **Workout**, tap **+ Create routine** to build your own plan or **+ Empty workout** to start training right away. Existing accounts keep their routines. To remove any routine, including the original Upper body or Lower body, tap its pencil, choose **Delete routine** and confirm. Saved workouts and active sessions stay intact.
 
 The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Tap the workout count beside **This week** to change your weekly workout target or set targets for individual muscles. The same targets are available in **Statistics → Overview → Targets**.
 
-The exercise library groups exercises by primary muscle and sorts each group alphabetically. The 44 built-in exercises include editable set counts, rep or time ranges, and weight increments where applicable. Push-ups and Hanging Leg Raises start with estimated shares of 70% and 30% of bodyweight for tracking. Pull-ups and Dips start at 100%. You can adjust these percentages in **Settings → Exercise library**. Plank uses a 30–60 second timer range.
+The exercise library groups exercises by primary muscle and sorts each group alphabetically. The 44 built-in exercises include editable set counts, rep or time ranges, and weight steps where applicable. Push-ups and Hanging Leg Raises start with estimated shares of 70% and 30% of bodyweight for tracking. Pull-ups and Dips start at 100%. You can adjust these percentages in **Settings → Exercise library**. Plank uses a 30–60 second timer range.
 
 Existing accounts and older backups keep their exercises, names, targets, routines and history. The upgrade adds up to 24 new exercises once. It skips IDs and matching names already in the log, including deleted exercises.
 
@@ -71,17 +71,21 @@ If an exercise is missing, tap **+ Create exercise** in the picker. The name sta
 
 Tap **⋯** next to an exercise for options. Lime text under the exercise shows any custom settings and superset partner.
 
-- Choose **Customize exercise** to change sets, set types, target range, rest and weight increment for this routine only. A warm-up uses one set slot. Tap **Done** to close the fields or **Cancel** to discard those edits. To remove an existing customization, choose **⋯ → Use exercise defaults**.
+- Choose **Customize exercise** to change sets, set types, target range, rest and weight step for this routine only. A warm-up uses one set slot. Tap **Done** to close the fields or **Cancel** to discard those edits. To remove an existing customization, choose **⋯ → Use exercise defaults**.
 - To pair Seated Cable Row with Pull-ups, put Seated Cable Row immediately after Pull-ups. On Seated Cable Row, choose **⋯ → Superset with Pull-ups**. The app alternates between the exercises and starts the rest timer after each round. Choosing **Remove superset** or changing the preceding exercise clears the pairing.
 - Choose **Remove from routine** to take an exercise out of this routine. It stays in the library.
 
 Tap **Save routine** to keep your changes, including any open customization fields. During a workout, **More** also lets you create or break a superset for that session.
 
-In **Settings → Exercise library**, search by exercise name and use **All muscles** to filter by workout category or primary muscle. The dropdown lists only primary muscles used by exercises in your library. For example, choose **Chest** and search for **press** to narrow the list to chest presses.
+In **Settings → Exercise library**, search by exercise name and use **All muscles** to filter by primary muscle. **Upper body** and **Lower body** use the primary muscle automatically. You can add any exercise to any routine, including the original Upper body and Lower body routines. The dropdown lists only primary muscles used by exercises in your library. For example, choose **Chest** and search for **press** to narrow the list to chest presses.
+
+To create a weighted exercise, enter the **Exercise name** and choose a **Primary muscle**. The defaults are 3 sets of 8 to 12 reps. For pull-ups or push-ups, change **Exercise type** to **Bodyweight**. Selecting routines is optional.
+
+Open **Advanced options** to add secondary muscles or equipment notes, adjust rest, or set a different **Weight step (kg)**. This is how much the weight buttons add or subtract and how much the app suggests increasing the weight. The default is 2.5 kg. Bodyweight exercises also let you adjust the percentage lifted.
 
 Choose a timed exercise for holds or intervals. Enter whole seconds or start the stopwatch and tap **Stop & complete**. Timed exercises have longest-set and total-time records. They count toward working sets but contribute no kilograms.
 
-Save details like seat height, pin position or handle choice in **Settings → Exercise library → select an exercise → Machine settings**. During a workout, expand the exercise and tap **More → Machine settings** to update the reminder for future sessions. To track different machines separately, create a regular exercise for each one and give them distinct names.
+Save details like seat height, pin position or handle choice in **Settings → Exercise library → select an exercise → Advanced options → Equipment notes**. During a workout, expand the exercise and tap **More → Equipment notes** to update the reminder for future sessions. To track different machines separately, create a regular exercise for each one and give them distinct names.
 
 The sign-in screen can request recovery email through Supabase. Email delivery and an allowed return URL are needed for **Forgot password?**. Manual invitation links still work independently.
 
@@ -95,13 +99,13 @@ Tap **Save as routine** on the completion screen or open a past workout’s **Su
 
 - **Logs** compares working sets across the last three sessions, with the newest highlighted. Totals show reps or seconds. Personal bests use all previous sessions. For bodyweight exercises, BW means no added weight. Use **Notes** for exercise notes. The **Undo** arrow beside the workout name turns lime when available and restores the latest workout edit in memory, including the previous timer. Saving, discarding, reloading or replacing the session ends that undo history.
 - Tap **Details** beside the workout name to change the session name or date. Save to apply both changes, or tap outside to cancel.
-- Tap a set number and choose its type, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range and your configured increment.
+- Tap a set number and choose its type, then tap **Apply**. The optional target prompt can adjust one set. It uses matching loads, the rep range and your configured weight step.
 - Turn on **Settings → Keep screen awake** to keep the display on during a workout if your browser supports it.
 - Start a routine or an empty session. Tap an exercise to expand it. Completing its final set opens the next unfinished exercise.
-- Tap − or + to adjust reps by one or weight by the exercise's configured increment. Tap either number to type it directly. Weights accept a comma or a dot. For pull-ups, enter only added weight and use zero for unweighted sets.
+- Tap − or + to adjust reps by one or weight by the exercise's configured weight step. Tap either number to type it directly. Weights accept a comma or a dot. For pull-ups, enter only added weight and use zero for unweighted sets.
 - Use **+ Set** to append a normal set. Tap a set number or tag to choose Normal, Warm-up (W), Failure (F) or Drop set (D) or remove the set. Undo is available briefly after removal. Choose **Insert warm-up before working sets** in the same menu to keep all planned sets.
 - Failure sets automatically record 0 RIR. Failure and drop sets count as working sets. For a drop set, enter the reduced weight you used.
-- **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. Upper and lower body workouts start with their own category, and custom sessions start on **Suggested**. Exercises with the same primary muscle appear first. Choose **All exercises** to see all categories grouped by muscle. Both views exclude exercises already in the session and let you search by name or muscle. **More** moves or removes an exercise.
+- **Notes** shows the last note and today's editor. **Swap** replaces an exercise for this session only. **Suggested** puts exercises with the same primary muscle first. **All exercises** groups the full list by muscle. Both views exclude exercises already in the session and let you search by name or muscle. **More** moves or removes an exercise.
 - Finish to save completed sets and see a summary. Personal records are grouped by exercise. Tap an exercise to compare each previous best with the new one. If only one exercise earned records, its details open automatically.
 - Reopen summaries in History. Edit a workout to correct the date or duration. History opens in **Month** with the three latest workouts for the selected month. Tap **View December workouts** (the month changes with the calendar) for the full list grouped by week and its workout count. Swipe the calendar left for the next month or right for the previous one, or tap the month and confirm with Apply. Tap a highlighted day to open its workouts. Use **Log a past workout** to add a session and select its date. Past entries skip automatic timers. Enter the duration in minutes when logging a past workout or leave it at zero.
 - In **History**, switch to **Year** and choose an activity year. The activity calendar shows a yearly heatmap, total workouts, average workouts per week and the busiest month or months with workout counts. The average runs from the first workout of the selected year through today or December 31 for past years. The first seven days count as one week.

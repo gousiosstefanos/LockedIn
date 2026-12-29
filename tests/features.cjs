@@ -174,11 +174,12 @@ const assert = require('node:assert/strict');
     await field('rest').fill('75');
     await click('+ Add exercises');
     const choices = p.locator('.routine-chooser .list-item');
-    assert.equal(await choices.filter({ hasText: 'Machine leg press' }).count(), 0);
+    await choices.filter({ hasText: 'Machine leg press' }).tap();
     await choices.filter({ hasText: 'Hammer curls' }).tap();
     await choices.filter({ hasText: /^\s*Shoulder press/ }).tap();
-    await click('Add selected (2)');
-    assert.deepEqual((await p.locator('.routine-name').allTextContents()).slice(-2), [
+    await click('Add selected (3)');
+    assert.deepEqual((await p.locator('.routine-name').allTextContents()).slice(-3), [
+      'Machine leg press',
       'Hammer curls',
       'Shoulder press',
     ]);
@@ -207,14 +208,14 @@ const assert = require('node:assert/strict');
     const swapFilter = p.locator('.swap-scope [aria-pressed=true]');
     const swapNames = () => swapResults.locator('button span').allTextContents();
     assert.match(await p.innerText('#editor-title'), /Swap Pull ups/);
-    assert.equal(await swapFilter.innerText(), 'Upper body');
+    assert.equal(await swapFilter.innerText(), 'Suggested');
     const alternatives = ['Barbell Row', 'Chest-Supported Row', 'Deadlift', 'Dumbbell Row', 'Lat pulldown'];
     assert.deepEqual(await swapResults.locator('.muscle-match span').allTextContents(), alternatives);
     assert.deepEqual((await swapNames()).slice(0, alternatives.length), alternatives);
-    assert.ok(!(await swapNames()).includes('Squat'));
+    assert.ok((await swapNames()).includes('Squat'));
     const swapSearch = p.getByLabel('Search exercises', { exact: true });
     await swapSearch.fill('quads');
-    assert.ok(await swapResults.getByRole('status').isVisible());
+    assert.ok((await swapNames()).includes('Squat'));
     await click('All exercises');
     assert.deepEqual(await swapNames(), ['Bulgarian Split Squat', 'Hack Squat', 'Leg extensions', 'Machine leg press', 'Squat']);
     await swapSearch.fill('');
@@ -258,9 +259,9 @@ const assert = require('node:assert/strict');
     const loggedItems = await ev(() => db.active.items);
     await click('More ⋯');
     assert.doesNotMatch(await p.innerText('#editor'), /Equipment profiles/i);
-    await click('Machine settings');
+    await click('Equipment notes');
     await field('machine').fill('Rack 3');
-    await click('Save settings');
+    await click('Save notes');
     assert.deepEqual(await ev(() => db.active.items), loggedItems);
     assert.match(await p.innerText('.current'), /Rack 3/);
     await p.click('.undo-action');
@@ -324,7 +325,7 @@ const assert = require('node:assert/strict');
     await click('+ Create exercise');
     await field('name').fill('Side plank');
     await pick('Primary muscle', 'Core');
-    await pick('Load type', 'Timed exercise');
+    await pick('Exercise type', 'Timed exercise');
     await field('sets').fill('1');
     await click('Create exercise');
     assert.equal(await nextCard.count(), 0);
@@ -520,6 +521,7 @@ const assert = require('node:assert/strict');
     await click('Close');
     await p.locator('#settings-library .list-item').filter({ hasText: 'Gym B' }).click();
     assert.equal(await field('machine').inputValue(), 'Rack 5');
+    await p.locator('.exercise-options summary').click();
     await field('machine').fill('Rack 6');
     await click('Save exercise');
     assert.equal(await ev(() => ex('e0').machine), 'Rack 3');
@@ -935,9 +937,23 @@ const assert = require('node:assert/strict');
     await click('Start workout');
     assert.deepEqual(await ev(() => db.active.items.map((item) => item.sets.length)), [2, 2, 3]);
     assert.ok(await ev(() => db.active.items.every((item) => item.sets.every((set) => !set.done))));
+    // A legacy category must never restrict editing or starting a routine.
+    await ev(() => {
+      db = initial();
+      db.routines = [{ id: 'lower', name: 'Lower body', ids: [] }];
+      Object.assign(ex('e0'), { category: 'upper', machine: 'Wide grip', bodyPercent: 95 });
+      exerciseEditor(0);
+    });
+    await p.getByRole('checkbox', { name: 'Lower body' }).check();
+    await click('Save exercise');
+    assert.deepEqual(await ev(() => routineExercises(db.routines[0]).map((e) => e.id)), ['e0']);
+    assert.deepEqual(await ev(() => [ex('e0').machine, ex('e0').bodyPercent]), ['Wide grip', 95]);
+    await ev(() => start('lower'));
+    assert.equal(await ev(() => db.active.items[0].id), 'e0');
+    assert.ok(await ev(() => validBackup(db)));
     assert.deepEqual(errors, []);
     console.log(
-      'Routine plans, supersets, undo, timers, machine settings, recovery, reporting and history passed.'
+      'Routine plans, supersets, undo, timers, equipment notes, recovery, reporting and history passed.'
     );
   } finally {
     await b.close();

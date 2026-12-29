@@ -332,7 +332,10 @@ async function run(browser) {
   await click('Delete routine');
   await respond('Delete routine');
   await page.getByText('Create your first routine').waitFor();
-  assert.equal((await data()).exercises.at(-1).name, 'Low Cable Fly');
+  const basic = (await data()).exercises.at(-1);
+  assert.equal(basic.name, 'Low Cable Fly');
+  assert.deepEqual([basic.kind, basic.sets, basic.min, basic.max, basic.increment], ['weight', 3, 8, 12, 2.5]);
+  assert.ok(!Object.hasOwn(basic, 'category'));
   await trackSounds();
   await click('Settings');
   const defaultRest = trigger('Default rest duration');
@@ -478,6 +481,24 @@ async function run(browser) {
   assert.ok(await menu.isHidden());
   assert.equal(await primary.innerText(), 'Forearms');
   assert.ok(await primary.evaluate((el) => el.matches(':focus-visible')));
+  const advanced = page.locator('#editor .exercise-options summary');
+  assert.equal(await field('category').count(), 0);
+  assert.equal(await trigger('Exercise type').innerText(), 'Weighted');
+  assert.ok(await field('machine').isHidden());
+  assert.ok(await field('increment').isHidden());
+  await advanced.click();
+  assert.ok(await field('machine').isVisible());
+  assert.equal(await field('increment').inputValue(), '2.5');
+  assert.ok(await field('bodyPercent').isHidden());
+  await pick('Exercise type', 'Bodyweight');
+  assert.ok(await field('bodyPercent').isVisible());
+  assert.equal(await field('bodyPercent').inputValue(), '100');
+  await pick('Exercise type', 'Timed exercise');
+  assert.ok(await field('bodyPercent').isHidden());
+  assert.ok(await field('increment').isHidden());
+  assert.equal(await field('min').inputValue(), '30');
+  await pick('Exercise type', 'Weighted');
+  assert.equal(await field('min').inputValue(), '8');
   const secondary = trigger('Secondary muscles');
   assert.equal(await secondary.innerText(), 'Add a muscle');
   await secondary.tap();
@@ -509,6 +530,7 @@ async function run(browser) {
   await pick('Filter by muscle', 'Forearms');
   await libraryResults.click();
   assert.equal(await primaryMuscle.inputValue(), 'Forearms');
+  await advanced.click();
   assert.ok(await page.getByRole('button', { name: 'Remove Biceps' }).isVisible());
   await click('Delete exercise');
   await respond('Delete exercise');
@@ -520,6 +542,7 @@ async function run(browser) {
   await libraryResults.click();
   assert.equal(await field('restMode').inputValue(), 'default');
   assert.equal(await primaryMuscle.inputValue(), 'Back');
+  await advanced.click();
   await pick('Rest duration', 'Custom');
   await checkEditorSpacing();
   await click('Save exercise');
@@ -529,10 +552,12 @@ async function run(browser) {
     [180, 120]
   );
   await page.locator('.choices button:visible').click();
-  await pick('Rest duration', 'Use global default (3:00)');
+  await advanced.click();
+  await pick('Rest duration', 'Default (3:00)');
   await click('Save exercise');
   assert.equal(await page.evaluate(() => restSeconds(ex('e1'))), 180);
   await page.locator('.choices button:visible').click();
+  await advanced.click();
   await pick('Rest duration', 'Custom');
   // Let the weight field finish positioning its caret before replacing the value.
   await field('increment').focus();
@@ -1193,9 +1218,9 @@ async function run(browser) {
   await page.locator('.routine:has-text("Lower body") .primary').click();
   assert.match(await page.innerText('.current'), /Seat 4/);
   await click('Swap');
-  assert.equal(await page.locator('.swap-scope [aria-pressed=true]').innerText(), 'Lower body');
+  assert.equal(await page.locator('.swap-scope [aria-pressed=true]').innerText(), 'Suggested');
   assert.ok(await page.locator('.swap-results .muscle-match[data-id=e16]').isVisible());
-  assert.doesNotMatch(await page.innerText('.swap-results'), /Pull ups/);
+  assert.match(await page.innerText('.swap-results'), /Pull ups/);
   await click('Close');
   assert.equal(await page.getByLabel('Set 1 weight').inputValue(), '40');
   await click('Complete set 1');

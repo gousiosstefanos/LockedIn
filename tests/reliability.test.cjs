@@ -43,7 +43,7 @@ test('new accounts have an exercise library and no routines or training history'
     ['Plank']
   );
   for (const e of d.exercises) {
-    assert.ok(['upper', 'lower', 'both'].includes(e.category));
+    assert.ok(!Object.hasOwn(e, 'category'));
     assert.ok(e.secondary.length <= 3);
     assert.ok(e.secondary.every((s) => s.name !== e.muscle && s.share === 50));
     assert.ok(e.max > e.min);

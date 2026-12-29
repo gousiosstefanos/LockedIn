@@ -7,7 +7,7 @@ function prescribed(e, plan) {
 const currentExercise = (item) => prescribed(ex(item.id), item.plan);
 const editIcon = `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/></svg>`;
 function routineExercises(r) {
-  return r.ids.map(ex).filter((e) => e && !e.deleted && allowed(e, r.id));
+  return r.ids.map(ex).filter((e) => e && !e.deleted);
 }
 function routineOverview(r, all) {
   const items = routineExercises(r).map((e) => prescribed(e, r.plans?.[e.id]));
@@ -284,7 +284,8 @@ function editRoutinePlan(row) {
   fields.setAttribute('aria-label', 'Customize ' + exercise.name);
   fields.innerHTML = `<small>Only applies to this routine</small>
     <div class="row">${input('sets', 'Sets', p.sets, 1, 30)}${input('min', timed ? 'Min s' : 'Min reps', p.min)}${input('max', timed ? 'Max s' : 'Max reps', p.max)}</div>
-    <div class="row">${input('rest', 'Rest (s)', restSeconds(p), 1, 86400)}${timed ? '' : input('increment', 'Step (kg)', p.increment, 0.000001, 9999, 'any')}</div>
+    <div class="row">${input('rest', 'Rest (s)', restSeconds(p), 1, 86400)}${timed ? '' : input('increment', 'Weight step (kg)', p.increment, 0.000001, 9999, 'any')}</div>
+    ${timed ? '' : '<small>The weight step sets how much the + and &minus; buttons change the weight.</small>'}
     <div class="planned-types"></div>
     <div class="row"><button type="button" class="plain">Cancel</button><button type="button" class="primary">Done</button></div>`;
   row.append(fields);
@@ -338,7 +339,7 @@ function readRoutinePlan(fields, exercise) {
     types: [...fields.querySelectorAll('[name=planned]')].map((el) => el.value),
   };
   if (!validPlan(plan)) {
-    showNotice('Check ' + exercise.name, 'Set a valid range and check the rest and increment.');
+    showNotice('Check ' + exercise.name, 'Set a valid range and check the rest duration and weight step.');
     return;
   }
   return plan;
