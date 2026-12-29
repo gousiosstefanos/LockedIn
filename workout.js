@@ -476,10 +476,6 @@ function removeSet(i, j) {
   save();
   if (newlyComplete) renderAdvance();
   else render();
-  const frame = undoFrame;
-  notify('Set removed', () => {
-    if (frame === undoFrame) undoAction();
-  });
 }
 
 function exerciseTools(i) {
