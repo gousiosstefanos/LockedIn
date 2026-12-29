@@ -41,9 +41,13 @@ Use a separate browser profile for each person. Signing out leaves a cached copy
 
 ## Routines and machine settings
 
+New accounts start with 20 exercises in the library, no saved routines and no workout history. On **Workout**, tap **+ Create routine** to build your own plan or **+ Empty workout** to start training right away. Existing accounts keep their routines. To remove any routine, including the original Upper body or Lower body, tap its pencil, choose **Delete routine** and confirm. Saved workouts and active sessions stay intact.
+
 The home screen shows Monday through Sunday, weekly totals and shortcuts to preview or edit each routine. Tap the workout count beside **This week** to change your weekly workout target or set targets for individual muscles. The same targets are available in **Statistics → Overview → Targets**.
 
 In the routine editor, tap **+ Add exercises** to search by name or filter by muscle. Tap the exercises in the order you want, then tap **Add selected**. Drag the handles to reorder, or tap a handle to move an exercise one place. You can also use the up and down arrow keys while the handle has focus.
+
+If an exercise is missing, tap **+ Create exercise** in the picker. The name starts with your search text. Creating it saves it to the library and adds it to your draft after any exercises you already selected. Tap **Save routine** to keep the draft. Closing the exercise form without saving returns you to the picker with your selections intact.
 
 Tap **⋯** next to an exercise for options. Lime text under the exercise shows any custom settings and superset partner.
 

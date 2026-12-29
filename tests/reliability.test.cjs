@@ -15,6 +15,7 @@ const model = vm.runInNewContext(
 const set = (kg, reps, rir) => ({ kg, reps, rir, done: true });
 function log() {
   const d = model.initial();
+  d.routines.push({ id: 'my-plan', name: 'Upper', ids: ['e1'] });
   d.workouts.push({
     id: 'day1',
     name: 'Upper',
@@ -25,6 +26,15 @@ function log() {
   });
   return d;
 }
+test('new accounts have an exercise library and no routines or training history', () => {
+  const d = model.initial();
+  assert.equal(d.exercises.length, 20);
+  assert.equal(d.routines.length, 0);
+  assert.equal(d.workouts.length, 0);
+  assert.equal(d.body.length, 0);
+  assert.equal(d.active, null);
+  assert.ok(model.validBackup(d));
+});
 test('backup validation accepts old logs but rejects bad dates, IDs, timer and numeric data', () => {
   assert.ok(model.validBackup(log()));
   for (const breakLog of [

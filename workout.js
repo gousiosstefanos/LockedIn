@@ -502,7 +502,7 @@ function pickExercise() {
   const items = available(db.active);
   openEditor(
     'Add exercise',
-    `<button class="full spaced" onclick="exerciseEditor(-1,true)">+ Create exercise</button>
+    `<button class="full spaced" onclick="exerciseEditor(-1,{addToSession:true})">+ Create exercise</button>
     <input type="search" placeholder="Search name or muscle" aria-label="Search exercises" oninput="filterList(this)">
     <div class="choices">${joinHTML(
       items,

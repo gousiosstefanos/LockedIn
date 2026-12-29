@@ -194,8 +194,6 @@ function filterChoices(container, matchesFilter) {
 
 function routineEditor(i = -1) {
   const r = db.routines[i] || { name: '', ids: [] };
-  const fixed = ['upper', 'lower'].includes(r.id);
-  const library = db.exercises.filter((e) => !e.deleted && allowed(e, r.id));
   openEditor(
     i === -1 ? 'Create routine' : 'Edit routine',
     `<form novalidate onsubmit="saveRoutine(event,${i})">
@@ -204,38 +202,41 @@ function routineEditor(i = -1) {
     <div class="routine-list"></div>
     <button class="full routine-add" type="button">+ Add exercises</button>
     <div class="dialog-actions"><button class="primary full">Save routine</button>
-      ${i >= 0 && !fixed ? `<button type="button" class="danger plain full" onclick="deleteRoutine(${i})">Delete routine</button>` : ''}
+      ${i >= 0 ? `<button type="button" class="danger plain full" onclick="deleteRoutine(${i})">Delete routine</button>` : ''}
     </div></form>`
   );
   const list = dialog.querySelector('.routine-list');
-  for (const id of r.ids) {
-    const exercise = ex(id);
-    if (library.includes(exercise)) appendRoutineExercise(list, exercise, r.plans?.[id]);
-  }
+  for (const e of routineExercises(r)) appendRoutineExercise(list, e, r.plans?.[e.id]);
   updateSupersetOptions(r.groups);
   setupRoutineDrag(list);
-  dialog.querySelector('.routine-add').onclick = () => chooseRoutineExercises(list, library);
+  dialog.querySelector('.routine-add').onclick = () => chooseRoutineExercises(list, r.id);
 }
 
-function chooseRoutineExercises(list, library) {
-  const included = new Set([...list.children].map((row) => routineDrafts.get(row).exercise));
-  const available = library.filter((e) => !included.has(e));
-  if (!available.length) {
-    return showNotice(
-      'Add exercises',
-      library.length
-        ? 'This routine already includes all available exercises.'
-        : 'Create an exercise in the library first.'
-    );
-  }
-  // Keep the original form, including unsaved edits, while the picker occupies the editor.
+// Retain the actual form controls, selections and listeners while a nested editor is open.
+function rememberEditor(trigger) {
   const previous = [...dialog.children];
   const scroll = dialog.scrollTop;
+  const cancel = dialog.oncancel;
+  return (event) => {
+    event?.preventDefault();
+    dialog.oncancel = cancel;
+    dialog.replaceChildren(...previous);
+    dialog.scrollTop = scroll;
+    trigger.focus({ preventScroll: true });
+  };
+}
+function chooseRoutineExercises(list, routineId) {
+  const included = new Set([...list.children].map((row) => routineDrafts.get(row).exercise));
+  const available = db.exercises.filter(
+    (e) => !e.deleted && allowed(e, routineId) && !included.has(e)
+  );
+  const back = rememberEditor(dialog.querySelector('.routine-add'));
   const selected = new Set();
   openEditor(
     'Add exercises',
     `<div class="routine-chooser">
     ${libraryFilters(available, 'exercises')}
+    <button class="plain accent create-exercise">+ Create exercise</button>
     <div class="choices">${joinHTML(
       available,
       (e, i) => `
@@ -251,13 +252,6 @@ function chooseRoutineExercises(list, library) {
   const chooser = dialog.querySelector('.routine-chooser');
   setupLibraryFilters(chooser, available);
   const add = chooser.querySelector('.primary');
-  function back(event) {
-    event.preventDefault();
-    dialog.oncancel = null;
-    dialog.replaceChildren(...previous);
-    dialog.scrollTop = scroll;
-    dialog.querySelector('.routine-add').focus({ preventScroll: true });
-  }
   const close = dialog.querySelector('[aria-label="Close"]');
   close.onclick = dialog.oncancel = back;
   chooser.querySelector('.choices').onclick = (event) => {
@@ -271,11 +265,23 @@ function chooseRoutineExercises(list, library) {
     add.disabled = !n;
     add.textContent = n ? `Add selected (${n})` : 'Add selected';
   };
-  add.onclick = (event) => {
-    back(event);
+  function addToDraft(created) {
+    back();
     for (const item of selected) appendRoutineExercise(list, available[item.value]);
+    if (created) appendRoutineExercise(list, created);
     updateSupersetOptions();
     dialog.scrollTop = dialog.scrollHeight;
+  }
+  add.onclick = () => addToDraft();
+  const create = chooser.querySelector('.create-exercise');
+  create.onclick = () => {
+    const returnToChooser = rememberEditor(create);
+    exerciseEditor(-1, {
+      name: chooser.querySelector('input[type=search]').value.trim().slice(0, 100),
+      routineId,
+      onCreate: addToDraft,
+    });
+    dialog.querySelector('[aria-label="Close"]').onclick = dialog.oncancel = returnToChooser;
   };
 }
 function saveRoutine(event, i) {
@@ -308,6 +314,7 @@ async function deleteRoutine(i) {
     ))
   )
     return;
+  archiveCopy(db, 'Before deleting a routine');
   db.routines.splice(i, 1);
   dialog.close();
   save();
@@ -337,9 +344,10 @@ function muscleOptions(current) {
   );
 }
 
-function exerciseEditor(i = -1, addToSession = false) {
+function exerciseEditor(i = -1, options = {}) {
+  const memberships = options.onCreate ? [] : db.routines;
   const e = db.exercises[i] || {
-    name: '',
+    name: options.name || '',
     muscle: '',
     kind: 'weight',
     category: 'both',
@@ -351,7 +359,7 @@ function exerciseEditor(i = -1, addToSession = false) {
   };
   openEditor(
     i === -1 ? 'Create exercise' : 'Edit exercise',
-    `<form onsubmit="saveExercise(event,${i},${addToSession})">
+    `<form>
     <label>Name<input name="name" value="${esc(e.name)}" required maxlength="100"></label>
     <label>Primary muscle<select name="muscle" required>
       <option value="" disabled ${e.muscle ? '' : 'selected'}>Select muscle group</option>
@@ -388,9 +396,9 @@ function exerciseEditor(i = -1, addToSession = false) {
       ${e.customRest ? '' : 'disabled'} value="${restSeconds(e)}"></label>
     </div>
     <label ${e.kind === 'timed' ? 'hidden' : ''}>Increment (kg)<input name="increment" inputmode="decimal" required value="${e.increment}"></label>
-    <p>Include in routines</p>
+    ${memberships.length ? '<p>Include in routines</p>' : ''}
     ${joinHTML(
-      db.routines,
+      memberships,
       (r) => `<label class="check"><input type="checkbox" name="routine" value="${r.id}"
       ${r.ids.includes(e.id) ? 'checked' : ''}>${esc(r.name)}</label>`
     )}
@@ -398,6 +406,7 @@ function exerciseEditor(i = -1, addToSession = false) {
       ${i < 0 ? '' : `<button type="button" class="danger full plain" onclick="deleteExercise(${i})">Delete exercise</button>`}</div>
     </form>`
   );
+  dialog.querySelector('form').onsubmit = (event) => saveExercise(event, i, options);
   setupSecondaryMuscles(e.secondary || []);
   updateMemberships(dialog.querySelector('[name=category]'));
 }
@@ -458,7 +467,7 @@ function changeLoadType(input) {
   f.elements.min.value = timed ? 30 : 8;
   f.elements.max.value = timed ? 60 : 12;
 }
-function saveExercise(event, i, addToSession = false) {
+function saveExercise(event, i, { addToSession, routineId, onCreate }) {
   event.preventDefault();
   const f = new FormData(event.target);
   const name = f.get('name').trim(),
@@ -471,13 +480,11 @@ function saveExercise(event, i, addToSession = false) {
   if (+f.get('min') > +f.get('max'))
     return showNotice('Check exercise details', 'Minimum reps cannot exceed maximum reps.');
   const e = db.exercises[i] || { id: uid(), kind: f.get('kind') };
-  if (
-    addToSession &&
-    !allowed({ id: e.id, category: f.get('category'), muscle }, workoutType(db.active))
-  )
+  const type = addToSession ? workoutType(db.active) : routineId;
+  if (!allowed({ id: e.id, category: f.get('category'), muscle }, type))
     return showNotice(
       'Workout category',
-      'Select a category that fits this workout or choose Both workouts.'
+      'Choose a matching category or select Upper and lower body.'
     );
   const secondary = f
     .getAll('secondary')
@@ -502,6 +509,11 @@ function saveExercise(event, i, addToSession = false) {
   });
   if (i < 0) {
     db.exercises.push(e);
+    if (onCreate) {
+      save();
+      render();
+      return onCreate(e);
+    }
     libraryGroup = 'all';
     libraryQuery = '';
   }

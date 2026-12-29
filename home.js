@@ -12,6 +12,27 @@ function navIcon(i) {
     '"/></svg>'
   );
 }
+function routineHeading() {
+  const create = (style) =>
+    `<button class="${style}" aria-haspopup="dialog" onclick="routineEditor()">+ Create routine</button>`;
+  const title = '<h1>Your routines</h1>';
+  if (db.routines.length)
+    return `<div class="between routine-heading">${title}${create('plain compact accent')}</div>`;
+  return `<div class="routine-heading">${title}</div>
+    <section class="first-routine">
+      <svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor">
+        <circle cx="32" cy="32" r="31" fill="currentColor" fill-opacity=".08" stroke-opacity=".22"/>
+        <g transform="rotate(-35 32 32)" stroke-width="2.5" stroke-linecap="round">
+          <rect x="17" y="21" width="6" height="22" rx="2"/>
+          <rect x="41" y="21" width="6" height="22" rx="2"/>
+          <path d="M12 26v12m40-12v12M23 32h18m-29 0h5m30 0h5"/>
+        </g>
+      </svg>
+      <h2>Create your first routine</h2>
+      <p>Save your exercises, sets and reps for your next workout.</p>
+      ${create('primary full')}
+    </section>`;
+}
 function homeScreen() {
   const all = completedLog(),
     start = weekStart(day()),
@@ -37,7 +58,7 @@ function homeScreen() {
    );
  })}</div>
  <div class="between"><small>${setCount(sumBy(week, count), true)}</small><small>${sumBy(week, (w) => log.get(w.id).length)} new records</small><small>${Math.round(sumBy(week, (w) => w.duration) / 60)} min</small></div></section>
- <div class="between routine-heading"><h1>Your routines</h1><button class="plain compact accent" onclick="changeTab('Settings');routineEditor()">+ Create routine</button></div>
+ ${routineHeading()}
  ${joinHTML(db.routines, (r, i) => {
    const { summary, last } = routineOverview(r, all);
    return `<section class="routine">

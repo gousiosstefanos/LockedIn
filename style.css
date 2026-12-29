@@ -1814,6 +1814,9 @@ dialog > .between {
   padding-bottom: 0;
   overscroll-behavior-y: none;
 }
+#editor label:has(+ .dialog-actions) {
+  margin-bottom: 0;
+}
 .dialog-actions {
   position: sticky;
   bottom: 0;

@@ -41,6 +41,11 @@ const assert = require('node:assert/strict');
       click = (name) => p.getByRole('button', { name, exact: true }).first().click();
     const login = async () => {
       await p.goto(site);
+      // Simulate an existing account signing in on a device with no cached data.
+      row = {
+        data: { ...(await ev(() => initial())), routines: require('./legacy-routines.json') },
+        updated_at: '2025-01-01T00:00:00Z',
+      };
       await p.fill('[name=email]', 'demo@example.org');
       await p.fill('[name=password]', 'example-123');
       await click('Sign in');
@@ -60,6 +65,8 @@ const assert = require('node:assert/strict');
     };
     await p.route(site + '**', serve);
     await login();
+    assert.deepEqual(await ev(() => db.routines), require('./legacy-routines.json'));
+    assert.ok(requests.every(([method]) => method === 'GET'));
 
     const sync = () =>
       p.waitForFunction(() => document.querySelector('#sync-status').textContent.includes('Synced'));
@@ -762,6 +769,7 @@ const assert = require('node:assert/strict');
     // A suggested rep increase should still target working set 2 after inserting a warm-up.
     await ev(() => {
       db = initial();
+      db.routines.push({ id: 'upper', name: 'Upper body', ids: ['e0', 'e1'] });
       db.workouts.push({
         id: uid(),
         name: 'Upper body',

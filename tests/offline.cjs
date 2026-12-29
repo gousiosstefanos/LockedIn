@@ -64,7 +64,7 @@ const server = http.createServer((req, res) => {
       await p.fill('[name=email]', 'demo@example.org');
       await p.fill('[name=password]', 'example-123');
       await click('Sign in');
-      await p.waitForSelector('.routine');
+      await p.waitForSelector('.first-routine');
       await p.waitForFunction(() =>
         document.querySelector('#sync-status').textContent.includes('Synced')
       );
@@ -72,6 +72,13 @@ const server = http.createServer((req, res) => {
     };
     await login();
 
+    await click('+ Create routine');
+    await p.fill('#editor [name=name]', 'Offline routine');
+    await click('+ Add exercises');
+    await p.locator('.routine-chooser .list-item').filter({ hasText: 'Pull ups' }).tap();
+    await p.locator('.routine-chooser .list-item').filter({ hasText: 'Seated rows' }).tap();
+    await click('Add selected (2)');
+    await click('Save routine');
     await click('Start workout');
     await click('Complete set 1');
     await p.context().setOffline(true);
@@ -97,6 +104,7 @@ const server = http.createServer((req, res) => {
     await p.context().setOffline(false);
     await p.waitForFunction(() => document.querySelector('#sync-status').textContent.includes('Synced'));
     assert.equal(row.data.workouts.length, 1);
+    assert.equal(row.data.routines[0].name, 'Offline routine');
     assert.deepEqual(errors, []);
     console.log('Service worker offline reopening and reconnect passed.');
   } finally {

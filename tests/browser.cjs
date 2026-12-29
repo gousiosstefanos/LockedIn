@@ -139,7 +139,15 @@ async function run(browser) {
   await click('Sign in');
   await page.getByText('Your routines').waitFor();
   await checkLongPress(page.locator('header img'), false);
-  await checkLongPress(page.locator('.routine .routine-edit').first(), false);
+  await page.getByText('Create your first routine').waitFor();
+  assert.equal(await page.locator('.routine').count(), 0);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await assertFit();
+  assert.ok(await page.evaluate(() =>
+    document.querySelector('.empty-workout').getBoundingClientRect().bottom <=
+      document.querySelector('#nav').getBoundingClientRect().top
+  ));
+  await page.setViewportSize({ width: 375, height: 760 });
   await page.locator('#app h1').dblclick({ position: { x: 16, y: 16 } });
   assert.equal(await page.evaluate(() => getSelection().toString()), '');
   assert.deepEqual(
@@ -157,7 +165,11 @@ async function run(browser) {
     document.querySelector('#sync-status').textContent.includes('Synced')
   );
   // Restore a former profile as a standalone exercise, retaining its original ID.
+  assert.equal(row.data.exercises.length, 20);
+  assert.deepEqual(row.data.routines, []);
+  assert.deepEqual(row.data.workouts, []);
   const legacy = structuredClone(row.data);
+  legacy.routines = structuredClone(require('./legacy-routines.json'));
   legacy.exercises.push({
     ...legacy.exercises[7],
     id: 'gym-b',
@@ -185,9 +197,37 @@ async function run(browser) {
       };
       Object.defineProperty(navigator, 'vibrate', { value: (pattern) => window.alerts.push(pattern) });
     });
+  const { menu, trigger, option, open, pick } = require('./picker.cjs')(page);
+  await click('+ Create routine');
+  await field('name').fill('Push day');
+  await click('+ Add exercises');
+  await page.locator('.routine-chooser .list-item').filter({ hasText: 'Shoulder press' }).tap();
+  const searchDraft = page.getByLabel('Search exercises', { exact: true });
+  await searchDraft.fill('Cable fly');
+  await click('+ Create exercise');
+  assert.equal(await field('name').inputValue(), 'Cable fly');
+  await page.keyboard.press('Escape');
+  assert.equal(await searchDraft.inputValue(), 'Cable fly');
+  assert.ok(await page.getByText('Add selected (1)').isVisible());
+  await click('+ Create exercise');
+  await pick('Primary muscle', 'Chest');
+  await click('Create exercise');
+  assert.deepEqual(await page.locator('.routine-name').allTextContents(), ['Shoulder press', 'Cable fly']);
+  assert.equal(await field('name').inputValue(), 'Push day');
+  assert.deepEqual((await data()).routines, []);
+  await click('Save routine');
+  assert.equal(await page.innerText('nav [aria-current]'), 'Workout');
+  assert.equal(await page.innerText('.routine h2'), 'Push day');
+  await checkLongPress(page.locator('.routine .routine-edit').first(), false);
+  const firstPlan = await data();
+  assert.deepEqual(firstPlan.routines[0].ids, ['e17', firstPlan.exercises.at(-1).id]);
+  await click('Edit Push day');
+  await click('Delete routine');
+  await respond('Delete routine');
+  await page.getByText('Create your first routine').waitFor();
+  assert.equal((await data()).exercises.at(-1).name, 'Cable fly');
   await trackSounds();
   await click('Settings');
-  const { menu, trigger, option, open, pick } = require('./picker.cjs')(page);
   const defaultRest = trigger('Default rest duration');
   const timerSummary = page.locator('#settings-rest summary');
   const timerValue = timerSummary.locator('small');
@@ -1020,6 +1060,14 @@ async function run(browser) {
     40
   );
   await click('Workout');
+  await click('Edit Upper body');
+  await click('Delete routine');
+  await respond('Cancel');
+  assert.deepEqual((await data()).routines, legacy.routines);
+  await click('Delete routine');
+  await respond('Delete routine');
+  assert.deepEqual((await data()).routines, [legacy.routines[1]]);
+  assert.deepEqual((await data()).workouts, legacy.workouts);
   await page.locator('.routine:has-text("Lower body") .primary').click();
   assert.match(await page.innerText('.current'), /Seat 4/);
   await click('Swap');

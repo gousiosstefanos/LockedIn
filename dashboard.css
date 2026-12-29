@@ -60,6 +60,46 @@ nav button {
   letter-spacing: -0.4px;
   margin: 0;
 }
+.first-routine {
+  text-align: center;
+  padding: clamp(18px, 4vh, 32px) 16px 16px;
+}
+.first-routine svg {
+  display: block;
+  margin: 0 auto 14px;
+  color: var(--lime);
+}
+.first-routine h2 {
+  font-size: 20px;
+  letter-spacing: -0.35px;
+  margin-bottom: 6px;
+}
+.first-routine p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 34ch;
+  margin: 0 auto 22px;
+}
+@media (max-height: 640px) {
+  .first-routine {
+    margin-block: 8px;
+    padding: 10px 12px 12px;
+  }
+  .first-routine svg {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 5px;
+  }
+  .first-routine h2 {
+    font-size: 18px;
+    margin-bottom: 3px;
+  }
+  .first-routine p {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+}
 .routine {
   margin: 9px 0 12px;
   padding: 14px;
@@ -321,6 +361,13 @@ dialog > .preview-heading {
   overflow-y: auto;
   overscroll-behavior: contain;
   flex: 1;
+}
+.routine-chooser .create-exercise {
+  text-align: left;
+  font-size: 15px;
+  padding-inline: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
 }
 .choice-number {
   flex: none;

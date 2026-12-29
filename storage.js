@@ -40,10 +40,7 @@ const initial = () => ({
     increment: 2.5,
     sets,
   })),
-  routines: [
-    { id: 'upper', name: 'Upper body', ids: seed.slice(0, 7).map((_, i) => 'e' + i) },
-    { id: 'lower', name: 'Lower body', ids: seed.slice(7, 13).map((_, i) => 'e' + (i + 7)) },
-  ],
+  routines: [],
   workouts: [],
   body: [],
   active: null,

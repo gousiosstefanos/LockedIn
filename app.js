@@ -122,7 +122,7 @@ function categoryOptions(value) {
   return [
     ['upper', 'Upper body'],
     ['lower', 'Lower body'],
-    ['both', 'Both workouts'],
+    ['both', 'Upper and lower body'],
     ['unclassified', 'Unclassified'],
   ]
     .map(([v, n]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${n}</option>`)
