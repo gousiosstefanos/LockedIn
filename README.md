@@ -39,6 +39,14 @@ Before the first invitation, verify these settings in the production project.
 
 Use a separate browser profile for each person. Signing out leaves a cached copy of the training log on the device. For expired or interrupted invitations, check the account in Supabase Authentication → Users before retrying. The tool never resets an existing account's password.
 
+## First-time setup
+
+After you sign in for the first time, choose a weekly workout goal (3 by default) and optionally enter your bodyweight in kilograms. Tap **Continue** to go to Home. You can edit the goal there. Your weight is saved as today's first measurement in **Statistics → Body**.
+
+If you leave bodyweight blank, you can still log reps and added weight. During your first workout with a bodyweight exercise, tap **Log bodyweight for volume estimates** to add it without leaving the workout.
+
+Setup appears only for newly created training logs. Existing logs open normally, even with no saved routines. Setup completion syncs with your training log. On a new device, sign in online so LockedIn can check for your existing log first.
+
 ## Routines and machine settings
 
 New accounts start with 44 exercises in the library, no saved routines and no workout history. On **Workout**, tap **+ Create routine** to build your own plan or **+ Empty workout** to start training right away. Existing accounts keep their routines. To remove any routine, including the original Upper body or Lower body, tap its pencil, choose **Delete routine** and confirm. Saved workouts and active sessions stay intact.

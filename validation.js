@@ -158,6 +158,7 @@ function validBackup(d) {
           )
       ) &&
       optional(d.weekTarget, (x) => integer(x, 1, 99)) &&
+      optional(d.setupComplete, (x) => typeof x === 'boolean') &&
       optional(d.muscleTargets, (m) => Object.values(m).every((x) => integer(x, 1, 999))) &&
       optional(
         d.goalHistory,

@@ -127,6 +127,23 @@ function exerciseSetCountLabel(item, open) {
   const total = item.sets.length;
   return `${item.sets.filter(valid).length} / ${open ? setCount(total) : total} ${open ? '⌃' : '⌄'}`;
 }
+function firstBodyweightTip(e, w) {
+  if (e.kind !== 'bodyweight' || !db.setupComplete || db.body.length || editing || w.past) return '';
+  if (db.workouts.some((log) => log.items.some((item) => ex(item.id)?.kind === 'bodyweight'))) return '';
+  return `<button class="plain accent weight-tip" aria-haspopup="dialog" onclick="logWorkoutWeight()">
+    + Log bodyweight for volume estimates</button>`;
+}
+function logWorkoutWeight() {
+  openEditor(
+    'Log bodyweight',
+    `<form onsubmit="saveBody(event)">
+      <input type="hidden" name="date" value="${db.active.date}">
+      <label>Bodyweight (kg)<input name="weight" inputmode="decimal" required autofocus></label>
+      <p class="muted">This adds a measurement to Statistics → Body for the workout date.</p>
+      <button class="primary full">Save bodyweight</button>
+    </form>`
+  );
+}
 function exerciseCard(item, i) {
   const w = db.active,
     e = currentExercise(item),
@@ -147,6 +164,7 @@ function exerciseCard(item, i) {
   let work = 0;
   return `<section class="exercise current">${heading}<div class="exercise-body">
     <p class="muted">${esc(e.muscle)} · ${e.min === e.max ? e.min : e.min + '–' + e.max}${e.kind === 'timed' ? ' s' : ' reps'}${restTimerEnabled() ? ' · ' + restLabel(restSeconds(e)) + ' rest' : ''}${e.kind === 'bodyweight' ? ' · Added kg' : ''}</p>
+    ${firstBodyweightTip(e, w)}
     ${e.machine ? '<p>' + esc(e.machine) + '</p>' : ''}
     ${hint ? `<p class="accent coach-tip" role="note" aria-label="LockedIn Coach">${coachLogo}${esc(hint)}</p>` : ''}
     ${canApply ? `<button class="compact full" onclick="useChallenge(${i})">Use ${target.reps != null ? target.reps + ' reps' : fmt(target.kg) + ' kg'} on set ${target.index + 1}</button>` : ''}

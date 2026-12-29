@@ -26,7 +26,7 @@ async function run(browser) {
   const reminders = [];
   const linkRequests = [];
   const verifications = [];
-  await page.route('**/*', async (route) => {
+  const serve = async (route) => {
     const req = route.request(),
       url = new URL(req.url());
     if (url.hostname === 'test.supabase.co') {
@@ -72,7 +72,8 @@ async function run(browser) {
         body: "window.LOCKEDIN_CONFIG={url:'https://test.supabase.co',key:'sb_publishable_fake'}",
       });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
-  });
+  };
+  await page.route('**/*', serve);
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
   const respond = async (name) => {
     const notice = page.getByRole('alertdialog');
@@ -136,8 +137,51 @@ async function run(browser) {
   await checkLongPress(page.locator('[name=password]'), true);
   await page.locator('[name=email]').fill('demo@example.org');
   await page.locator('[name=password]').fill('mock');
+  failSync = true;
   await click('Sign in');
+  await page.locator('#retry-load').waitFor();
+  assert.ok(await page.locator('#app').isHidden());
+  assert.equal(await page.locator('#first-run').count(), 0);
+  failSync = false;
+  await click('Try again');
+  await page.locator('#first-run').waitFor();
+  assert.equal(row.data.setupComplete, false);
+  assert.ok(await page.locator('#nav').isHidden());
+  assert.ok(await page.locator('#app').isHidden());
+  await page.reload();
+  await page.locator('#first-run').waitFor();
+  const goal = page.getByLabel('Workouts per week', { exact: true });
+  const weightSetup = page.locator('#first-weight');
+  assert.equal(await goal.inputValue(), '3');
+  assert.equal(await weightSetup.inputValue(), '');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await assertFit();
+  assert.ok(await page.evaluate(() =>
+    document.querySelector('#enter-app').getBoundingClientRect().bottom <= innerHeight
+  ));
+  await goal.fill('1');
+  assert.ok(await page.locator('#fewer').isDisabled());
+  await goal.fill('99');
+  assert.ok(await page.locator('#more').isDisabled());
+  await goal.fill('0');
+  await click('Continue');
+  assert.equal(await goal.getAttribute('aria-invalid'), 'true');
+  await goal.fill('3');
+  await click('Increase weekly goal');
+  assert.equal(await goal.inputValue(), '4');
+  await weightSetup.fill('0');
+  await click('Continue');
+  assert.equal(await weightSetup.getAttribute('aria-invalid'), 'true');
+  assert.equal((await data()).setupComplete, false);
+  await weightSetup.fill('74,5');
+  await page.evaluate(() => window.lockedInCloud.refresh());
+  assert.equal(await weightSetup.inputValue(), '74,5');
+  await click('Continue');
   await page.getByText('Your routines').waitFor();
+  assert.equal(await page.locator('.week-target').innerText(), '0 / 4 workouts');
+  assert.ok(await page.getByText('Choose from 44 exercises or add your own.').isVisible());
+  assert.deepEqual((await data()).body, [{ date: await page.evaluate(() => day()), v: 74.5 }]);
+  assert.equal((await data()).setupComplete, true);
   await checkLongPress(page.locator('header img'), false);
   await page.getByText('Create your first routine').waitFor();
   assert.equal(await page.locator('.routine').count(), 0);
@@ -168,7 +212,27 @@ async function run(browser) {
   assert.equal(row.data.exercises.length, 44);
   assert.deepEqual(row.data.routines, []);
   assert.deepEqual(row.data.workouts, []);
-  const legacy = structuredClone(row.data);
+  assert.deepEqual(row.data, await data());
+  // A second device should recognize both a completed setup and a pre-setup empty account.
+  const savedAccount = row;
+  const emptyAccount = { data: await page.evaluate(() => initial()), updated_at: savedAccount.updated_at };
+  for (const account of [savedAccount, emptyAccount]) {
+    row = account;
+    const second = await browser.newPage({ serviceWorkers: 'block' });
+    second.setDefaultTimeout(4000);
+    await second.route('**/*', serve);
+    await second.goto(site);
+    await second.fill('[name=email]', 'demo@example.org');
+    await second.fill('[name=password]', 'mock');
+    await second.getByRole('button', { name: 'Sign in' }).click();
+    await second.waitForSelector('.first-routine');
+    assert.equal(await second.locator('#first-run').count(), 0);
+    assert.deepEqual(await second.evaluate(() => db), account.data);
+    assert.equal(row, account);
+    await second.close();
+  }
+  row = savedAccount;
+  const legacy = structuredClone(emptyAccount.data);
   const additions = legacy.exercises.slice(20);
   legacy.exercises = structuredClone(require('./legacy-exercises.cjs'));
   legacy.routines = structuredClone(require('./legacy-routines.json'));
@@ -1287,7 +1351,7 @@ async function run(browser) {
     updated_at: '2026-01-02T00:00:00Z',
   };
   await page.locator('#sync-now').click();
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('lockedin-v1')).body.length === 1);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('lockedin-v1')).body[0]?.v === 75);
   assert.deepEqual(await data(), row.data);
   await click('Settings');
   if (await page.locator('#sync-now').isHidden())

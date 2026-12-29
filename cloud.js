@@ -15,6 +15,7 @@
   const put = (k, v) => localStorage.setItem(prefix + k, JSON.stringify(v));
   let session = get('session'),
     meta = get('meta'),
+    checkPendingSetup = db.setupComplete === false && navigator.onLine,
     busy = false,
     conflict = null,
     changedTimer,
@@ -305,10 +306,36 @@
       throw Error('Cloud changed during sync. Retry to compare both versions.');
     updateMeta(x, result[0].updated_at);
   }
+  function finishSetup(weekTarget, weight) {
+    if (!session || stopped || conflict || recoveryRequired || db.setupComplete !== false) return;
+    const next = { ...db, weekTarget, setupComplete: true };
+    if (weight != null) next.body = [...db.body, { date: day(), v: weight }];
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      return showNotice('Could not save setup', 'Free up storage on this device and try again.');
+    }
+    db = next;
+    message = 'Changes pending';
+    changeTab('Workout');
+    const heading = app.querySelector('h1');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    if (busy) schedule();
+    else sync();
+  }
   function show() {
-    const locked = recoveryRequired || !session || !configured || stopped;
+    // A blank device may belong to a returning user. Wait for the first cloud read.
+    const checking =
+      session &&
+      !conflict &&
+      !recoveryRequired &&
+      ((!meta?.stamp && !meaningful(db)) ||
+        (checkPendingSetup && navigator.onLine && db.setupComplete === false));
+    const locked = recoveryRequired || !session || !configured || stopped || checking;
     const badge = document.querySelector('#sync-status');
     document.body.classList.toggle('cloud-locked', locked);
+    showFirstRun(!locked && !conflict && db.setupComplete === false, finishSetup);
     if (locked) {
       refreshScreenLock();
       badge.hidden = true;
@@ -336,6 +363,19 @@
     }
     if (recoveryRequired) {
       recoveryPanel();
+      return;
+    }
+    if (checking) {
+      if (busy) {
+        panel.innerHTML = '<p class="muted" role="status">Loading your training log…</p>';
+        return;
+      }
+      panel.innerHTML = `<section class="cloud-login"><h2>Connect to load your training log</h2>
+        <p class="muted" role="status">${navigator.onLine ? esc(message) : 'Check your connection and try again.'}</p>
+        <button class="primary full" id="retry-load">Try again</button>
+        <button class="plain full" id="sign-out">Sign out</button></section>`;
+      panel.querySelector('#retry-load').onclick = () => sync();
+      panel.querySelector('#sign-out').onclick = logout;
       return;
     }
     const status = navigator.onLine
@@ -444,6 +484,7 @@
           'This device is linked to a different account. Export its data before switching accounts.'
         );
       setSession(s);
+      checkPendingSetup = db.setupComplete === false;
       message = 'Signed in. Checking cloud…';
     } catch (e) {
       message = e.message;
@@ -490,7 +531,14 @@
     if (!row) {
       if (meta?.stamp)
         throw Error('Cloud row is missing. Local data preserved. Contact support before restoring.');
+      // Only a newly created, pristine account opts in. Older logs have no setup flag.
+      const newAccount = !meaningful(local);
+      if (newAccount) local.setupComplete = false;
       await write(t, local, null);
+      if (newAccount) {
+        db.setupComplete = false;
+        localStorage.setItem(KEY, JSON.stringify(db));
+      }
       return true;
     }
     if (!good(row.data)) throw Error('Unexpected cloud format. Local data preserved.');
@@ -530,6 +578,7 @@
     } catch (e) {
       message = 'Not synced: ' + e.message + ' — local data retained.';
     } finally {
+      checkPendingSetup = false;
       busy = false;
       show();
       if (session && meta && !equal(db, meta.base) && !conflict && message.startsWith('Synced'))

@@ -64,13 +64,18 @@ const server = http.createServer((req, res) => {
       await p.fill('[name=email]', 'demo@example.org');
       await p.fill('[name=password]', 'example-123');
       await click('Sign in');
-      await p.waitForSelector('.first-routine');
-      await p.waitForFunction(() =>
-        document.querySelector('#sync-status').textContent.includes('Synced')
-      );
+      await p.waitForSelector('#first-run');
       await ev(() => navigator.serviceWorker.ready.then(() => true));
     };
     await login();
+    await p.context().setOffline(true);
+    await p.reload();
+    await click('Continue');
+    await p.waitForSelector('.first-routine');
+    assert.deepEqual(await ev(() => [db.setupComplete, db.weekTarget, db.body]), [true, 3, []]);
+    await p.reload();
+    await p.waitForSelector('.first-routine');
+    assert.equal(await p.locator('#first-run').count(), 0);
 
     await click('+ Create routine');
     await p.fill('#editor [name=name]', 'Offline routine');
@@ -80,8 +85,12 @@ const server = http.createServer((req, res) => {
     await click('Add selected (2)');
     await click('Save routine');
     await click('Start workout');
+    await p.locator('.weight-tip').click();
+    await p.locator('#editor [name=weight]').fill('80,5');
+    await click('Save bodyweight');
+    assert.equal(await p.locator('.weight-tip').count(), 0);
+    assert.deepEqual(await ev(() => db.body), [{ date: await ev(() => day()), v: 80.5 }]);
     await click('Complete set 1');
-    await p.context().setOffline(true);
     await p.reload();
     await p.waitForSelector('#timer');
     assert.equal(await ev(() => count(db.active)), 1);
@@ -104,6 +113,8 @@ const server = http.createServer((req, res) => {
     await p.context().setOffline(false);
     await p.waitForFunction(() => document.querySelector('#sync-status').textContent.includes('Synced'));
     assert.equal(row.data.workouts.length, 1);
+    assert.equal(row.data.setupComplete, true);
+    assert.equal(row.data.body[0].v, 80.5);
     assert.equal(row.data.routines[0].name, 'Offline routine');
     assert.deepEqual(errors, []);
     console.log('Service worker offline reopening and reconnect passed.');

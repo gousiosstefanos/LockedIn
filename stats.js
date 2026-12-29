@@ -418,7 +418,7 @@ function saveBody(event) {
     date = data.get('date');
   if (!validDate(date) || date > day())
     return showNotice('Check date', 'Choose today or an earlier date.');
-  const filled = Object.keys(bodyFields).filter((k) => data.get(k).trim());
+  const filled = Object.keys(bodyFields).filter((k) => data.get(k)?.trim());
   if (!filled.length) return showNotice('Check measurements', 'Enter a weight or measurement.');
   const values = filled.map((key) => ({ key, date, v: normalizeWeight(data.get(key)) }));
   if (
@@ -445,6 +445,7 @@ function saveBody(event) {
   }
   if (!filled.includes(bodyKey)) bodyKey = filled[0];
   save();
+  if (dialog.contains(event.target)) dialog.close();
   render();
   notify('Measurements saved');
 }

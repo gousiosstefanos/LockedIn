@@ -105,6 +105,7 @@ test('backup validation accepts old logs but rejects bad dates, IDs, timer and n
     (d) => d.body.push({ date: '2024-02-29', v: 0 }),
     (d) => (d.version = 9),
     (d) => (d.libraryVersion = 'unknown'),
+    (d) => (d.setupComplete = 'false'),
   ]) {
     const d = log();
     breakLog(d);

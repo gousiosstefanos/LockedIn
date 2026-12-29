@@ -12,12 +12,90 @@ function navIcon(i) {
     '"/></svg>'
   );
 }
+// Leave an in-progress form intact across background sync and connectivity changes.
+function showFirstRun(visible, finishSetup) {
+  const existing = document.querySelector('#first-run');
+  if (!visible) {
+    existing?.remove();
+    return;
+  }
+  if (existing) return;
+  const screen = document.createElement('main');
+  screen.id = 'first-run';
+  screen.innerHTML = `
+  <div class="intro-inner">
+    <img alt="" src="icon.png" width="64" height="64">
+    <h1 tabindex="-1">Welcome to Locked<span class="accent">In.</span></h1>
+    <p class="lead">Set a goal for your week, then build a routine or jump straight into a workout.</p>
+    <form id="intro-form" novalidate>
+      <section class="week-card">
+        <label for="weekly-count">Workouts per week</label>
+        <div class="weekly-adjust">
+          <button type="button" aria-label="Decrease weekly goal" id="fewer">−</button>
+          <input type="text" inputmode="numeric" id="weekly-count" autocomplete="off" required maxlength="2" value="3" aria-describedby="weekly-help">
+          <button type="button" aria-label="Increase weekly goal" id="more">+</button>
+        </div>
+        <small id="weekly-help">You can change this on Home anytime.</small>
+      </section>
+      <section class="starting-weight">
+        <div class="between"><label for="first-weight">Bodyweight</label><small id="weight-optional">Optional</small></div>
+        <div class="number-entry">
+          <input type="text" id="first-weight" inputmode="decimal" aria-describedby="weight-units weight-optional weight-info" placeholder="Enter your weight" autocomplete="off">
+          <span id="weight-units">kg</span>
+        </div>
+        <small id="weight-info">Helps estimate how much you lift during exercises like pull-ups and dips.</small>
+      </section>
+      <p class="cloud-error" aria-live="polite" id="setup-error" hidden></p>
+      <button class="primary full" id="enter-app">Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="19" height="19" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    </form>
+  </div>`;
+  app.after(screen);
+  const weekly = screen.querySelector('#weekly-count');
+  const weight = screen.querySelector('#first-weight');
+  const error = screen.querySelector('#setup-error');
+  const fewer = screen.querySelector('#fewer');
+  const more = screen.querySelector('#more');
+  function refreshSetup() {
+    error.hidden = true;
+    weekly.removeAttribute('aria-invalid');
+    weight.removeAttribute('aria-invalid');
+    fewer.disabled = +weekly.value === 1;
+    more.disabled = +weekly.value === 99;
+  }
+  function step(n) {
+    const current = /^\d+$/.test(weekly.value) ? +weekly.value : 3;
+    weekly.value = Math.max(1, Math.min(99, current + n));
+    refreshSetup();
+  }
+  function invalid(input, msg) {
+    error.textContent = msg;
+    error.hidden = false;
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+  }
+  fewer.onclick = () => step(-1);
+  more.onclick = () => step(1);
+  weekly.oninput = weight.oninput = refreshSetup;
+  screen.querySelector('form').onsubmit = (event) => {
+    event.preventDefault();
+    const text = normalizeWeight(weight.value);
+    if (!/^\d+$/.test(weekly.value) || !integer(+weekly.value, 1, 99))
+      return invalid(weekly, 'Enter a weekly goal between 1 and 99 workouts.');
+    if (text && (!isWeight(text) || +text < 1 || +text > 1000))
+      return invalid(weight, 'Enter a weight between 1 and 1000 kg or leave it blank.');
+    finishSetup(+weekly.value, text ? +text : null);
+  };
+  window.scrollTo(0, 0);
+  screen.querySelector('h1').focus({ preventScroll: true });
+}
+
 function routineHeading() {
   const create = (style) =>
     `<button class="${style}" aria-haspopup="dialog" onclick="routineEditor()">+ Create routine</button>`;
   const title = '<h1>Your routines</h1>';
   if (db.routines.length)
     return `<div class="between routine-heading">${title}${create('plain compact accent')}</div>`;
+  const librarySize = db.exercises.filter((e) => !e.deleted).length;
   return `<div class="routine-heading">${title}</div>
     <section class="first-routine">
       <svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor">
@@ -29,7 +107,7 @@ function routineHeading() {
         </g>
       </svg>
       <h2>Create your first routine</h2>
-      <p>Save your exercises, sets and reps for your next workout.</p>
+      <p>${librarySize > 1 ? 'Choose from ' + librarySize + ' exercises or add your own.' : 'Save your exercises, sets and reps for your next workout.'}</p>
       ${create('primary full')}
     </section>`;
 }
