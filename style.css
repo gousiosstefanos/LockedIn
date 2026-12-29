@@ -64,7 +64,7 @@ body {
   font-size: 39px;
   line-height: 1;
   letter-spacing: -1.7px;
-  animation: launch-exit 980ms both;
+  animation: launch-exit 1590ms ease-in-out both;
 }
 #launch svg {
   animation: launch-settle 310ms 530ms both;
@@ -76,7 +76,8 @@ body {
   animation: launch-light 150ms 510ms both;
 }
 @keyframes launch-exit {
-  0%, 85.71% { opacity: 1; }
+  /* Settle at 840ms, hold for 400ms, then fade over the final 350ms. */
+  0%, 78% { opacity: 1; }
   100% { opacity: 0; }
 }
 @keyframes launch-fade {

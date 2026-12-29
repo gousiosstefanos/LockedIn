@@ -288,7 +288,7 @@ function launchAnimation() {
   };
   // Keep the app accessible if animations are interrupted or disabled.
   screen.hidden = false;
-  setTimeout(() => screen.remove(), 1800);
+  setTimeout(() => screen.remove(), 2600);
 }
 launchAnimation();
 render();
