@@ -1,4 +1,4 @@
-const CACHE = 'lockedin-shell-v102';
+const CACHE = 'lockedin-shell-v103';
 const FILES = [
   './',
   './index.html',
@@ -28,6 +28,7 @@ const FILES = [
   './manifest.json',
   './icon.png',
   './icon-512.png',
+  './lock.wav',
 ];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 self.addEventListener('activate', (e) =>

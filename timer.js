@@ -2,6 +2,12 @@
 let audioContext;
 const alertsEnabled = () => localStorage.getItem('lockedin-alerts') !== 'off';
 const workoutSoundsEnabled = () => localStorage.getItem('lockedin-workout-sounds') !== 'off';
+const startupSoundEnabled = () => localStorage.getItem('lockedin-startup-sound') === 'on';
+function playLockSound(clip) {
+  // Browsers can deny autoplay. Never replay a missed click on a later interaction.
+  clip.play().catch(() => {});
+  setTimeout(() => clip.pause(), 400);
+}
 function prepareSound() {
   try {
     const Audio = window.AudioContext || window.webkitAudioContext;

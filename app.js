@@ -280,8 +280,17 @@ function launchAnimation() {
     screen.remove();
     return;
   }
+  const click = startupSoundEnabled() ? new Audio('lock.wav') : null;
   screen.onanimationstart = (event) => {
-    if (event.target === screen) motion.beginElement();
+    if (event.target !== screen) return;
+    motion.beginElement();
+    if (!click) return;
+    const start = performance.now();
+    // The impact is 90% into the 610ms motion, 11ms into the recording.
+    setTimeout(() => {
+      if (screen.isConnected && !document.hidden && performance.now() - start < 610)
+        playLockSound(click);
+    }, 538);
   };
   screen.onanimationend = (event) => {
     if (event.target === screen) screen.remove();

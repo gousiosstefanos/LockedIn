@@ -30,12 +30,14 @@ const files = new Set([
   'settings.js',
   'icon.png',
   'icon-512.png',
+  'lock.wav',
 ]);
 const types = {
   '.html': 'text/html',
   '.css': 'text/css',
   '.js': 'text/javascript',
   '.png': 'image/png',
+  '.wav': 'audio/wav',
 };
 
 http
