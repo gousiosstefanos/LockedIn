@@ -254,6 +254,10 @@ button.danger,
 .cloud-error {
   color: #ff9b9b;
 }
+button.discard-workout {
+  background: #351b20;
+  border: 1px solid #bd464d;
+}
 button.compact,
 .order-controls button {
   font-size: 14px;
@@ -1265,6 +1269,25 @@ section.session-list {
   display: block;
   height: 100%;
   background: var(--lime);
+}
+button.set-goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--card);
+  border-color: var(--line);
+}
+.set-goal svg,
+.set-goal span {
+  color: var(--lime);
+}
+.set-goal span {
+  margin-left: auto;
+  font-size: 22px;
+  line-height: 1;
 }
 button.goal-card {
   display: block;

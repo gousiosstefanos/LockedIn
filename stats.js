@@ -333,7 +333,8 @@ function exerciseProgress() {
       )}</select></label>
       <label>Metric<select onchange="metric=this.value;render()">${options(Object.entries(labels), metric)}</select></label>
     </div>
-    ${e.deleted || timed ? '' : e.goal ? goalCard(e, allSets) : `<button class="list-item" onclick="goalEditor('${e.id}')">+ Set training goal<small>›</small></button>`}
+    ${e.deleted || timed ? '' : e.goal ? goalCard(e, allSets) : `<button class="full set-goal" aria-haspopup="dialog" onclick="goalEditor('${e.id}')">
+      ${statIcon('goals')}Set training goal<span aria-hidden="true">+</span></button>`}
     ${!timed && plateau(all.map((w) => rows(w, e.id))) ? '<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>' : ''}
     ${body && available.length < all.length ? `<p class="notice"><strong>Some workouts are missing your bodyweight.</strong> They don’t count toward volume or 1RM charts and records.<br>${bodyweightHint}</p>` : ''}
     <section>${graph(points, unit(metric), metric === 'weight' ? e.goal?.kg : metric === 'reps' ? e.goal?.reps : null)}</section>

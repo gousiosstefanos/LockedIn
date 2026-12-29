@@ -116,10 +116,9 @@ function coach(all) {
           : '';
     if (line || challenge) lines.push({ date: last.date, id: e.id, text: line + challenge });
   }
-  const n = all.filter((w) => w.date >= weekStart(day())).length;
-  return `<section class="week-card"><h2 class="overview-title">${coachLogo}LockedIn Coach</h2><p>${n} of ${db.weekTarget || 3} workouts this week · ${averageDuration(all.filter((w) => w.date >= cutoff(30)))} min average over 30 days</p>
+  return `<section class="week-card"><h2 class="overview-title">${coachLogo}LockedIn Coach</h2>
  ${joinHTML(lines.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), (x) => `<button class="list-item insight" onclick="showExercise('${x.id}')"><strong>${esc(ex(x.id).name)}</strong><small>${esc(x.text)}</small></button>`) || '<small>Log working sets to see recent changes and optional targets.</small>'}
- <small>Based on your saved log · calculated on this device</small></section>`;
+ </section>`;
 }
 function showExercise(id) {
   selected = id;

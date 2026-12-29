@@ -104,7 +104,7 @@ function workout() {
     )}
     <button class="full" onclick="pickExercise()">+ Add exercise</button>
     <p><button class="primary full" id="finish" onclick="finish()">${editing ? 'Save edited workout' : 'Finish workout'}</button></p>
-    <button class="danger plain full" onclick="cancelWorkout()">Discard ${editing ? 'changes' : 'workout'}</button>`;
+    <button class="danger full ${editing ? 'plain' : 'discard-workout'}" onclick="cancelWorkout()">Discard ${editing ? 'changes' : 'workout'}</button>`;
   showUndo();
   updateTotals();
 }
