@@ -1301,6 +1301,30 @@ const assert = require('node:assert/strict');
     await p.getByRole('button', { name: 'Edit Push day', exact: true }).waitFor({ state: 'detached' });
     await p.locator('#editor').waitFor({ state: 'hidden' });
     assert.ok(await ev(() => !db.rotation && validBackup(db)));
+    // Resuming on Monday must update the week without a tab change or cloud edit.
+    const sunday = await ev(() => new Date(2026, 0, 4, 23, 59).getTime());
+    await p.clock.setFixedTime(sunday);
+    await ev(() => {
+      db.workouts = [{ ...db.workouts.at(-1), date: day() }];
+      db.weekTarget = 3;
+      changeTab('Workout');
+      window.dispatchEvent(new Event('focus'));
+    });
+    assert.equal(await weeklyTarget.innerText(), '1 / 3 workouts');
+    await p.clock.setFixedTime(sunday + 120000);
+    await ev(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await p.getAttribute('#home-date', 'datetime'), '2026-01-05');
+    assert.equal(await weeklyTarget.innerText(), '0 / 3 workouts');
+    assert.equal(await p.locator('.week-strip .trained').count(), 0);
+
+    // A visible page also rolls over without any lifecycle event.
+    await p.clock.setFixedTime(sunday + 86400000 + 120000);
+    await p.waitForSelector('#home-date[datetime="2026-01-06"]');
+    await click('Start workout');
+    const activeAtMidnight = await ev(() => db.active);
+    await p.clock.setFixedTime(sunday + 2 * 86400000 + 120000);
+    await ev(() => window.dispatchEvent(new Event('pageshow')));
+    assert.deepEqual(await ev(() => db.active), activeAtMidnight);
     assert.deepEqual(errors, []);
     console.log(
       'Routine plans, supersets, undo, timers, equipment notes, recovery, reporting and history passed.'

@@ -214,6 +214,30 @@ function changeTab(next) {
   render();
   window.scrollTo(0, 0);
 }
+let displayedDay = day();
+function refreshDay() {
+  if (document.hidden || document.body.classList.contains('cloud-locked')) return;
+  const today = day();
+  if (today === displayedDay || dialog.open || notice.open || pickerDialog.open) return;
+
+  // Keep the current calendar moving, but leave older periods selected.
+  if (month === displayedDay.slice(0, 7)) month = today.slice(0, 7);
+  if (activityYear === displayedDay.slice(0, 4)) activityYear = today.slice(0, 4);
+  displayedDay = today;
+
+  // Never rebuild a live session, an open summary or a settings form at midnight.
+  if (tab === 'Settings' || (tab === 'Workout' && (db.active || summaryId))) return;
+  if (tab === 'Statistics' && statsPage === 'Body') {
+    const date = app.querySelector('input[name=date]');
+    date.max = today;
+    if (date.value === date.defaultValue && !date.form.matches(':focus-within') &&
+        ![...date.form.querySelectorAll('input:not([type=date])')].some((input) => input.value)) {
+      date.value = date.defaultValue = today;
+    }
+    return;
+  }
+  render();
+}
 function render() {
   const tabs = { Workout: workout, Statistics: statistics, History: showHistory, Settings: settings };
   document.querySelector('#nav').innerHTML = joinHTML(
@@ -285,7 +309,13 @@ function launchAnimation() {
 }
 launchAnimation();
 render();
-setInterval(updateTimer, 1000);
+setInterval(() => {
+  updateTimer();
+  refreshDay();
+}, 1000);
+document.addEventListener('visibilitychange', refreshDay);
+window.addEventListener('focus', refreshDay);
+window.addEventListener('pageshow', refreshDay);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data !== 'open-workout' || document.body.classList.contains('cloud-locked')) return;
