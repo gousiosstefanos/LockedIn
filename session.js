@@ -1,13 +1,13 @@
 'use strict';
 let undoFrame = null;
+function planHistory(id, w, log = ordered()) {
+  const recent = log.filter((x) => before(x, w) && rows(x, id).length);
+  if (!db.routines.find((r) => r.id === w.routineId)?.plans?.[id]) return recent;
+  const matches = recent.filter((x) => x.routineId === w.routineId);
+  return matches.length ? matches : recent;
+}
 function previousPlan(id, w) {
-  const recent = previous(id, w);
-  if (!w.routineId || !db.routines.find((r) => r.id === w.routineId)?.plans?.[id]) return recent;
-  return (
-    ordered()
-      .reverse()
-      .find((x) => x.routineId === w.routineId && before(x, w) && rows(x, id).length) || recent
-  );
+  return planHistory(id, w).at(-1);
 }
 function editMachine(index) {
   const e = ex(db.active.items[index].id);

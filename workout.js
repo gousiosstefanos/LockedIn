@@ -131,6 +131,7 @@ function exerciseSetCountLabel(item, open) {
 function firstBodyweightTip(e, w) {
   if (e.kind !== 'bodyweight' || !db.setupComplete || db.body.length || editing || w.past) return '';
   if (db.workouts.some((log) => log.items.some((item) => ex(item.id)?.kind === 'bodyweight'))) return '';
+  if (w.items.find((item) => ex(item.id)?.kind === 'bodyweight')?.id !== e.id) return '';
   return `<button class="plain accent weight-tip" aria-haspopup="dialog" onclick="logWorkoutWeight()">
     + Log bodyweight for volume estimates</button>`;
 }
@@ -145,6 +146,19 @@ function logWorkoutWeight() {
     </form>`
   );
 }
+function liveCoach(item, history, open) {
+  if (editing || db.active.past) return '';
+  const target = coachAdvice(item, history);
+  if (!target) return '';
+  const regular = item.sets.filter(regularSet);
+  const required = target.loads?.length ?? target.index + 1;
+  if (regular.length < required) return '';
+  const reached = coachReached(target, item.sets);
+  if (!open) return reached ? '<small class="accent coach-success">✓ Coach target reached</small>' : '';
+  const message = reached ? '<strong>✓ Coach target reached</strong>'
+    : `<strong>${esc(target.title)}</strong><small>${esc(target.detail)}</small>`;
+  return `<p class="accent coach-tip" role="status" aria-label="LockedIn Coach">${coachLogo}<span>${message}</span></p>`;
+}
 function exerciseCard(item, i) {
   const w = db.active,
     e = currentExercise(item),
@@ -154,17 +168,18 @@ function exerciseCard(item, i) {
     <button class="card-title" aria-expanded="${open}" onclick="expandItem(${i})">
     <strong>${complete(item) ? '<span class="accent">✓ </span>' : ''}${esc(e.name)}${item.group ? ' <small class="accent">Superset</small>' : ''}</strong>
     <span>${exerciseSetCountLabel(item, open)}</span></button></div>`;
-  if (!open) return `<section class="exercise">${heading}</section>`;
-  const p = previousPlan(item.id, w),
+  const history = open || (coachEnabled() && item.sets.some(working)) ? planHistory(item.id, w) : [];
+  const hint = coachEnabled() ? liveCoach(item, history, open) : '';
+  if (!open) return `<section class="exercise">${heading}${hint}</section>`;
+  const p = history.at(-1),
     old = rows(p, item.id);
-  const hint = nextTarget(e, old, item.sets.filter((s) => !s.warmup).length);
   const previousNote = p?.items.find((x) => x.id === item.id)?.note;
   let work = 0;
   return `<section class="exercise current">${heading}<div class="exercise-body">
     <p class="muted">${esc(e.muscle)} · ${e.min === e.max ? e.min : e.min + '–' + e.max}${e.kind === 'timed' ? ' s' : ' reps'}${restTimerEnabled() ? ' · ' + restLabel(restSeconds(e)) + ' rest' : ''}${e.kind === 'bodyweight' ? ' · Extra weight (kg)' : ''}</p>
     ${firstBodyweightTip(e, w)}
     ${e.machine ? '<p>' + esc(e.machine) + '</p>' : ''}
-    ${hint ? `<p class="accent coach-tip" role="note" aria-label="LockedIn Coach">${coachLogo}${esc(hint)}</p>` : ''}
+    ${hint}
     ${e.goal ? `<small class="workout-goal">Goal · ${goalLabel(e.goal)}</small>` : ''}
     <div class="sets captions ${e.kind === 'timed' ? 'timed' : ''}"><span>Set</span><span class="previous-set">Previous</span>${e.kind === 'timed' ? '<span>Seconds</span>' : '<span>kg</span><span>Reps</span>'}<span>Done</span></div>
     ${joinHTML(item.sets, (s, j) => {
@@ -292,6 +307,11 @@ function editSet(i, j, k, v) {
     undoFrame.key = k;
   }
   s[k] = value;
+  if (s.done) {
+    const item = db.active.items[i];
+    const tip = app.querySelector('.current .coach-tip');
+    if (tip) tip.outerHTML = liveCoach(item, planHistory(item.id, db.active), true);
+  }
   save();
   updateTimer();
   showUndo();
@@ -334,6 +354,12 @@ function toggleSet(i, j) {
         : 'Enter a weight of zero or more and a positive whole number of reps.'
     );
   }
+  // Fill only blank working weights, within the same undo step as completion.
+  if (s.done && regularSet(s) && ex(item.id).kind === 'weight') {
+    for (const later of item.sets.slice(j + 1)) {
+      if (!later.done && regularSet(later) && later.kg === '') later.kg = s.kg;
+    }
+  }
   if (!s.done && s.sid && db.timer?.sid === s.sid) db.timer = null;
   const partner = s.done && nextInGroup(item);
   if (s.done && partner) db.timer = null;
@@ -347,14 +373,7 @@ function toggleSet(i, j) {
   const done = complete(item);
   const alternate = s.done && (partner || firstInGroup(item));
   if (alternate) expanded = alternate.id;
-  if (done) {
-    expanded = nextExercise(w.items, i)?.id || '';
-    if (!editing) {
-      const current = { ...w, items: [item] };
-      const hits = recordLog([...ordered().filter((x) => before(x, w)), current]).get(w.id);
-      if (hits.length) notify(`PR · ${ex(item.id).name} · ${hits.map(recordText).join(' / ')}`);
-    }
-  }
+  if (done) expanded = nextExercise(w.items, i)?.id || '';
   save();
   if (done && !editing && w.date === day()) playCompletionSound();
   if (done || (alternate && alternate !== item)) return renderAdvance(completedSet);
@@ -618,6 +637,7 @@ async function finish() {
   w.items = w.items.map((x) => ({ ...x, sets: x.sets.filter(valid) })).filter((x) => x.sets.length);
   if (!editing && !w.past) w.duration = Math.round((Date.now() - w.started) / 1000);
   if (editing) archiveCopy(db, 'Before workout edit');
+  else if (!w.past && hasWorkingSet(w)) advanceRotation(w.routineId);
   db.workouts = db.workouts.filter((x) => x.id !== w.id);
   delete w.editing;
   delete w.past;
@@ -631,7 +651,7 @@ async function finish() {
   save();
   archiveCopy(db, 'Workout saved');
   openSummary(w.id);
-  if (celebrate) celebrateWeeklyGoal();
+  if (celebrate && hasWorkingSet(w)) celebrateWeeklyGoal();
   if (firstWorkout && restPush.canOffer()) {
     app.querySelector('.summary').insertAdjacentHTML(
       'afterend',

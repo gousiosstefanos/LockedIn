@@ -352,18 +352,18 @@ async function run(browser) {
     ['settings-account', 'settings-notifications', 'settings-backups']
   );
   assert.equal(await page.locator('.settings-group details[open]').count(), 0);
-  assert.equal(await page.getByRole('switch').count(), 2);
+  assert.equal(await page.getByRole('switch').count(), 3);
   for (const width of [320, 375, 430]) {
     await page.setViewportSize({ width, height: 760 });
     await assertFit();
     const controls = await page
       .locator('.settings-group > .setting-switch input')
       .evaluateAll((inputs) => inputs.map((input) => input.getBoundingClientRect().right));
-    assert.equal(controls[0], controls[1]);
+    assert.ok(controls.every((right) => right === controls[0]));
   }
   await page.setViewportSize({ width: 375, height: 760 });
   await timerSummary.tap();
-  for (const name of ['Sound and vibration', 'Keep screen awake', 'Completion sounds']) {
+  for (const name of ['LockedIn Coach', 'Sound and vibration', 'Keep screen awake', 'Completion sounds']) {
     const control = page.getByRole('switch', { name, exact: true });
     const checked = await control.isChecked();
     await click('About ' + name);

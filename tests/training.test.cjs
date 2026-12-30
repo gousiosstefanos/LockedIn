@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'training.js'), 'utf8');
 const model = vm.runInNewContext(
   source +
-    '\n({rows,volumeTotals,volumeLabel,workoutHeadline,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,goalProgress,plateau,percentage,normalizeWeight,isWeight,suggestion,sessionStrength})',
+    '\n({rows,volumeTotals,volumeLabel,workoutHeadline,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,goalProgress,plateau,percentage,normalizeWeight,isWeight,nextTarget,coachReached,sessionStrength})',
   {
     db: {
       body: [
@@ -151,12 +151,54 @@ test('plateaus require four matched sessions without a new total-rep high', () =
 });
 test('progression prompts only appear when the full target has been met', () => {
   const e = { max: 8, increment: 1.25, sets: 3 };
-  assert.equal(model.suggestion(e, at60(8, 7, 8)), '');
-  assert.equal(model.suggestion(e, at60(8, 8)), '');
-  assert.match(model.suggestion(e, at60(8, 8, 8)), /61[.,]25 kg/);
+  assert.equal(model.nextTarget(e, [at60(8, 7, 8)]).kg, 60);
+  assert.equal(model.nextTarget(e, [at60(8, 8)]), null);
+  assert.match(model.nextTarget(e, [at60(8, 8, 8)]).title, /61[.,]25 kg/);
   e.kind = 'bodyweight';
-  assert.match(model.suggestion(e, [set(0, 8), set(0, 8), set(0, 8)]), /Set 1 · 0 → 1[.,]25 kg added/);
-  assert.equal(model.suggestion(e, [set(0, 8), set(0, 8), set(5, 8)]), '');
+  assert.match(model.nextTarget(e, [[set(0, 8), set(0, 8), set(0, 8)]]).title, /\+1[.,]25 kg on set 1/);
+  assert.equal(model.nextTarget(e, [[set(0, 8), set(0, 8), set(5, 8)]]), null);
+});
+const bench = { min: 6, max: 10, increment: 2.5, sets: 3 };
+test('Coach follows earned increases across sets and leaves other mixed loads alone', () => {
+  const history = [at60(10, 10, 10)];
+  const target = () => model.nextTarget(bench, history);
+  const raised = (n) => set(62.5, n);
+  assert.equal(target().kg, 62.5);
+  assert.equal(model.coachReached(target(), [raised(5)]), false);
+  for (const n of [8, 9, 10]) {
+    history.push([raised(n), ...at60(10, 10)]);
+    assert.equal(target().index, n === 10 ? 1 : 0);
+    assert.equal(target().reps, n === 10 ? 6 : n + 1);
+  }
+  history.push([raised(10), raised(8), set(60, 10)]);
+  assert.equal(target().index, 1);
+  assert.equal(target().reps, 9);
+  assert.equal(model.nextTarget(bench, history.slice(1)), null);
+  history.push([raised(10), raised(10), set(60, 10)]);
+  assert.equal(target().index, 2);
+  history.push([raised(10), raised(10), raised(10)]);
+  assert.equal(target().kg, 65);
+});
+test('Coach recovers from a dip and only credits matched completed sets', () => {
+  const target = model.nextTarget(bench, [at60(8,8,8), at60(9,9,8), at60(10,9,9), at60(8,8,7)]);
+  assert.equal(target.total, 26);
+  assert.equal(model.coachReached(target, at60(9,9,8)), true);
+  assert.equal(model.coachReached(target, [set(55,10), ...at60(10,10)]), false);
+  const flat = at60(8,8,8);
+  const plateau = model.nextTarget(bench, [flat,flat,flat,flat]);
+  assert.equal(plateau.total, 25);
+  assert.match(plateau.detail, /plateau/);
+});
+test('Coach respects explicit failure, drops, warm-ups and missed minimums', () => {
+  const failed = at60(10,10,10).map(s => ({ ...s, tag: 'failure' }));
+  const drop = { ...set(40,12), tag: 'drop' };
+  const target = model.nextTarget(bench, [[set(20,5,true), ...failed, drop]]);
+  assert.match(target.detail, /Repeating/);
+  assert.equal(model.coachReached(target, [set(62.5,10,true), drop, ...failed]), false);
+  assert.equal(model.coachReached(target, [set(20,5,true), set(62.5,6)]), true);
+  const retry = model.nextTarget(bench, [failed, [set(62.5,4), ...at60(10,10)]]);
+  assert.match(retry.detail, /return to 60 kg/);
+  assert.equal(retry.reps, 6);
 });
 test('added 1RM uses only the latest measurement through the session date', () => {
   const e = { kind: 'bodyweight' };

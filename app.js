@@ -100,7 +100,8 @@ const helpTopics = {
   time: ['Total time', 'The combined duration of your working sets for this exercise in each workout. Rest time is excluded.'],
   secondary: ['Secondary muscles', 'These muscles help the primary muscle during an exercise. When estimates are on, each working set counts as one set for the primary muscle and half a set for each secondary muscle.'],
   estimates: ['Secondary muscle estimates', 'Each working set counts as one set for the primary muscle. Turn estimates on to also count half a set for each secondary muscle. Without a target, the bar uses the highest muscle count as its scale.'],
-  step: ['Weight step', 'The + and − buttons change the weight by this amount. Coach also uses it when suggesting a weight increase.'],
+  coach: ['LockedIn Coach', 'Show workout targets, next-session suggestions and plateau alerts. Turning Coach off keeps your records, goals and training history.'],
+  step: ['Weight step', 'The + and − buttons change the weight by this amount.'],
   percent: ['Bodyweight lifted', 'The share of your bodyweight you lift in one rep. For example, you might use 100% for pull-ups or about 70% for push-ups.'],
   equipment: ['Equipment notes', 'Save details like seat height, pin position or grip. They appear under the exercise name in future workouts.'],
   superset: ['Supersets', 'Do one set of each linked exercise in turn, then rest. LockedIn switches exercises for you and starts the rest timer after the round if enabled.'],
@@ -123,6 +124,7 @@ function helpButton(topic, percent = 0) {
 function explain(topic, percent) {
   const [title, definition] = helpTopics[topic];
   let text = definition;
+  if (topic === 'step' && coachEnabled()) text += ' Coach also uses it when suggesting a weight increase.';
   if (percent && ['strength', 'volume', 'relative'].includes(topic)) {
     text += `\n\nFor this exercise, the load includes ${percent}% of your latest bodyweight on or before the workout, plus any extra weight.`;
     if (topic === 'strength') text += ' The chart shows only the extra weight.';

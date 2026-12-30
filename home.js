@@ -109,6 +109,7 @@ function routineHeading() {
       <h2>Create your first routine</h2>
       <p>${librarySize > 1 ? 'Choose from ' + librarySize + ' exercises or add your own.' : 'Save your exercises, sets and reps for your next workout.'}</p>
       ${create('primary full')}
+      ${starterButton()}
     </section>`;
 }
 const streakFlame = `<svg class="streak-flame" width="20" height="22" viewBox="0 0 24 26" aria-hidden="true" fill="currentColor">
@@ -126,16 +127,92 @@ function celebrateWeeklyGoal() {
       <div><strong>${title}</strong><small>${detail}</small></div>
     </div>`);
 }
+// The first ID is always next. Calendar gaps and edits to history leave this queue alone.
+function rotationCandidates() {
+  return db.routines.filter((r) => routineExercises(r).length);
+}
+
+function pruneRotation() {
+  if (!db.rotation) return;
+  const available = new Set(rotationCandidates().map((r) => r.id));
+  db.rotation = db.rotation.filter((id) => available.has(id));
+  if (db.rotation.length < 2) delete db.rotation;
+}
+
+function advanceRotation(id) {
+  const index = db.rotation?.indexOf(id) ?? -1;
+  if (index < 0) return;
+  db.rotation = db.rotation.slice(index + 1).concat(db.rotation.slice(0, index + 1));
+}
+
+function skipRoutine() {
+  advanceRotation(db.rotation[0]);
+  save();
+  render();
+}
+
+function editRotation() {
+  const candidates = rotationCandidates();
+  if (candidates.length < 2)
+    return showNotice('Routine rotation', 'Create at least two routines with exercises to start a rotation.');
+  const order = db.rotation || candidates.map((r) => r.id);
+  const routines = order.map((id) => candidates.find((r) => r.id === id)).filter(Boolean);
+  routines.push(...candidates.filter((r) => !order.includes(r.id)));
+  openEditor('Routine rotation', `
+    <p class="muted rotation-hint">Choose at least two routines. Drag or tap the handles to set the order. The first checked routine is up next.</p>
+    <div class="rotation-editor">
+      <div class="routine-list">${joinHTML(routines, (r) => `
+        <div class="routine-order">
+          ${reorderGrip(r.name)}
+          <label class="check"><span>${esc(r.name)}</span>
+            <input type="checkbox" value="${r.id}" ${order.includes(r.id) ? 'checked' : ''}>
+          </label>
+        </div>`)}</div>
+      <small class="form-hint">Finish a routine with a working set to advance to the one after it. Rest days never change your place.</small>
+      <div class="dialog-actions">
+        <button class="primary full">${db.rotation ? 'Save rotation' : 'Start rotation'}</button>
+        ${db.rotation ? '<button class="plain full">Turn off rotation</button>' : ''}
+      </div>
+    </div>`);
+  const list = dialog.querySelector('.routine-list');
+  const apply = dialog.querySelector('.primary');
+  const selected = () => [...list.querySelectorAll('input:checked')].map((input) => input.value);
+  function refresh() {
+    const ids = selected();
+    apply.disabled = ids.length < 2;
+    for (const input of list.querySelectorAll('input')) {
+      const index = ids.indexOf(input.value);
+      input.closest('label').dataset.position = index < 0 ? '–' : index + 1;
+    }
+  }
+  setupExerciseDrag(list, null, refresh);
+  list.onchange = refresh;
+  refresh();
+  function commit(ids) {
+    if (ids) db.rotation = ids;
+    else delete db.rotation;
+    dialog.close();
+    save();
+    render();
+  }
+  apply.onclick = () => commit(selected());
+  const off = dialog.querySelector('.dialog-actions .plain');
+  if (off) off.onclick = () => commit(null);
+}
+
 function homeScreen() {
   const all = completedLog(),
     start = weekStart(day()),
     week = all.filter((w) => w.date >= start),
     log = recordLog(all);
-  const days = new Set(week.map((w) => w.date));
+  const days = new Set(week.filter(hasWorkingSet).map((w) => w.date));
   const target = db.weekTarget || 3;
-  const progress = `${week.length} / ${target} workout${target === 1 ? '' : 's'}`;
-  const { current } = goalStreak(db, day());
-  const reached = week.length >= target;
+  const { current, workouts } = goalStreak(db, day());
+  const progress = `${workouts} / ${target} workout${target === 1 ? '' : 's'}`;
+  const reached = workouts >= target;
+  const next = db.rotation?.[0];
+  const cards = db.routines.map((r, i) => ({ r, i }));
+  if (next) cards.sort((a, b) => Number(b.r.id === next) - Number(a.r.id === next));
   return `<section class="week-card"><div class="between"><strong>This week</strong>
    <button class="plain week-target" aria-label="Edit weekly targets, ${progress}" aria-haspopup="dialog" onclick="editTargets()">${progress}${editIcon}</button>
  </div>
@@ -155,13 +232,17 @@ function homeScreen() {
  })}</div>
  ${all.length ? `<div class="between week-streak">
    <span class="${current ? 'accent' : 'muted'}">${streakFlame}${current ? current + '-week streak' : 'Start a streak'}</span>
-   <small class="${reached ? 'accent' : ''}">${reached ? 'Goal reached ✓' : (target - week.length) + ' to go'}</small>
+   <small class="${reached ? 'accent' : ''}">${reached ? 'Goal reached ✓' : (target - workouts) + ' to go'}</small>
  </div>` : ''}
  <div class="between"><small>${setCount(sumBy(week, count), true)}</small><small>${sumBy(week, (w) => log.get(w.id).length)} new records</small><small>${Math.round(sumBy(week, (w) => w.duration) / 60)} min</small></div></section>
  ${routineHeading()}
- ${joinHTML(db.routines, (r, i) => {
+ ${joinHTML(cards, ({ r, i }) => {
    const { summary, last } = routineOverview(r, all);
-   return `<section class="routine">
+   return `<section class="routine${r.id === next ? ' rotation-next' : ''}">
+     ${r.id === next ? `<div class="between rotation-actions">
+       <button class="plain compact accent" aria-label="Edit routine rotation" aria-haspopup="dialog" onclick="editRotation()">Up next ${editIcon}</button>
+       <button class="plain compact" aria-label="Skip ${esc(r.name)}" onclick="skipRoutine()">Skip ›</button>
+     </div>` : ''}
      <div class="between">
        <div><h2>${esc(r.name)}</h2>
        ${last ? '<small>Last trained ' + friendlyDate(last.date).replace(/^(Today|Yesterday)$/, (s) => s.toLowerCase()) + '</small>' : ''}</div>

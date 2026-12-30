@@ -157,11 +157,6 @@ function recordHistory(workouts) {
 }
 const recordLog = (workouts) => recordHistory(workouts).log;
 
-function recordText(record) {
-  const added = record.key === 'strength' && ex(record.id).kind === 'bodyweight';
-  return `${metricNames[record.key]} · ${fmt(record.value)} ${added ? 'kg added' : unit(record.key)}`;
-}
-
 const sameLoads = (a, b) => a.length === b.length && a.every((s, i) => +s.kg === +b[i].kg);
 
 // A changed loading scheme isn't directly comparable by rep count or tonnage.
@@ -206,38 +201,109 @@ function plateau(sessions) {
   );
 }
 
-function suggestion(e, old) {
-  if (
-    e.kind === 'timed' ||
-    old.length < e.sets ||
-    !old.every((s) => +s.kg === +old[0].kg && +s.reps >= e.max)
-  )
-    return '';
-  const next = fmt(+old[0].kg + e.increment);
-  return `Set 1 · ${fmt(+old[0].kg)} → ${next} kg${e.kind === 'bodyweight' ? ' added' : ''} · target reached last time`;
+// Only recognize a staggered increase when earlier sessions show each step.
+// A top set followed by lighter sets on its own is not evidence of progression.
+function progressionStage(history, e) {
+  const last = history.at(-1);
+  const base = +last.at(-1).kg;
+  const raised = +(base + e.increment).toFixed(6);
+  const stage = (sets) => {
+    if (sets.length !== last.length) return -1;
+    const split = sets.findIndex((s) => +s.kg === base);
+    if (split < 0 || !sets.every((s, i) => +s.kg === (i < split ? raised : base))) return -1;
+    return split;
+  };
+  const current = stage(last);
+  if (current <= 0) return current;
+  let step = current;
+  for (let i = history.length - 2; i >= 0; i--) {
+    const prior = stage(history[i]);
+    if (prior === step) continue;
+    if (prior !== step - 1 || history[i].some((s) => +s.reps < e.max)) return -1;
+    if (--step === 0) return current;
+  }
+  return -1;
 }
 
-// A recommendation describes the next session and never edits a set.
-function nextTarget(e, old, workingCount = Infinity) {
-  if (
-    !old.length ||
-    e.kind === 'timed' ||
-    old.some((s) => s.tag === 'drop') ||
-    !old.every((s) => +s.kg === +old[0].kg)
-  )
-    return '';
-  const planned = e.types ? e.types.filter((t) => t !== 'warmup').length : e.sets;
-  if (!planned || old.length !== planned) return '';
-  const weight = suggestion({ ...e, sets: planned }, old);
-  if (weight) return workingCount ? weight : '';
-  const kg = +old[0].kg;
-  const load = e.kind === 'bodyweight' ? (kg ? signed(kg) + ' kg' : 'bodyweight') : fmt(kg) + ' kg';
-  const n = totalReps(old),
-    index = old.findIndex((s) => +s.reps < e.max);
-  if (n < planned * e.max && index >= 0) {
-    const reps = +old[index].reps + 1;
-    if (index >= workingCount) return '';
-    return `Set ${index + 1} · ${+old[index].reps} → ${reps} reps at ${load} · ${n + 1} total reps`;
+const regularSet = (s) => !s.warmup && s.tag !== 'drop';
+const coachSets = (sets) => sets.filter((s) => working(s) && regularSet(s));
+
+function coachLoad(e, kg) {
+  if (e.kind === 'bodyweight') return kg ? signed(kg) + ' kg' : 'bodyweight';
+  return fmt(kg) + ' kg';
+}
+
+// Inputs are chronological. Targets describe an optional goal, never a set edit.
+function nextTarget(e, sessions) {
+  if (e.kind === 'timed' || !sessions.length) return null;
+  const history = sessions.map(coachSets);
+  const last = history.at(-1);
+  const planned = e.types ? e.types.filter((t) => !['warmup', 'drop'].includes(t)).length : e.sets;
+  if (!last.length || last.length !== planned) return null;
+  const stage = progressionStage(history, e);
+  if (stage < 0) return null;
+  const load = (i) => coachLoad(e, +last[i].kg);
+  const index = last.findIndex((s) => +s.reps < e.max);
+  const min = e.min || 1;
+  if (index < 0) {
+    const kg = +(+last[stage].kg + e.increment).toFixed(6);
+    const failed = last.every((s) => s.tag === 'failure');
+    return {
+      index: stage, kg, reps: min,
+      title: 'Try ' + coachLoad(e, kg) + ' on set ' + (stage + 1) + ' for ' + min + '+ reps',
+      detail: failed
+        ? 'Every set reached failure. Repeating the same weights is an option.'
+        : 'You hit ' + e.max + ' reps or more ' + (planned === 1 ? 'last time.' : 'on all ' + planned + ' sets.'),
+    };
   }
-  return `Repeat ${load} · aim for ${e.max} reps on every set`;
+  const short = last.findIndex((s) => +s.reps < min);
+  const previous = history.at(-2);
+  if (short >= 0 && previous?.length === planned && +previous[short].kg < +last[short].kg) {
+    return {
+      index: short, kg: +last[short].kg, reps: min,
+      title: 'Retry ' + load(short) + ' on set ' + (short + 1),
+      detail: 'Below your ' + min + '-rep minimum last time. You can also return to ' +
+        coachLoad(e, +previous[short].kg) + '.',
+    };
+  }
+
+  const total = totalReps(last);
+  const recent = history.slice(-4);
+  const matched = recent.every((sets) => sameLoads(sets, last));
+  const baseline = recent.slice(0, -1);
+  const average = matched && baseline.length >= 2
+    ? Math.round(baseline.reduce((sum, sets) => sum + totalReps(sets), 0) / baseline.length)
+    : 0;
+  const stalled = plateau(recent);
+  const high = stalled ? totalReps(recent[0]) : 0;
+  const recovery = average > total + 1;
+  const goal = recovery ? average : high + 1;
+  if ((recovery || stalled) && goal <= planned * e.max) {
+    return {
+      loads: last.map((s) => +s.kg), total: goal,
+      title: (recovery ? 'Get back to ' : 'Aim for ') + goal + ' total reps' +
+        (stage ? ' at the same weights' : ' at ' + load(0)),
+      detail: recovery
+        ? 'You averaged ' + average + ' reps before last session’s ' + total + '.'
+        : 'Possible plateau. Your best over 4 sessions was ' + high + ' reps.',
+    };
+  }
+  const reps = +last[index].reps + 1;
+  return {
+    index, kg: +last[index].kg, reps,
+    title: 'Try ' + reps + ' reps at ' + load(index) + ' on set ' + (index + 1),
+    detail: 'Last time you did ' + last[index].reps + ' on this set and ' + total + ' in total.',
+  };
+}
+
+function coachReached(target, sets) {
+  const regular = sets.filter(regularSet);
+  if (target.loads) {
+    const expected = regular.slice(0, target.loads.length);
+    return expected.length === target.loads.length &&
+      expected.every((s, i) => working(s) && +s.kg === target.loads[i]) &&
+      totalReps(expected) >= target.total;
+  }
+  const set = regular[target.index];
+  return !!set && working(set) && +set.kg === target.kg && +set.reps >= target.reps;
 }

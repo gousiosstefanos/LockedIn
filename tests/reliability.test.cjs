@@ -104,6 +104,8 @@ test('backup validation accepts old logs but rejects bad dates, IDs, timer and n
     (d) => (d.timer = { end: 'invalid' }),
     (d) => d.body.push({ date: '2024-02-29', v: 0 }),
     (d) => (d.version = 9),
+    (d) => (d.rotation = ['my-plan', 'my-plan']),
+    (d) => (d.rotation = ['my-plan', 'missing']),
     (d) => (d.libraryVersion = 'unknown'),
     (d) => (d.setupComplete = 'false'),
   ]) {
@@ -124,11 +126,11 @@ test('timed sessions have seconds records and no lifting volume', () => {
 test('relative load uses dated measurements and suggestions ignore old RIR targets', () => {
   const e = { kind: 'weight', max: 8, sets: 2, increment: 2.5, rir: 2 };
   const sets = [set(60, 8, 2), set(60, 7, 2)];
-  assert.equal(model.nextTarget(e, sets), 'Set 2 · 7 → 8 reps at 60 kg · 16 total reps');
+  assert.equal(model.nextTarget(e, [sets]).title, 'Try 8 reps at 60 kg on set 2');
   sets[1].reps = 8;
-  assert.match(model.nextTarget(e, sets), /Set 1 · 60 → 62[.,]5 kg/);
+  assert.match(model.nextTarget(e, [sets]).title, /Try 62[.,]5 kg on set 1/);
   sets[1].rir = 0;
-  assert.match(model.nextTarget(e, sets), /62[.,]5/);
+  assert.match(model.nextTarget(e, [sets]).title, /62[.,]5/);
   model.db.body = [{ date: '2026-01-02', v: 80 }];
   assert.equal(model.measures.relative([set(100, 1)], e, '2026-01-02'), 1.25);
   assert.ok(Number.isNaN(model.measures.relative(sets, e, '2026-01-01')));
@@ -183,11 +185,32 @@ test('secondary muscles each get half credit even for legacy percentages', () =>
   }
 });
 
+const trainingDay = (date) => ({ date, items: [{ id: 'e1', sets: [set(50, 8)] }] });
+
+test('streaks ignore warm-ups and unfinished sets but count timed work and mixed sessions once', () => {
+  const d = model.initial();
+  d.weekTarget = 1;
+  const w = trainingDay('2026-01-05');
+  const at = (date) => model.goalStreak(d, date, date);
+  w.items[0].sets = [{ ...set(20, 8), warmup: true }, { ...set(50, 8), done: false }];
+  d.workouts.push(w);
+  assert.equal(at(w.date).workouts, 0);
+  assert.equal(at(w.date).best, 0);
+  w.items.push({ id: 'e43', sets: [{ seconds: 30, done: true }] });
+  assert.equal(at(w.date).current, 1);
+  w.items[0].sets[1].done = true;
+  assert.equal(at(w.date).workouts, 1);
+  d.workouts.push({ date: '2026-01-12', items: [{ sets: [{ ...set(20, 8), warmup: true }] }] });
+  assert.equal(at('2026-01-18').current, 1);
+  assert.equal(at('2026-01-19').current, 0);
+  assert.equal(at('2026-01-19').best, 1);
+});
+
 test('goal streak counts qualifying weeks once, carries through Sunday and resets on Monday', () => {
   const d = model.initial();
   d.weekTarget = 2;
   d.workouts = ['2026-01-04', '2025-12-28', '2025-12-22', '2025-12-29', '2026-01-04',
-    '2026-01-05', '2026-01-19', '2026-01-20'].map((date) => ({ date }));
+    '2026-01-05', '2026-01-19', '2026-01-20'].map(trainingDay);
   const at = (date) => model.goalStreak(d, date, date);
   assert.equal(at('2025-12-22').current, 0);
   assert.equal(at('2025-12-28').current, 1);
@@ -197,7 +220,7 @@ test('goal streak counts qualifying weeks once, carries through Sunday and reset
   assert.equal(model.goalStreak(d, '2026-01-11', '2026-01-12').current, 0);
   assert.equal(at('2026-01-20').current, 1);
   assert.equal(at('2026-01-20').best, 2);
-  d.workouts.push({ date: '2026-01-10' });
+  d.workouts.push(trainingDay('2026-01-10'));
   assert.equal(at('2026-01-20').current, 1);
   assert.equal(at('2026-01-20').best, 3);
 });
@@ -209,7 +232,7 @@ test('target changes preserve prior weeks across edits and backups', () => {
   model.setWeeklyTarget(d, 4, '2024-03-11');
   assert.equal(d.weekTargetHistory.length, 2);
   assert.ok(model.validBackup(JSON.parse(JSON.stringify(d))));
-  d.workouts.push({ date: '2024-03-05' }, { date: '2024-03-06' });
+  d.workouts.push(trainingDay('2024-03-05'), trainingDay('2024-03-06'));
   assert.equal(model.goalStreak(d, '2024-03-12', '2024-03-12').current, 2);
   d.weekTargetHistory[0].target = 0;
   assert.equal(model.validBackup(d), false);

@@ -310,7 +310,7 @@ body:has(#first-run) > :is(header, #app, #nav, #cloud-panel) {
   }
 }
 @media (max-height: 610px) {
-  .week-card:has(.week-streak) ~ .first-routine svg {
+  .first-routine svg {
     display: none;
   }
 }
@@ -894,4 +894,181 @@ dialog > .preview-heading {
 }
 #target-frequency::-webkit-inner-spin-button {
   appearance: none;
+}
+
+.starter-link {
+  margin-top: 9px;
+  background: transparent;
+  color: var(--lime);
+}
+@media (max-height: 610px) {
+  .first-routine .starter-link {
+    margin-top: 4px;
+  }
+  .first-routine p {
+    margin-bottom: 5px;
+  }
+}
+.starter-info,
+.starter-schedule p {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.starter-grid {
+  display: grid;
+  gap: 10px;
+}
+.starter-card {
+  position: relative;
+  text-align: left;
+  background: #17181d;
+  padding: 14px 28px 14px 14px;
+  border-radius: 14px;
+  line-height: 1.4;
+}
+.starter-card::after {
+  content: '›';
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 24px;
+}
+.starter-card:has(.starter-badge),
+.starter-schedule {
+  background: linear-gradient(110deg, #262d1f, #191c1b);
+  border: 1px solid #495831;
+}
+.starter-badge,
+.starter-schedule strong {
+  color: var(--lime);
+  font-size: 12px;
+  font-weight: 650;
+}
+.starter-card strong {
+  display: block;
+  font-size: 18px;
+}
+.starter-card span,
+.starter-card small,
+.starter-row small {
+  display: block;
+  font-size: 13px;
+  margin-top: 4px;
+  font-weight: 400;
+}
+.starter-card span {
+  text-wrap: balance;
+}
+.starter-card .starter-badge {
+  font-weight: 650;
+  margin: 0 0 6px;
+}
+.starter-schedule {
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.starter-schedule p {
+  white-space: pre-line;
+  margin: 6px 0 0;
+  color: inherit;
+}
+.starter-row {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  align-items: start;
+  border-top: 1px solid var(--line);
+}
+.starter-row .check {
+  min-height: 62px;
+}
+.starter-row details {
+  margin: 0;
+  min-width: 0;
+}
+.starter-row summary {
+  min-height: 62px;
+}
+.starter-row .notice {
+  grid-column: 2;
+  margin: 0 0 12px;
+}
+.starter-exercises {
+  padding-bottom: 14px;
+  font-size: 14px;
+}
+.starter-exercises > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.starter-exercises .starter-swap {
+  flex: none;
+  color: var(--lime);
+  font-size: 13px;
+}
+.starter-exercises > button {
+  margin-top: 4px;
+}
+
+.rotation-next {
+  background: linear-gradient(110deg, #242b1e, var(--card));
+  border-color: #495831;
+}
+.rotation-actions {
+  border-bottom: 1px solid #ffffff14;
+  margin: -8px 0 6px;
+}
+.rotation-actions button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 14px;
+  padding: 0 4px;
+  min-height: 42px;
+}
+.rotation-actions button:last-child {
+  color: var(--muted);
+}
+.rotation-actions svg {
+  width: 14px;
+}
+.rotation-hint,
+.bodyweight-details p {
+  line-height: 1.5;
+  font-size: 14px;
+}
+.rotation-editor .check {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.rotation-editor .check::before {
+  content: attr(data-position);
+  color: var(--lime);
+  font-weight: 650;
+}
+.rotation-editor .check input {
+  margin-left: auto;
+}
+.rotation-editor .check:has(input:not(:checked)) {
+  color: var(--muted);
+}
+.rotation-editor .dialog-actions {
+  z-index: 2;
+}
+.bodyweight-details {
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.bodyweight-details summary {
+  font-size: 13px;
+  min-height: 40px;
+  font-weight: 500;
+}
+.bodyweight-details p {
+  margin: 0 0 8px;
 }

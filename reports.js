@@ -161,7 +161,7 @@ function overviewReport(all, log) {
   const streak = goalStreak(db, range.end);
   const minutes = Math.round(sumBy(entries, (w) => w.duration) / 60);
   const stats = [
-    ['Workouts', fmt(entries.length)],
+    ['Workouts', fmt(entries.filter(hasWorkingSet).length)],
     ['Training volume', volumeLabel(total)],
     ['New records', fmt(sumBy(entries, (w) => log.get(w.id).length))],
     ['Weekly goal streak', streak.current + ' wk', 'Best · ' + streak.best + ' wk'],

@@ -204,6 +204,19 @@ h2 {
   width: 22px;
   height: 22px;
 }
+.coach-tip small,
+.insight > .accent {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.insight > .accent {
+  font-size: 14px;
+}
+.coach-success {
+  display: block;
+  margin: -4px 0 10px;
+}
 
 .library-filters {
   position: relative;

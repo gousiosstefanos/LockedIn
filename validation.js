@@ -125,6 +125,10 @@ function validBackup(d) {
             Object.entries(g).every(([id, v]) => r.ids.includes(id) && safeId(v))
           )
       ) &&
+      optional(d.rotation, (ids) =>
+        Array.isArray(ids) && ids.length >= 2 && new Set(ids).size === ids.length &&
+        ids.every((id) => d.routines.some((r) => r.id === id && r.ids.length))
+      ) &&
       d.workouts.every((w) => workoutValid(w)) &&
       optional(
         d.active,
@@ -143,6 +147,7 @@ function validBackup(d) {
       ) &&
       optional(d.defaultRest, (x) => integer(x)) &&
       optional(d.restTimerEnabled, (x) => typeof x === 'boolean') &&
+      optional(d.coachEnabled, (x) => typeof x === 'boolean') &&
       Array.isArray(d.body) &&
       d.body.every((b) => validDate(b.date) && positive(b.v) && b.v >= 1 && b.v <= 1000) &&
       optional(

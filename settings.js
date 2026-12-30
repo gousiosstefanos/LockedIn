@@ -3,6 +3,7 @@
 let libraryQuery = '',
   libraryGroup = 'all';
 const restTimerEnabled = () => db.restTimerEnabled !== false;
+const coachEnabled = () => db.coachEnabled !== false;
 function setRestTimerEnabled(enabled) {
   db.restTimerEnabled = enabled;
   if (!enabled) db.timer = null;
@@ -40,6 +41,7 @@ const settingsIcons = {
   backups: 'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0ZM4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
 };
 function settingsIcon(key) {
+  if (key === 'coach') return coachLogo;
   return `<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${settingsIcons[key]}"/></svg>`;
 }
 
@@ -83,6 +85,8 @@ function settings() {
       <details id="settings-routines" ${keepOpen('settings-routines')}>
         <summary>${settingsIcon('routines')}Routines<small>${db.routines.length}</small></summary>
         <button class="full" onclick="routineEditor()">+ Routine</button>
+        ${starterButton()}
+        ${db.routines.length >= 2 ? `<button class="list-item" aria-haspopup="dialog" onclick="editRotation()">Routine rotation<small>${db.rotation ? 'On' : 'Off'}</small></button>` : ''}
         ${routines}
       </details>
       <details id="settings-library" ${keepOpen('settings-library')}>
@@ -94,6 +98,7 @@ function settings() {
         )}
           <p hidden class="muted" role="status">No matching exercises.</p></div>
       </details>
+      ${settingSwitch('coach', `${coachEnabled() ? 'checked' : ''} onchange="db.coachEnabled=this.checked;save()"`, 'coach')}
     </section>
     <h2 class="settings-title" id="preferences-title">During workouts</h2>
     <section class="settings-group" aria-labelledby="preferences-title">
@@ -251,11 +256,11 @@ function filterChoices(container, matchesFilter) {
   list.scrollTop = 0;
 }
 
-function routineEditor(i = -1, draft = null, note = '') {
+function routineEditor(i = -1, draft = null, note = '', applyDraft = null) {
   const r = draft || db.routines[i] || { name: '', ids: [] };
   openEditor(
-    draft ? 'Save as routine' : i === -1 ? 'Review routine' : 'Edit routine',
-    `<form class="routine-review" novalidate onsubmit="saveRoutine(event,${i})" ${draft ? 'data-from-workout' : ''}>
+    applyDraft ? 'Customize routine' : draft ? 'Save as routine' : i === -1 ? 'Review routine' : 'Edit routine',
+    `<form class="routine-review" novalidate ${draft && !applyDraft ? 'data-from-workout' : ''}>
     <label>Routine name<input name="name" required maxlength="80" placeholder="Upper A" value="${esc(r.name)}"></label>
     ${note ? `<p class="notice">${esc(note)}</p>` : ''}
     <strong class="routine-total"></strong>
@@ -263,10 +268,11 @@ function routineEditor(i = -1, draft = null, note = '') {
     <p class="muted routine-hint">Drag to reorder. Tap an exercise to customize.</p>
     <div class="routine-list"></div>
     <button class="full routine-add" type="button">+ Add exercises</button>
-    <div class="dialog-actions"><button class="primary full">Save routine</button>
+    <div class="dialog-actions"><button class="primary full">${applyDraft ? 'Apply changes' : 'Save routine'}</button>
       ${i >= 0 ? `<button type="button" class="danger plain full" onclick="deleteRoutine(${i})">Delete routine</button>` : ''}
     </div></form>`
   );
+  dialog.querySelector('.routine-review').onsubmit = (event) => saveRoutine(event, i, applyDraft);
   const list = dialog.querySelector('.routine-list');
   for (const e of routineExercises(r)) appendRoutineExercise(list, e, r.plans?.[e.id]);
   updateSupersetOptions(r.groups);
@@ -373,7 +379,7 @@ function chooseRoutineExercises(list, first = false) {
   }
   showChoices(name.value);
 }
-function saveRoutine(event, i) {
+function saveRoutine(event, i, applyDraft) {
   event.preventDefault();
   const data = new FormData(event.target),
     name = data.get('name').trim(),
@@ -387,6 +393,7 @@ function saveRoutine(event, i) {
   }
   const config = collectPlans(event.target);
   if (!config) return;
+  if (applyDraft) return applyDraft({ name, ids, ...config });
   if (i === -1) db.routines.push({ id: uid(), name, ids, ...config });
   else Object.assign(db.routines[i], { name, ids, ...config });
   dialog.close();
@@ -412,6 +419,7 @@ async function deleteRoutine(i) {
     return;
   archiveCopy(db, 'Before deleting a routine');
   db.routines.splice(i, 1);
+  pruneRotation();
   dialog.close();
   save();
   render();
@@ -623,6 +631,7 @@ function saveExercise(event, i, { addToSession, onCreate }) {
       prunePlan(r, e.id);
     } else if (!r.ids.includes(e.id)) r.ids.push(e.id);
   }
+  pruneRotation();
   if (addToSession) return chooseExercise(e.id, -1);
   dialog.close();
   save();
@@ -647,6 +656,7 @@ async function deleteExercise(i) {
     routine.ids = routine.ids.filter((id) => id !== exercise.id);
     prunePlan(routine, exercise.id);
   }
+  pruneRotation();
   save();
   render();
 }

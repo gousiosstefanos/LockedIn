@@ -512,7 +512,7 @@ const assert = require('node:assert/strict');
       await training.getByRole('button', { name: period, exact: true }).click();
       assert.equal(await training.locator('#report-date').count(), 1);
       assert.doesNotMatch(await training.innerText(), /LockedIn Coach|Training goals/);
-      assert.equal(await p.locator('.overview-report details').count(), 0);
+      assert.equal(await p.locator('.overview-report details:not(.bodyweight-details), .overview-report details[open]').count(), 0);
       const content = await p.innerText('#app');
       assert.doesNotMatch(content, /Save report image/);
       assert.equal(await training.locator('.metric').count(), 6);
@@ -868,7 +868,7 @@ const assert = require('node:assert/strict');
     });
     await click('Set 1 options');
     await click('Insert warm-up before working sets');
-    assert.match(await p.innerText('.coach-tip'), /Set 2 · 5 → 6 reps at \+5 kg/);
+    assert.match(await p.innerText('.coach-tip'), /Try 6 reps at \+5 kg on set 2/);
     const reps = () => ev(() => db.active.items[0].sets.map((s) => +s.reps));
     const beforeCoach = await reps();
     assert.equal(await p.getByRole('button', { name: /^Use .* on set/ }).count(), 0);
@@ -1009,6 +1009,298 @@ const assert = require('node:assert/strict');
     await ev(() => start('lower'));
     assert.equal(await ev(() => db.active.items[0].id), 'e0');
     assert.ok(await ev(() => validBackup(db)));
+    // Follow the suggestion, correct a completed set, then carry the next step forward.
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await ev(() => {
+      db = initial();
+      db.routines.push({ id: 'push', name: 'Push', ids: ['e13'] });
+      db.workouts.push({
+        id: 'baseline', routineId: 'push', name: 'Push', date: shiftDate(day(), -1),
+        started: Date.now() - 86400000, duration: 600,
+        items: [{ id: 'e13', sets: [10, 10, 10].map((reps) => ({ kg: 60, reps, done: true })) }],
+      });
+      // Clear any lingering settings notice from the previous test.
+      document.querySelector('#toast').hidden = true;
+      start('push');
+    });
+    const coachTip = p.locator('.coach-tip');
+    assert.match(await coachTip.innerText(), /Try 62[.,]5 kg on set 1/);
+    await fit();
+    await click('Increase weight by 2.5 kg');
+    await click('Complete set 1');
+    assert.match(await coachTip.innerText(), /Coach target reached/);
+    const firstReps = p.getByLabel('Set 1 reps', { exact: true });
+    await firstReps.fill('5');
+    await firstReps.blur();
+    assert.match(await coachTip.innerText(), /Try 62[.,]5 kg/);
+    await firstReps.fill('10');
+    await firstReps.blur();
+    assert.match(await coachTip.innerText(), /Coach target reached/);
+    await click('Complete set 2');
+    await click('Complete set 3');
+    assert.match(await p.innerText('.coach-success'), /Coach target reached/);
+    assert.ok(await p.locator('#toast').isHidden(), 'Keep PRs off the workout screen');
+    await click('Finish workout');
+    assert.equal(await p.innerText('.summary-records h2'), '3 personal records');
+    const secondTarget = /Try 62[.,]5 kg on set 2/;
+    assert.match(await p.innerText('.summary-coach'), secondTarget);
+    await fit();
+    // The calendar checks above froze the clock. Start a distinct session tomorrow.
+    await p.clock.setFixedTime(await ev(() => Date.now() + 86400000));
+    await click('Workout');
+    await click('Start workout');
+    assert.match(await coachTip.innerText(), secondTarget);
+    assert.equal(await p.getByLabel('Set 2 weight', { exact: true }).inputValue(), '60');
+    const coachSwitch = p.getByRole('switch', { name: 'LockedIn Coach', exact: true });
+    const activeBefore = await ev(() => db.active);
+    await click('Settings');
+    assert.ok(await coachSwitch.isChecked());
+    await coachSwitch.tap();
+    assert.ok(!(await coachSwitch.isChecked()));
+    await click('Workout');
+    assert.equal(await coachTip.count(), 0);
+    assert.deepEqual(await ev(() => db.active), activeBefore);
+    await click('Statistics');
+    await click('Overview');
+    assert.equal(await p.locator('#app .coach-logo').count(), 0);
+    await ev(() => openSummary(db.workouts.at(-1).id));
+    assert.equal(await p.locator('.summary-coach').count(), 0);
+    assert.equal(await p.innerText('.summary-records h2'), '3 personal records');
+    await click('Settings');
+    await coachSwitch.tap();
+    await click('Workout');
+    assert.match(await coachTip.innerText(), secondTarget);
+    // Completing a new lift should fill only later empty working weights.
+    await ev(() => {
+      db = initial();
+      db.coachEnabled = false;
+      db.routines.push({ id: 'legs', name: 'Legs', ids: ['e16', 'e7'] });
+      start('legs');
+    });
+    const weights = () => p.locator('.current input[name=kg]').evaluateAll(inputs =>
+      inputs.map(input => input.value)
+    );
+    await p.getByLabel('Set 1 weight').fill('62,5');
+    await click('Complete set 1');
+    assert.deepEqual(await weights(), ['62.5', '62.5', '62.5']);
+    assert.equal(await ev(() => count(db.active)), 1);
+    assert.ok(await ev(() => db.active.items[1].sets.every(s => s.kg === '')));
+    await p.click('.undo-action');
+    assert.deepEqual(await weights(), ['62.5', '', '']);
+    await p.getByLabel('Set 2 weight').fill('0');
+    await click('Complete set 1');
+    assert.deepEqual(await weights(), ['62.5', '0', '62.5']);
+    await p.click('.undo-action');
+    await ev(() => {
+      const sets = db.active.items[0].sets;
+      sets[0].warmup = true;
+      sets[1].kg = '55';
+      sets.push({ ...sets[2], tag: 'drop' });
+      render();
+    });
+    await click('Complete set 1');
+    assert.deepEqual(await weights(), ['62.5', '55', '', '']);
+    await click('Complete set 2');
+    assert.deepEqual(await weights(), ['62.5', '55', '55', '']);
+    // Only a working set can earn or trigger a weekly reward.
+    await ev(() => {
+      db = initial();
+      db.weekTarget = 1;
+      db.routines.push({ id: 'single', name: 'Single', ids: ['e0'] });
+      ex('e0').sets = 1;
+      start('single');
+    });
+    const finishSingle = async (warmup) => {
+      if (warmup) {
+        await click('Set 1 options');
+        await p.locator('input[value=warmup]').check();
+        await click('Apply');
+      }
+      await click('Complete set 1');
+      await click('Finish workout');
+      await p.waitForSelector('.summary');
+    };
+    await finishSingle(true);
+    assert.equal(await p.locator('.streak-reward').count(), 0);
+    assert.equal(await ev(() => db.workouts.length), 1);
+    await click('Workout');
+    assert.equal(await p.innerText('.week-target'), '0 / 1 workout');
+    assert.equal(await p.locator('.week-strip .trained').count(), 0);
+    await click('Statistics');
+    await click('Overview');
+    await click('Week');
+    assert.equal(await summary.first().innerText(), '0');
+    assert.equal(await summary.nth(3).innerText(), '0 wk');
+    await click('Workout');
+    await click('Start workout');
+    await finishSingle(false);
+    assert.match(await p.innerText('.streak-reward'), /Weekly goal reached/);
+    await click('Workout');
+    await click('Start workout');
+    await finishSingle(true);
+    assert.equal(await p.locator('.streak-reward').count(), 0);
+    await click('Workout');
+    assert.equal(await p.innerText('.week-target'), '1 / 1 workout');
+    assert.equal(await p.locator('.week-strip .trained').count(), 1);
+    // Starter drafts stay private until Add, including when revisiting a plan.
+    const beforeStarters = await ev(() => {
+      db.weekTarget = 4;
+      db.routines = [];
+      ex('e13').sets = 5;
+      ex('e13').increment = 1.25;
+      render();
+      return { exercises: db.exercises, workouts: db.workouts };
+    });
+    const explore = () => click('Explore starter routines');
+    for (const [goal, matches] of [
+      [1, []], [2, ['Full Body']], [3, ['Full Body', 'Push / Pull / Legs']],
+      [5, ['Upper / Lower + PPL']], [6, ['Push / Pull / Legs']], [7, []], [4, ['Upper / Lower']],
+    ]) {
+      await p.evaluate((n) => { db.weekTarget = n; render(); }, goal);
+      await explore();
+      assert.equal(await p.locator('.starter-card').count(), 4);
+      assert.doesNotMatch(await p.innerText('.starter-grid'), /beginner|intermediate|advanced/i);
+      assert.deepEqual(await p.locator('.starter-card:has(.starter-badge) strong').allTextContents(), matches);
+      assert.deepEqual(await p.locator('.starter-badge').allTextContents(), matches.map(() => 'Matches your weekly goal'));
+      if (matches.length) assert.equal(await p.locator('.starter-card strong').first().innerText(), matches[0]);
+      if (goal !== 4) await click('Close');
+    }
+    for (const [plan, sizes] of [
+      ['Full Body', [6, 6]],
+      ['Upper / Lower', [7, 6, 7, 6]],
+      ['Push / Pull / Legs', [6, 6, 7]],
+      ['Upper / Lower + PPL', [7, 6, 6, 6, 7]],
+    ]) {
+      await click('View ' + plan);
+      assert.deepEqual(await p.locator('.starter-row').evaluateAll((rs) =>
+        rs.map((r) => r.querySelectorAll('.starter-swap').length)), sizes);
+      assert.equal(await p.locator('.starter-row input:checked').count(), sizes.length);
+      assert.ok(await p.locator('#editor').evaluate(el => el.scrollWidth <= el.clientWidth));
+      await click('Back to plans');
+    }
+    await click('View Upper / Lower');
+    const firstStarter = p.locator('.starter-row summary').first();
+    await firstStarter.tap();
+    await click('Swap Lat Pulldown');
+    await click('Pull-ups');
+    await click('Customize Upper A');
+    await click('Customize Barbell Bench Press');
+    await field('sets').fill('4');
+    await click('Apply changes');
+    await click('Back to plans');
+    await click('View Upper / Lower');
+    assert.match(await firstStarter.innerText(), /19 sets/);
+    assert.equal(await ev(() => db.routines.length), 0);
+    await click('Add 4 routines');
+    const starterUpper = await ev(() => db.routines[0]);
+    assert.deepEqual(starterUpper.ids, ['e13', 'e0', 'e21', 'e1', 'e4', 'e19', 'e6']);
+    assert.equal(starterUpper.plans.e13.sets, 4);
+    assert.equal(starterUpper.plans.e13.increment, 1.25);
+    assert.equal(starterUpper.plans.e13.rest, 180);
+    assert.equal(starterUpper.plans.e13.customRest, true);
+    assert.equal(await p.locator('.starter-link').count(), 0);
+    await click('Settings');
+    await p.locator('#settings-routines summary').tap();
+    await explore();
+    await click('View Upper / Lower + PPL');
+    assert.equal(await p.locator('.starter-row input:checked').count(), 3);
+    await click('Add 3 routines');
+    await explore();
+    await click('View Upper / Lower');
+    assert.equal(await p.locator('.starter-row input:checked').count(), 0);
+    await p.getByLabel('Include Upper A').check();
+    await click('Add 1 routine');
+    assert.equal(await ev(() => db.routines.at(-1).name), 'Upper A (2)');
+    assert.deepEqual(await ev(() => db.routines[0]), starterUpper);
+    assert.deepEqual(await ev(() => ({ exercises: db.exercises, workouts: db.workouts })), beforeStarters);
+    assert.ok(await ev(() => validBackup(db)));
+    await ev(() => { ex('e38').deleted = true; });
+    await explore();
+    await click('View Full Body');
+    assert.match(await p.innerText('.starter-row .notice'), /Hack Squat/);
+    await click('Close');
+    assert.equal(await ev(() => db.routines.length), 8);
+    // A rotation is opt-in. The queue is independent of the order in Settings.
+    await ev(() => {
+      db = initial();
+      db.setupComplete = true;
+      db.routines = [
+        { id: 'a', name: 'Pull day', ids: ['e0'] },
+        { id: 'b', name: 'Push day', ids: ['e24'] },
+        { id: 'c', name: 'Leg day', ids: ['e7'] },
+      ];
+      for (const id of ['e0', 'e24']) ex(id).sets = 1;
+      changeTab('Settings');
+    });
+    const rotationButton = p.getByRole('button', { name: /Routine rotation/ });
+    if (await rotationButton.isHidden()) await p.locator('#settings-routines summary').tap();
+    await rotationButton.tap();
+    await p.getByLabel('Leg day', { exact: true }).uncheck();
+    await p.getByLabel('Pull day', { exact: true }).uncheck();
+    assert.ok(await p.getByRole('button', { name: 'Start rotation' }).isDisabled());
+    await p.getByLabel('Pull day', { exact: true }).check();
+    await p.getByRole('button', { name: 'Reorder Push day' }).press('ArrowUp');
+    await click('Start rotation');
+    assert.deepEqual(await ev(() => db.rotation), ['b', 'a']);
+    assert.ok(await ev(() => validBackup(db)));
+    await click('Workout');
+    const rotationCard = p.locator('.rotation-next');
+    assert.equal(await rotationCard.locator('h2').innerText(), 'Push day');
+    await fit();
+    await click('Preview');
+    assert.equal(await p.innerText('#editor-title'), 'Push day');
+    await click('Close');
+    await click('Skip Push day');
+    assert.equal(await rotationCard.locator('h2').innerText(), 'Pull day');
+    await click('Start workout');
+    await finishSingle(true);
+    assert.deepEqual(await ev(() => db.rotation), ['a', 'b']);
+    assert.equal(await p.locator('.save-as-routine').count(), 1);
+    await click('Workout');
+    await click('Start workout');
+    await p.getByLabel('Set 1 reps', { exact: true }).fill('9');
+    await finishSingle(false);
+    assert.deepEqual(await ev(() => db.rotation), ['b', 'a']);
+    assert.equal(await p.locator('.save-as-routine').count(), 0);
+    assert.equal(await p.locator('.volume-hint').count(), 0);
+    await click('Statistics');
+    await click('Overview');
+    assert.equal(await p.locator('.bodyweight-details:not([open])').count(), 1);
+    await ev(() => { metric = 'total'; showExercise('e0'); });
+    assert.equal(await p.locator('.bodyweight-details').count(), 0);
+    await ev(() => { metric = 'strength'; render(); });
+    assert.equal(await p.locator('.bodyweight-details:not([open])').count(), 1);
+    await p.locator('.bodyweight-details summary').tap();
+    assert.match(await p.innerText('.bodyweight-details'), /measurement/);
+    await ev(() => editWorkout(db.workouts.at(-1).id));
+    await click('Save edited workout');
+    assert.deepEqual(await ev(() => db.rotation), ['b', 'a']);
+    await click('Workout');
+    await rotationCard.getByRole('button', { name: 'Start workout' }).tap();
+    await finishSingle(false);
+    assert.deepEqual(await ev(() => db.rotation), ['a', 'b']);
+    await click('Workout');
+    await click('Edit routine rotation');
+    await click('Turn off rotation');
+    assert.equal(await rotationCard.count(), 0);
+    assert.deepEqual(await ev(() => db.routines.map((r) => r.id)), ['a', 'b', 'c']);
+    await click('Settings');
+    await p.locator('#settings-routines summary').tap();
+    await rotationButton.tap();
+    await click('Start rotation');
+    await click('Workout');
+    await click('Edit Pull day');
+    await click('Delete routine');
+    await answer();
+    await p.getByRole('button', { name: 'Edit Pull day', exact: true }).waitFor({ state: 'detached' });
+    await p.locator('#editor').waitFor({ state: 'hidden' });
+    assert.deepEqual(await ev(() => db.rotation), ['b', 'c']);
+    await click('Edit Push day');
+    await click('Delete routine');
+    await answer();
+    await p.getByRole('button', { name: 'Edit Push day', exact: true }).waitFor({ state: 'detached' });
+    await p.locator('#editor').waitFor({ state: 'hidden' });
+    assert.ok(await ev(() => !db.rotation && validBackup(db)));
     assert.deepEqual(errors, []);
     console.log(
       'Routine plans, supersets, undo, timers, equipment notes, recovery, reporting and history passed.'

@@ -44,6 +44,28 @@ function routinePreview(i) {
     </div>`
   );
 }
+// Logged weights, reps, times and notes are performance data, not changes to a routine.
+function canSaveRoutine(w) {
+  const items = w.items.filter((item) => !ex(item.id).deleted);
+  if (!items.length) return false;
+  const routine = db.routines.find((r) => r.id === w.routineId);
+  if (!routine || routine.ids.length !== items.length) return true;
+  return items.some((item, i) => {
+    if (item.id !== routine.ids[i]) return true;
+    const planned = prescribed(ex(item.id), routine.plans?.[item.id]);
+    const logged = currentExercise(item);
+    if (item.sets.length !== planned.sets ||
+        item.sets.some((s, j) => setType(s) !== (planned.types?.[j] || 'normal'))) return true;
+    if (logged.min !== planned.min || logged.max !== planned.max ||
+        logged.increment !== planned.increment || restSeconds(logged) !== restSeconds(planned)) return true;
+    // Groups can have different IDs after unlinking and re-pairing the same exercises.
+    const group = routine.groups?.[item.id];
+    return items.some((other) => other !== item &&
+      (!!item.group && item.group === other.group) !==
+      (!!group && group === routine.groups?.[other.id]));
+  });
+}
+
 function routineFromWorkout(id) {
   const workout = db.workouts.find((w) => w.id === id);
   const items = workout.items.filter((item) => !ex(item.id).deleted);
@@ -106,7 +128,7 @@ function appendRoutineExercise(list, exercise, plan) {
   list.append(row);
 }
 
-function setupExerciseDrag(list, onWorkoutMove) {
+function setupExerciseDrag(list, onWorkoutMove, onReorder = updateSupersetOptions) {
   const scroller = onWorkoutMove ? document.scrollingElement : dialog;
   const footer = onWorkoutMove
     ? document.querySelector('#nav')
@@ -120,7 +142,7 @@ function setupExerciseDrag(list, onWorkoutMove) {
     const to = index(row);
     if (from === to) return;
     if (onWorkoutMove) onWorkoutMove(from, to);
-    else updateSupersetOptions();
+    else onReorder();
   }
   function move(grip, direction) {
     const row = rowFor(grip);
@@ -410,4 +432,284 @@ function collectPlans(form) {
 function prunePlan(r, id) {
   if (r.plans) delete r.plans[id];
   if (r.groups) delete r.groups[id];
+}
+
+// Starter plans share prescriptions, never saved routine objects.
+// Each row holds the built-in exercise ID, sets, minimum reps, maximum reps and rest in seconds.
+const starterRoutines = {
+  'Full Body A': [
+    ['e7', 3, 8, 12, 120],
+    ['e22', 3, 8, 12, 120],
+    ['e14', 3, 8, 12, 120],
+    ['e9', 2, 10, 15, 90],
+    ['e4', 2, 12, 15, 90],
+    ['e12', 2, 10, 15, 60],
+  ],
+  'Full Body B': [
+    ['e38', 3, 8, 12, 120],
+    ['e2', 3, 8, 12, 120],
+    ['e1', 3, 8, 12, 120],
+    ['e39', 2, 8, 12, 120],
+    ['e6', 2, 10, 15, 90],
+    ['e19', 2, 10, 15, 90],
+  ],
+  'Upper A': [
+    ['e13', 3, 6, 10, 180],
+    ['e14', 3, 8, 12, 120],
+    ['e21', 2, 8, 12, 120],
+    ['e1', 3, 8, 12, 120],
+    ['e4', 3, 12, 15, 90],
+    ['e19', 2, 10, 15, 90],
+    ['e6', 2, 10, 15, 90],
+  ],
+  'Lower A': [
+    ['e16', 3, 6, 10, 180],
+    ['e15', 3, 8, 12, 180],
+    ['e8', 2, 10, 15, 90],
+    ['e9', 2, 10, 15, 90],
+    ['e11', 3, 12, 20, 90],
+    ['e12', 3, 10, 15, 90],
+  ],
+  'Upper B': [
+    ['e2', 3, 8, 12, 120],
+    ['e27', 3, 8, 12, 120],
+    ['e17', 2, 8, 12, 120],
+    ['e0', 3, 6, 10, 120],
+    ['e3', 2, 10, 15, 90],
+    ['e5', 2, 10, 15, 90],
+    ['e18', 2, 10, 15, 90],
+  ],
+  'Lower B': [
+    ['e7', 3, 8, 12, 180],
+    ['e39', 3, 8, 12, 120],
+    ['e37', 2, 8, 12, 120],
+    ['e9', 3, 10, 15, 90],
+    ['e11', 3, 12, 20, 90],
+    ['e42', 3, 8, 15, 90],
+  ],
+  Push: [
+    ['e13', 3, 6, 10, 180],
+    ['e21', 3, 8, 12, 120],
+    ['e17', 2, 8, 12, 120],
+    ['e23', 2, 10, 15, 90],
+    ['e4', 3, 12, 20, 90],
+    ['e19', 3, 10, 15, 90],
+  ],
+  Pull: [
+    ['e0', 3, 6, 10, 120],
+    ['e27', 3, 8, 12, 120],
+    ['e14', 2, 8, 12, 120],
+    ['e31', 3, 12, 15, 90],
+    ['e33', 3, 8, 12, 90],
+    ['e18', 2, 10, 15, 90],
+  ],
+  Legs: [
+    ['e16', 3, 6, 10, 180],
+    ['e15', 3, 8, 12, 180],
+    ['e7', 2, 10, 15, 120],
+    ['e8', 2, 10, 15, 90],
+    ['e9', 2, 10, 15, 90],
+    ['e11', 3, 12, 20, 90],
+    ['e41', 2, 10, 15, 90],
+  ],
+};
+
+const starterPlans = [
+  {
+    name: 'Full Body', days: '2–3', minutes: '40–55',
+    goals: [2, 3], routines: ['Full Body A', 'Full Body B'],
+    schedule: 'Alternate A and B. Try Monday and Thursday, or Monday, Wednesday and Friday. Continue the rotation next week.',
+  },
+  {
+    name: 'Upper / Lower', days: '4', minutes: '50–65',
+    goals: [4], routines: ['Upper A', 'Lower A', 'Upper B', 'Lower B'],
+    schedule: 'Mon · Upper A / Tue · Lower A\nThu · Upper B / Fri · Lower B',
+  },
+  {
+    name: 'Push / Pull / Legs', days: '3 or 6', minutes: '45–60',
+    goals: [3, 6], routines: ['Push', 'Pull', 'Legs'],
+    schedule: 'Mon · Push / Wed · Pull / Fri · Legs\nFor six days, repeat Push, Pull and Legs twice, Monday through Saturday.',
+  },
+  {
+    name: 'Upper / Lower + PPL', days: '5', minutes: '45–65',
+    goals: [5], routines: ['Upper A', 'Lower B', 'Push', 'Pull', 'Legs'],
+    schedule: 'Mon · Upper A / Tue · Lower B\nThu · Push / Fri · Pull / Sat · Legs',
+  },
+];
+
+function starterButton() {
+  return '<button class="full starter-link" aria-haspopup="dialog" onclick="exploreStarters()">Explore starter routines</button>';
+}
+
+function starterDraft(name) {
+  const ids = [], missing = [], plans = {};
+  for (const [id, sets, min, max, rest] of starterRoutines[name]) {
+    const original = seed.find((e) => e.id === id);
+    // Library upgrades can keep an earlier matching exercise under a different ID.
+    const available = (e) => e && !e.deleted && !ids.includes(e.id) &&
+      (e.kind || 'weight') === original.kind;
+    const builtin = ex(id);
+    const exercise = available(builtin) ? builtin : db.exercises.find((e) =>
+      available(e) && exerciseKey(e.name) === exerciseKey(original.name)
+    );
+    if (!exercise) {
+      missing.push(original.name);
+      continue;
+    }
+    ids.push(exercise.id);
+    plans[exercise.id] = { sets, min, max, rest, customRest: true, increment: exercise.increment };
+  }
+  const exists = db.routines.some((r) =>
+    r.starter === name || r.name.trim().toLowerCase() === name.toLowerCase()
+  );
+  return { starter: name, routine: { name, ids, plans }, missing, exists, selected: !exists && !!ids.length };
+}
+
+function exploreStarters() {
+  const goal = db.weekTarget || 3;
+  const matchesGoal = (plan) => plan.goals.includes(goal);
+  const plans = [...starterPlans].sort((a, b) => Number(matchesGoal(b)) - Number(matchesGoal(a)));
+  const drafts = new Map();
+  function browse() {
+    openEditor('Starter routines', `
+      <p class="starter-info">Weekly goal · ${goal} ${goal === 1 ? 'workout' : 'workouts'}. Preview and customize any plan before adding it.</p>
+      <div class="starter-grid">${joinHTML(plans, (plan, i) => `
+        <button class="starter-card" value="${i}" aria-label="View ${plan.name}" aria-describedby="starter-info-${i}">
+          <div id="starter-info-${i}">
+            ${matchesGoal(plan) ? '<small class="starter-badge">Matches your weekly goal</small>' : ''}
+            <strong>${plan.name}</strong>
+            <span>${plan.days} days/week · ${plan.routines.length} routines · ~${plan.minutes} min</span>
+          </div>
+        </button>`)}</div>`);
+    for (const button of dialog.querySelectorAll('.starter-card')) {
+      button.onclick = () => {
+        const plan = plans[button.value];
+        if (!drafts.has(plan)) drafts.set(plan, plan.routines.map(starterDraft));
+        previewStarter(plan, drafts.get(plan), browse);
+      };
+    }
+  }
+  browse();
+}
+
+function starterRow(draft) {
+  const { routine, missing, selected, exists } = draft;
+  const items = routineExercises(routine).map((e) => prescribed(e, routine.plans?.[e.id]));
+  return `<div class="starter-row">
+    <label class="check"><input type="checkbox" aria-label="Include ${esc(routine.name)}"
+      ${selected ? 'checked' : ''} ${items.length ? '' : 'disabled'}></label>
+    <details>
+      <summary><span><strong>${esc(routine.name)}</strong>
+        <small>${items.length} ${items.length === 1 ? 'exercise' : 'exercises'} · ${setCount(sumBy(items, (e) => e.sets))}</small>
+        ${exists ? '<small class="accent">Already saved · select to add a copy</small>' : ''}
+      </span></summary>
+      <div class="starter-exercises">
+        ${joinHTML(items, (e, j) => `<div class="between">
+          <span><strong>${esc(e.name)}</strong>
+          <small>${e.sets} × ${e.min === e.max ? e.min : e.min + '–' + e.max} ${e.kind === 'timed' ? 's' : 'reps'} · ${restLabel(restSeconds(e))} rest</small></span>
+          <button class="plain compact starter-swap" value="${j}" aria-label="Swap ${esc(e.name)}" aria-haspopup="dialog">Swap</button>
+        </div>`)}
+        <button class="full">Customize ${esc(routine.name)}</button>
+      </div>
+    </details>
+    ${missing.length ? `<small class="notice">Left out of this draft because unavailable in your library: ${esc(missing.join(', '))}. Expand to customize.</small>` : ''}
+  </div>`;
+}
+
+function previewStarter(plan, drafts, browse, focusIndex = -1) {
+  openEditor(plan.name, `
+    <div class="starter-schedule"><strong>Suggested schedule</strong><p>${plan.schedule}</p></div>
+    <p class="starter-info">Tap a routine to preview or edit it. Check the ones you want to add.</p>
+    ${joinHTML(drafts, starterRow)}
+    <div class="dialog-actions"><button class="full primary"></button></div>`);
+  const heading = dialog.querySelector('#editor-title');
+  heading.insertAdjacentHTML('beforebegin', '<button class="plain routine-back" aria-label="Back to plans">‹</button>');
+  heading.previousElementSibling.onclick = browse;
+  const add = dialog.querySelector('.dialog-actions button');
+  function refresh() {
+    const n = drafts.filter((d) => d.selected).length;
+    add.disabled = !n;
+    add.textContent = n ? 'Add ' + n + (n === 1 ? ' routine' : ' routines') : 'Select routines to add';
+  }
+  refresh();
+  dialog.querySelectorAll('.starter-row').forEach((row, i) => {
+    const draft = drafts[i];
+    row.querySelector('input').onchange = (event) => {
+      draft.selected = event.target.checked;
+      refresh();
+    };
+    const refreshDraft = () => previewStarter(plan, drafts, browse, i);
+    for (const swap of row.querySelectorAll('.starter-swap')) {
+      swap.onclick = () => swapStarterExercise(draft.routine, swap, refreshDraft);
+    }
+    const edit = row.querySelector('.starter-exercises > button');
+    edit.onclick = () => {
+      const cancel = rememberEditor(edit);
+      routineEditor(-1, draft.routine, '', (routine) => {
+        if (!draft.routine.ids.length && !draft.exists) draft.selected = true;
+        draft.routine = routine;
+        draft.missing = [];
+        refreshDraft();
+      });
+      dialog.querySelector('[aria-label="Close"]').onclick = dialog.oncancel = cancel;
+    };
+    if (i === focusIndex) {
+      row.querySelector('details').open = true;
+      row.querySelector('summary').focus();
+      row.scrollIntoView({ block: 'start' });
+    }
+  });
+  add.onclick = () => {
+    const names = new Set(db.routines.map((r) => r.name.trim().toLowerCase()));
+    const additions = [];
+    for (const { selected, starter, routine } of drafts) {
+      if (!selected) continue;
+      let name = routine.name;
+      for (let n = 2; names.has(name.toLowerCase()); n++) {
+        const suffix = ' (' + n + ')';
+        name = routine.name.slice(0, 80 - suffix.length) + suffix;
+      }
+      names.add(name.toLowerCase());
+      additions.push({ ...routine, name, starter, id: uid() });
+    }
+    db.routines.push(...additions);
+    dialog.close();
+    save();
+    render();
+    notify(additions.length + (additions.length === 1 ? ' routine added' : ' routines added') + ' to Workout');
+  };
+}
+
+function swapStarterExercise(routine, button, refresh) {
+  const index = +button.value;
+  const original = ex(routine.ids[index]);
+  const options = db.exercises.filter((e) => !e.deleted && !routine.ids.includes(e.id));
+  const cancel = rememberEditor(button);
+  openEditor('Swap ' + original.name, `
+    <div class="starter-choices">
+      ${libraryFilters(options, 'exercises', '', 'muscle:' + original.muscle)}
+      <div class="choices">${exerciseChoices(options, (e, i) =>
+        `<button class="list-item" value="${i}">${esc(e.name)}</button>`)}
+        <p hidden class="muted" role="status">No matching exercises.</p>
+      </div>
+    </div>`);
+  dialog.querySelector('[aria-label="Close"]').onclick = dialog.oncancel = cancel;
+  setupLibraryFilters(dialog, options);
+  dialog.querySelector('.choices').onclick = (event) => {
+    const target = event.target.closest('button');
+    if (!target) return;
+    const replacement = options[target.value];
+    const plan = routine.plans[original.id];
+    // Never carry rep targets over to seconds or vice versa.
+    if (plan && (original.kind === 'timed') === (replacement.kind === 'timed')) {
+      routine.plans[replacement.id] = { ...plan, increment: replacement.increment };
+    }
+    delete routine.plans[original.id];
+    if (routine.groups?.[original.id]) {
+      routine.groups[replacement.id] = routine.groups[original.id];
+      delete routine.groups[original.id];
+    }
+    routine.ids[index] = replacement.id;
+    refresh();
+  };
 }

@@ -20,10 +20,12 @@ function setWeeklyTarget(log, target, today = day()) {
   log.weekTarget = target;
 }
 
+const hasWorkingSet = (w) => w.items.some((item) => item.sets.some(working));
+
 function goalStreak(log, end, today = day()) {
   const counts = new Map();
   for (const w of log.workouts) {
-    if (w.date > end || w.date > today) continue;
+    if (w.date > end || w.date > today || !hasWorkingSet(w)) continue;
     const week = weekStart(w.date);
     counts.set(week, (counts.get(week) || 0) + 1);
   }
@@ -113,7 +115,7 @@ function editTargets() {
         <input id="target-frequency" name="frequency" type="number" inputmode="numeric" min="1" max="99" required value="${db.weekTarget || 3}">
         <button type="button" aria-label="Increase weekly goal">+</button>
       </div>
-      <small class="form-hint">Changes apply to this week and future weeks. Past streaks stay the same.</small>
+      <small class="form-hint">Each workout needs at least one completed working set to count. Target changes apply from this week onward.</small>
       <details class="optional-fields">
         <summary>Set targets per muscle <small></small></summary>
         <div class="help-heading target-hint"><small>Enter weekly sets. You can change or clear any target later.</small>${helpButton('secondary')}</div>
@@ -171,27 +173,43 @@ const coachLogo = `<svg class="coach-logo" viewBox="0 0 32 32" fill="currentColo
     <path stroke="currentColor" stroke-linecap="round" fill="none" stroke-width="2.3" d="M20 5V2m-5 4-2-2m12 2 2-2"/>
   </g>
 </svg>`;
+function coachAdvice(item, history) {
+  return nextTarget(currentExercise(item), history.map((w) => rows(w, item.id)));
+}
+function adviceLine(e, target) {
+  return `<div class="list-item insight"><strong>${esc(e.name)}</strong>
+    <span class="accent">${esc(target.title)}</span><small>${esc(target.detail)}</small></div>`;
+}
+function summaryCoach(w, past, comparisons) {
+  const lines = [];
+  for (const { e } of comparisons) {
+    if (e.deleted || e.kind === 'timed') continue;
+    const item = w.items.find((x) => x.id === e.id);
+    const target = coachAdvice(item, [...planHistory(e.id, w, past), w]);
+    if (target) lines.push(adviceLine(e, target));
+    if (lines.length === 3) break;
+  }
+  if (!lines.length) return '';
+  const compared = comparisons.filter((c) => c.status !== 'New' && c.status !== 'Changed');
+  const improved = compared.filter((c) => c.status === 'Improved').length;
+  return `<section class="week-card summary-coach">
+    <h2 class="overview-title">${coachLogo}LockedIn Coach</h2>
+    ${compared.length > 1 ? `<p>You improved on ${improved} of ${compared.length} comparable exercises.</p>` : ''}
+    ${compared.length === 1 && improved ? `<p>You improved on ${esc(compared[0].e.name)}.</p>` : ''}
+    <h3>Next session</h3>${lines.join('')}</section>`;
+}
 function coach(all) {
   const lines = [];
   for (const e of db.exercises.filter((x) => !x.deleted && x.kind !== 'timed')) {
     const history = all.filter((w) => rows(w, e.id).length),
       last = history.at(-1);
     if (!last || last.date < cutoff(14)) continue;
-    const old = rows(history.at(-2), e.id),
-      now = rows(last, e.id);
-    const p = last.items.find((x) => x.id === e.id).plan;
-    const challenge = nextTarget(prescribed(e, p), now);
-    const gained = old.length && sameLoads(now, old) ? totalReps(now) - totalReps(old) : 0;
-    const line =
-      gained > 0
-        ? '+' + gained + ' reps at the same load. '
-        : plateau(history.map((w) => rows(w, e.id)))
-          ? 'Possible plateau. '
-          : '';
-    if (line || challenge) lines.push({ date: last.date, id: e.id, text: line + challenge });
+    const item = last.items.find((x) => x.id === e.id);
+    const target = coachAdvice(item, [...planHistory(e.id, last, history), last]);
+    if (target) lines.push({ date: last.date, e, target });
   }
   return `<section class="week-card"><h2 class="overview-title">${coachLogo}LockedIn Coach</h2>
- ${joinHTML(lines.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), (x) => `<div class="list-item insight"><strong>${esc(ex(x.id).name)}</strong><small>${esc(x.text)}</small></div>`) || '<small>Log working sets to see recent changes and optional targets.</small>'}
+ ${joinHTML(lines.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), (x) => adviceLine(x.e, x.target)) || '<small>Complete your planned sets to see optional targets here.</small>'}
  </section>`;
 }
 function showExercise(id) {

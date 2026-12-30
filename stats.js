@@ -21,9 +21,16 @@ function openSummary(id) {
   render();
   window.scrollTo(0, 0);
 }
-const bodyweightHint =
-  'In <strong>Statistics → Body</strong>, log your weight for the workout date or an earlier date.';
-const volumeNotice = `<p class="notice"><strong>Volume is incomplete.</strong> Without your bodyweight, we can only count the extra weight you lifted.<br>${bodyweightHint}</p>`;
+function bodyweightDetails(label, explanation) {
+  return `<details class="bodyweight-details">
+    <summary>${label}</summary>
+    <p>${explanation} You can add a measurement in <strong>Statistics → Body</strong> for the workout date or earlier.</p>
+  </details>`;
+}
+const volumeNotice = bodyweightDetails(
+  'How is partial volume counted?',
+  'For bodyweight exercises without a measurement, only the added weight counts toward volume.'
+);
 function recordLabels(e) {
   return e.kind === 'bodyweight'
     ? { ...metricNames, weight: 'Max added weight', strength: 'Est. 1RM (added)' }
@@ -99,17 +106,18 @@ function summary() {
     <strong class="eyebrow">Workout complete</strong><h1>${esc(w.name)}</h1>
     <p>${details.join(' · ')}</p>
     <div class="metric">${headline.value}</div><small>${esc(label)}</small>
-    ${total.incomplete ? `<p class="volume-hint">${total.kg ? fmt(total.kg) + ' kg counted. ' : ''}Log bodyweight in Statistics → Body for full volume.</p>` : ''}
+    ${total.incomplete && total.kg ? `<p class="volume-hint">${fmt(total.kg)} kg counted · Partial volume</p>` : ''}
     ${last && !last.incomplete && !total.incomplete && last.kg > 0 ? `<p>${percentage(total.kg, last.kg)} vs matching session · ${friendlyDate(prior.date)}</p>` : ''}
     <div class="badges">${joinHTML(statuses, (status) => {
       const n = comparisons.filter((x) => x.status === status).length;
       return n ? `<span>${n} ${status.toLowerCase()}</span>` : '';
     })}</div>
-    ${w.items.some((item) => !ex(item.id).deleted) ? `<button class="save-as-routine" aria-haspopup="dialog" onclick="routineFromWorkout('${w.id}')">
+    ${canSaveRoutine(w) ? `<button class="save-as-routine" aria-haspopup="dialog" onclick="routineFromWorkout('${w.id}')">
       <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Save as routine</button>` : ''}
     </section>
     ${targets.length ? `<section><h2 class="accent">Goals reached</h2>${joinHTML(targets, ({ e }) => `<p>${esc(e.name)} · ${goalLabel(e.goal)}</p>`)}</section>` : ''}
     ${summaryRecords(records)}
+    ${coachEnabled() ? summaryCoach(w, past, comparisons) : ''}
     <h2>Exercise comparison</h2>
     ${
       joinHTML(
@@ -120,7 +128,7 @@ function summary() {
       <small>${e.kind === 'timed' ? measures.time(sets) + ' s' : totalReps(sets) + ' total reps'}${p ? ' · vs ' + friendlyDate(p.date) : ''}${delta ? ' · Volume ' + delta : ''}</small>
       <details><summary>Sets</summary>${labelSets(sets)}${old.length ? '<p class="muted">Previous</p>' + labelSets(old) : ''}</details>
     </section>`
-      ) || '<p class="muted">Warm-ups saved. No working sets to compare.</p>'
+      ) || '<p class="muted">Warm-ups saved. This session has no working sets, so it doesn’t count toward your weekly goal.</p>'
     }
     <button class="primary full" onclick="changeTab('History')">Done</button>`;
 }
@@ -210,11 +218,11 @@ function overview() {
   const { log, highs } = recordHistory(all);
   const active = db.exercises.filter((e) => !e.deleted);
   const goals = active.filter((e) => e.goal);
-  const stalled = active.filter(
-    (e) => e.kind !== 'timed' && plateau(all.map((w) => rows(w, e.id)).filter((s) => s.length))
-  );
+  const stalled = coachEnabled() ? active.filter(
+    (e) => e.kind !== 'timed' && plateau(all.map((w) => coachSets(rows(w, e.id))).filter((s) => s.length))
+  ) : [];
   return `${overviewReport(all, log)}
-    ${coach(all)}
+    ${coachEnabled() ? coach(all) : ''}
     <section><div class="between"><h2 class="overview-title">${statIcon('goals')}Training goals</h2><button class="compact" onclick="goalEditor()">+ Goal</button></div>
       ${
         joinHTML(goals, (e) =>
@@ -231,6 +239,9 @@ function overview() {
       stalled.length
         ? `<section><h2 class="overview-title">${statIcon('plateau')}Possible plateaus</h2>
       <p class="muted">No new rep high across the last four sessions with matching weights and set counts.</p>
+      <details><summary>What can I try?</summary>
+        <p>Review your rest times, rep range or weight step. Change one thing at a time so you can compare sessions.</p>
+      </details>
       ${joinHTML(stalled, (e) => `<button class="list-item" onclick="showExercise('${e.id}')">${esc(e.name)} ›</button>`)}
     </section>`
         : ''
@@ -404,10 +415,13 @@ function exerciseProgress() {
     </div>
     ${e.deleted || timed ? '' : e.goal ? goalCard(e, allSets) : `<button class="full set-goal" aria-haspopup="dialog" onclick="goalEditor('${e.id}')">
       ${statIcon('goals')}Set training goal<span aria-hidden="true">+</span></button>`}
-    ${!timed && plateau(all.map((w) => rows(w, e.id))) ? '<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>' : ''}
-    ${body && available.length < all.length ? `<p class="notice"><strong>Some workouts are missing your bodyweight.</strong> They don’t count toward volume or 1RM charts and records.<br>${bodyweightHint}</p>` : ''}
-    <section>${graph(points, unit(metric), metric === 'weight' ? e.goal?.kg : metric === 'reps' ? e.goal?.reps : null)}</section>
-    ${metric === 'relative' && !body && recent.length > points.length ? '<p class="notice">Some workouts are missing your bodyweight. ' + bodyweightHint + '</p>' : ''}
+    ${coachEnabled() && !timed && plateau(all.map((w) => coachSets(rows(w, e.id))).filter((s) => s.length)) ? '<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>' : ''}
+    <section>
+      ${graph(points, unit(metric), metric === 'weight' ? e.goal?.kg : metric === 'reps' ? e.goal?.reps : null)}
+      ${recent.length > points.length && (metric === 'relative' || (body && ['strength', 'volume'].includes(metric)))
+        ? bodyweightDetails('Why is data missing?', 'This metric excludes sessions without a bodyweight measurement.')
+        : ''}
+    </section>
     ${
       timed
         ? `<div class="tiles">${tile('Longest set', fmt(measures.duration(allSets)) + ' s')}${tile('Total time', fmt(measures.time(allSets)) + ' s')}</div>`
