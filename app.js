@@ -106,11 +106,19 @@ const helpTopics = {
   equipment: ['Equipment notes', 'Save details like seat height, pin position or grip. They appear under the exercise name in future workouts.'],
   superset: ['Supersets', 'Do one set of each linked exercise in turn, then rest. LockedIn switches exercises for you and starts the rest timer after the round if enabled.'],
   goal: ['Training goals', 'Each exercise has one active goal. Reach both targets in the same working set.\n\nFor 50 kg × 8 reps, progress shows your best reps at 50 kg or heavier and your best weight for 8 or more reps.'],
+  restAlert: ['Sound and vibration', 'When rest ends while LockedIn is open, your device plays a sound and vibrates if supported.'],
+  awake: ['Keep screen awake', 'Keeps your screen on while a workout is in progress and LockedIn is visible. This may use more battery.'],
+  completion: ['Completion sounds', 'Plays a chime when you finish an exercise or a workout. Rest timer alerts are controlled separately.'],
+  background: ['Background notifications', 'Get a notification when rest ends after you switch apps or lock your screen. Return to LockedIn before rest ends and the in-app alert takes over if enabled.'],
+  reminders: ['Workout reminders', 'Get a reminder around 18:00 after 14, 30 and 60 days without a logged workout. Logging another workout restarts the schedule.'],
+  automatic: ['Automatic backups', 'LockedIn keeps up to six recent backups in this browser on this device. Clearing site data can erase them. Download a copy to keep it elsewhere.'],
+  backup: ['Download backup', 'Save a JSON file with your workouts, exercises, routines, goals and measurements. Choose Restore from backup to load it into LockedIn later.'],
+  spreadsheet: ['Export workouts to Excel', 'Download a CSV file with one row per logged set, including the exercise, weight, reps or time, and notes. Open it in Excel to review your workouts.'],
   body: ['Bodyweight', 'Your weight helps estimate how much you lift during exercises like pull-ups and dips.'],
 };
 function helpButton(topic, percent = 0) {
   return `<button type="button" class="plain help-button" aria-label="About ${helpTopics[topic][0]}" aria-haspopup="dialog" onclick="explain('${topic}',${percent})">
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.25c-1 .8-2 1.1-2 2.75M12 17h.01"/></svg>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.25c-1 .8-2 1.1-2 2.75M12 17h.01"/></svg>
   </button>`;
 }
 function explain(topic, percent) {

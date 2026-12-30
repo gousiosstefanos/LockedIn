@@ -51,6 +51,23 @@ function openAccountSettings() {
   if (!document.querySelector('#keep-local')) account.scrollIntoView({ block: 'nearest' });
 }
 
+function settingSwitch(topic, attributes, icon = '', note = '') {
+  const id = 'setting-' + topic;
+  return `<div class="setting-switch">
+    ${icon ? settingsIcon(icon) : ''}
+    <div>${helpLabel(id, helpTopics[topic][0], topic)}
+      ${note ? `<small id="${id}-note">${note}</small>` : ''}
+    </div>
+    <input id="${id}" role="switch" type="checkbox" ${note ? `aria-describedby="${id}-note"` : ''} ${attributes}>
+  </div>`;
+}
+
+function backupAction(topic, action) {
+  return `<div class="backup-action">
+    <button class="full" onclick="${action}()">${helpTopics[topic][0]}</button>${helpButton(topic)}
+  </div>`;
+}
+
 function settings() {
   const keepOpen = (id) => (app.querySelector('#' + id)?.open ? 'open' : '');
   const durations = [...new Set([60, 90, 120, 150, 180, defaultRest()])].sort((a, b) => a - b);
@@ -83,20 +100,19 @@ function settings() {
       <details id="settings-rest" ${keepOpen('settings-rest')}>
         <summary>${settingsIcon('rest')}Rest timer<small>${restTimerEnabled() ? restLabel(defaultRest()) : 'Off'}</small></summary>
         <label class="setting-switch">Enable rest timer<input role="switch" type="checkbox" aria-controls="rest-options" ${restTimerEnabled() ? 'checked' : ''} onchange="setRestTimerEnabled(this.checked)"></label>
-        <fieldset id="rest-options" aria-label="Rest timer options" ${restTimerEnabled() ? '' : 'disabled'}>
-          <label class="rest-duration">Default rest duration<select onchange="changeDefaultRest(this)" aria-describedby="rest-hint">
+        <fieldset id="rest-options" aria-label="Rest timer options">
+          <label class="rest-duration">Default rest duration<select onchange="changeDefaultRest(this)" aria-describedby="rest-hint" ${restTimerEnabled() ? '' : 'disabled'}>
             ${joinHTML(durations, (s) => `<option value="${s}" ${s === defaultRest() ? 'selected' : ''}>${restLabel(s)}</option>`)}
             <option value="custom">Custom…</option>
           </select></label>
           <small id="rest-hint">Exercises with a custom duration keep their own timer.</small>
-          <label class="setting-switch">Sound and vibration<input role="switch" type="checkbox" aria-describedby="alert-hint" ${restTimerEnabled() && alertsEnabled() ? 'checked' : ''} onchange="setAlerts(this.checked)"></label>
-          <small id="alert-hint">Play a sound and vibrate when rest ends while LockedIn is open.</small>
+          ${settingSwitch('restAlert', `${restTimerEnabled() ? (alertsEnabled() ? 'checked' : '') : 'disabled'} onchange="setAlerts(this.checked)"`)}
         </fieldset>
       </details>
-      <label class="setting-switch">${settingsIcon('screen')}<span>Keep screen awake${navigator.wakeLock ? '' : '<small>Unavailable on this browser.</small>'}</span>
-        <input role="switch" type="checkbox" ${navigator.wakeLock ? '' : 'disabled'} ${localStorage.getItem('lockedin-awake') === 'on' ? 'checked' : ''} onchange="localStorage.setItem('lockedin-awake',this.checked?'on':'off');refreshScreenLock()"></label>
-      <label class="setting-switch">${settingsIcon('sound')}<span><span id="sounds-label">Completion sounds</span><small id="sounds-hint">Chime after each exercise and workout.</small></span>
-        <input role="switch" type="checkbox" aria-labelledby="sounds-label" aria-describedby="sounds-hint" ${workoutSoundsEnabled() ? 'checked' : ''} onchange="setWorkoutSounds(this.checked)"></label>
+      ${settingSwitch('awake', `${navigator.wakeLock ? '' : 'disabled'} ${localStorage.getItem('lockedin-awake') === 'on' ? 'checked' : ''}
+        onchange="localStorage.setItem('lockedin-awake',this.checked?'on':'off');refreshScreenLock()"`,
+        'screen', navigator.wakeLock ? '' : 'Unavailable on this browser.')}
+      ${settingSwitch('completion', `${workoutSoundsEnabled() ? 'checked' : ''} onchange="setWorkoutSounds(this.checked)"`, 'sound')}
     </section>
     <h2 class="settings-title" id="general-title">General</h2>
     <section class="settings-group" aria-labelledby="general-title">
@@ -111,19 +127,16 @@ function settings() {
       <details id="settings-notifications" ${keepOpen('settings-notifications')}>
         <summary>${settingsIcon('notifications')}Notifications</summary>
         <div id="rest-push">
-          <label class="setting-switch">Background notifications<input role="switch" type="checkbox" aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"></label>
+          ${settingSwitch('background', 'aria-describedby="push-hint" onchange="restPush.toggle(this.checked)"')}
           <small id="push-hint" role="status"></small>
         </div>
-        ${restPush.workoutSwitch()}
+        ${restPush.workoutSwitch(true)}
       </details>
       <details id="settings-backups" ${keepOpen('settings-backups')}>
         <summary>${settingsIcon('backups')}Data and backups</summary>
-        <button class="full" onclick="exportJSON()">Download backup</button>
-        <small>Save a full copy of your data as a JSON file.</small>
-        <button class="full" onclick="exportCSV()">Export workouts to Excel</button>
-        <small>Download a CSV file you can open in Excel.</small>
-        <button class="full" onclick="viewCopies()">Automatic backups</button>
-        <small>View up to six backups saved on this device.</small>
+        ${backupAction('backup', 'exportJSON')}
+        ${backupAction('spreadsheet', 'exportCSV')}
+        ${backupAction('automatic', 'viewCopies')}
         <label>Restore from backup<small>Choose a LockedIn JSON file. Restoring replaces your data on this device and may replace the synced copy.</small><input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
       </details>
     </section>`;

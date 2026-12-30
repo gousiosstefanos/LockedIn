@@ -363,6 +363,14 @@ async function run(browser) {
   }
   await page.setViewportSize({ width: 375, height: 760 });
   await timerSummary.tap();
+  for (const name of ['Sound and vibration', 'Keep screen awake', 'Completion sounds']) {
+    const control = page.getByRole('switch', { name, exact: true });
+    const checked = await control.isChecked();
+    await click('About ' + name);
+    assert.equal(await page.innerText('#notice-title'), name);
+    await click('Got it');
+    assert.equal(await control.isChecked(), checked);
+  }
   assert.equal(await defaultRest.innerText(), '2:00');
   await pick('Default rest duration', 'Custom\u2026');
   await field('seconds').fill('75');
@@ -894,6 +902,7 @@ async function run(browser) {
   await page.getByText('Workout complete').waitFor();
   const offer = page.getByRole('switch', { name: 'Workout reminders' });
   assert.ok(await offer.isVisible());
+  assert.match(await page.innerText('.reminder-offer'), /14, 30 and 60 days/);
   assert.ok(!(await offer.isChecked()));
   assert.equal(workoutSettings.length, 0);
   assert.ok(await workoutClock.isHidden());
@@ -948,7 +957,7 @@ async function run(browser) {
   assert.match(await goalLine.innerText(), /8 \/ 9 reps/);
   await assertFit();
   await click('Settings');
-  await page.getByLabel('Completion sounds').uncheck();
+  await page.getByRole('switch', { name: 'Completion sounds', exact: true }).uncheck();
   await click('Workout');
   await page.locator('.routine:has-text("Upper A") .primary').click();
   await page.locator('.card-title').last().click();
@@ -995,6 +1004,9 @@ async function run(browser) {
   assert.equal(await trigger('Period').innerText(), 'All time');
   assert.ok(await trigger('Period').evaluate((el) => el === document.activeElement));
   await pick('Metric', 'Estimated 1RM');
+  const info = page.getByRole('button', { name: 'About Estimated 1RM' });
+  assert.equal((await info.locator('svg').boundingBox()).width, 14);
+  assert.ok((await info.boundingBox()).width >= 34);
   await click('About Estimated 1RM');
   assert.match(await page.innerText('#notice-message'), /one-rep max/);
   await click('Got it');
@@ -1195,6 +1207,16 @@ async function run(browser) {
   const backups = page.locator('#settings-backups summary');
   assert.ok(await page.locator('[type=file]').isHidden());
   await backups.click();
+  assert.ok(await page.getByText(/Restoring replaces your data/).isVisible());
+  for (const [name, content] of [
+    ['Download backup', /JSON/],
+    ['Export workouts to Excel', /CSV/],
+    ['Automatic backups', /six recent backups/],
+  ]) {
+    await click('About ' + name);
+    assert.match(await page.innerText('#notice-message'), content);
+    await click('Got it');
+  }
   for (const label of ['Download backup', 'Export workouts to Excel']) {
     const [download] = await Promise.all([page.waitForEvent('download'), click(label)]);
     assert.equal(await download.failure(), null);
@@ -1254,8 +1276,8 @@ async function run(browser) {
   await click('Settings');
   const timerToggle = page.getByLabel('Enable rest timer');
   await timerSummary.tap();
-  assert.equal(await page.getByLabel('Completion sounds').isChecked(), false);
-  const sound = page.getByLabel('Sound and vibration');
+  assert.equal(await page.getByRole('switch', { name: 'Completion sounds', exact: true }).isChecked(), false);
+  const sound = page.getByRole('switch', { name: 'Sound and vibration', exact: true });
   await trackSounds();
   assert.ok(
     await page.evaluate(() => {
@@ -1276,12 +1298,12 @@ async function run(browser) {
     })
   );
   assert.equal(await page.getByRole('button', { name: /Test (rest|completion) sound/ }).count(), 0);
-  await page.getByLabel('Completion sounds').check();
+  await page.getByRole('switch', { name: 'Completion sounds', exact: true }).check();
   assert.deepEqual(await page.evaluate(() => window.tones), [659]);
   await page.evaluate(() => {
     window.tones = [];
   });
-  await page.getByLabel('Completion sounds').uncheck();
+  await page.getByRole('switch', { name: 'Completion sounds', exact: true }).uncheck();
   await sound.uncheck();
   assert.ok((await defaultRest.isVisible()) && (await defaultRest.isEnabled()));
   assert.ok((await defaultRest.boundingBox()).y < (await sound.boundingBox()).y);
@@ -1313,9 +1335,31 @@ async function run(browser) {
     restPush.status();
   });
   await page.locator('#settings-notifications summary').tap();
-  const push = page.getByLabel('Background notifications');
-  const workoutPush = page.getByLabel('Workout reminders', { exact: true });
+  const push = page.getByRole('switch', { name: 'Background notifications', exact: true });
+  const workoutPush = page.getByRole('switch', { name: 'Workout reminders', exact: true });
   assert.equal(await workoutPush.isChecked(), false);
+  for (const [name, content] of [
+    ['Background notifications', /lock your screen/],
+    ['Workout reminders', /14, 30 and 60 days/],
+  ]) {
+    await click('About ' + name);
+    assert.match(await page.innerText('#notice-message'), content);
+    await click('Got it');
+  }
+  assert.equal(await push.isChecked(), false);
+  assert.equal(await workoutPush.isChecked(), false);
+  assert.equal(await page.innerText('#push-hint'), '');
+  assert.equal(await page.innerText('#workout-hint'), '');
+  await page.evaluate(() => {
+    Notification.permission = 'denied';
+    restPush.status();
+  });
+  assert.match(await page.innerText('#push-hint'), /Allow notifications/);
+  assert.match(await page.innerText('#workout-hint'), /Allow notifications/);
+  await page.evaluate(() => {
+    Notification.permission = 'default';
+    restPush.status();
+  });
   assert.equal(workoutSettings.length, 0);
   const reminderSent = () =>
     page.waitForFunction(
@@ -1356,7 +1400,7 @@ async function run(browser) {
   assert.equal(reminders.at(-1).end_ms, firstRestEnd + 30000);
   await setHidden(false);
   assert.equal(reminders.at(-1).end_ms, null);
-  assert.equal(await page.locator('#rest-push button').count(), 0);
+  assert.equal(await page.locator('#rest-push button:not(.help-button)').count(), 0);
   await page.evaluate(() => {
     const realNow = Date.now;
     const before = window.alerts.length;
@@ -1418,7 +1462,7 @@ async function run(browser) {
   assert.equal(await sound.isChecked(), false);
   await sound.check();
   await timerToggle.uncheck();
-  assert.ok(await page.getByLabel('Completion sounds').isEnabled());
+  assert.ok(await page.getByRole('switch', { name: 'Completion sounds', exact: true }).isEnabled());
   assert.equal(await timerValue.innerText(), 'Off');
   assert.ok((await sound.isVisible()) && (await sound.isDisabled()));
   assert.equal(await sound.isChecked(), false);

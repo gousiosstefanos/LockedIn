@@ -23,11 +23,12 @@ const restPush = (() => {
   const enabled = () => !!device?.rest && !!device.sub && permitted();
   const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const revision = (last) => Math.max(Date.now(), (last || 0) + 1);
-  function workoutSwitch() {
-    return `<div id="workout-push">
-      <label class="setting-switch">Workout reminders<input role="switch" type="checkbox"
-        aria-describedby="workout-hint" onchange="restPush.toggle(this.checked, 'workouts')"></label>
-      <small id="workout-hint" role="status"></small></div>`;
+  function workoutSwitch(inSettings = false) {
+    const attributes = `aria-describedby="workout-hint" onchange="restPush.toggle(this.checked, 'workouts')"`;
+    const control = inSettings
+      ? settingSwitch('reminders', attributes)
+      : `<label class="setting-switch">Workout reminders<input role="switch" type="checkbox" ${attributes}></label>`;
+    return `<div id="workout-push">${control}<small id="workout-hint" role="status"></small></div>`;
   }
   function status() {
     const rest = document.querySelector('#rest-push'),
@@ -44,25 +45,25 @@ const restPush = (() => {
       const input = rest.querySelector('input');
       input.checked = restTimerEnabled() && enabled();
       input.disabled = busy || !!unavailable || !restTimerEnabled();
-      rest.querySelector('small').textContent =
+      rest.querySelector('#push-hint').textContent =
         message ||
         unavailable ||
         (!restTimerEnabled()
           ? 'Enable the rest timer to receive these notifications.'
-          : 'Notify me when rest ends while LockedIn is in the background.');
+          : '');
     }
     if (workouts) {
       const input = workouts.querySelector('input');
       const eligible = db.workouts.some((w) => w.date <= day());
       input.checked = !!device?.workouts;
       input.disabled = busy || (!input.checked && (!!unavailable || !eligible));
-      workouts.querySelector('small').textContent =
+      workouts.querySelector('#workout-hint').textContent =
         workoutMessage ||
         (device?.workoutPending && 'Updating workout reminders…') ||
         unavailable ||
         (!eligible && !input.checked
           ? 'Available after you finish your first workout.'
-          : 'Get a reminder around 18:00 after 14, 30 and 60 days without a logged workout.');
+          : workouts.closest('.reminder-offer') ? helpTopics.reminders[1] : '');
     }
   }
   function saveDevice() {

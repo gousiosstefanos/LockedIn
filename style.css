@@ -506,8 +506,26 @@ details + details {
 .settings-group > .setting-switch {
   padding-block: 6px;
 }
+div.setting-switch {
+  position: relative;
+}
+.setting-switch .help-heading label {
+  color: inherit;
+  font: inherit;
+  cursor: inherit;
+}
+/* Keep the row tappable without nesting the help button inside the label. */
+.setting-switch .help-heading label::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.setting-switch .help-button,
+.setting-switch input {
+  position: relative;
+}
 .settings-group summary svg,
-.setting-switch svg {
+.setting-switch > svg {
   flex: none;
   width: 21px;
   height: 21px;
@@ -633,22 +651,18 @@ details + details {
   min-width: 92px;
   margin-top: 0;
 }
-#rest-options .setting-switch,
-#settings-notifications .setting-switch,
 .reminder-offer .setting-switch {
   padding-bottom: 4px;
-}
-.reminder-offer .setting-switch {
   min-height: 44px;
   padding-top: 0;
 }
-#settings-notifications small {
+#settings-notifications small:not(:empty) {
   margin: 0 0 12px;
 }
 #rest-options > small {
   margin: 0 0 12px;
 }
-#rest-options:disabled {
+#rest-options:has(select:disabled) {
   border-color: var(--line);
   color: var(--muted);
 }
@@ -659,11 +673,11 @@ details + details {
 #account #recover {
   grid-column: 1 / -1;
 }
-#settings-backups button.full {
-  margin-bottom: 4px;
+.backup-action {
+  margin-bottom: 12px;
 }
-#settings-backups > small {
-  margin-bottom: 16px;
+#settings-backups .backup-action button.full {
+  margin-bottom: 0;
 }
 #settings-backups small {
   display: block;
@@ -2156,12 +2170,15 @@ button.help-button:is(:active, :focus-visible) {
   line-height: 1.4;
   margin: 4px 0 12px;
 }
+.backup-action,
 .superset-action {
   position: relative;
 }
+.backup-action > .full,
 .superset-action > .full {
   padding-inline: 38px;
 }
+.backup-action .help-button,
 .superset-action .help-button {
   position: absolute;
   right: 4px;
