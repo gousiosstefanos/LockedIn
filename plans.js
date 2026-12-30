@@ -673,10 +673,36 @@ function previewStarter(plan, drafts, browse, focusIndex = -1) {
       additions.push({ ...routine, name, starter, id: uid() });
     }
     db.routines.push(...additions);
+    save();
+    if (additions.length > 1 && !db.rotation) {
+      render();
+      offerStarterRotation(additions);
+      return;
+    }
+    dialog.close();
+    render();
+    notify(additions.length + (additions.length === 1 ? ' routine added' : ' routines added') + ' to Workout');
+  };
+}
+
+function offerStarterRotation(routines) {
+  openEditor('Suggest your next workout?', `
+    <p class="starter-info">You added ${routines.length} routines. After each workout, LockedIn can highlight the next one in this order.</p>
+    <div class="starter-schedule rotation-preview">
+      <ol>${joinHTML(routines, (r, i) => `
+        <li><span aria-hidden="true">${i ? '↓' : '●'}</span><b>${esc(r.name)}</b>${i ? '' : '<small>First</small>'}</li>`)}</ol>
+      <div><span aria-hidden="true">↻</span>Repeat from the top</div>
+    </div>
+    <p class="starter-info">Rest days won’t change your place. You can always skip ahead or pick another routine.</p>
+    <div class="dialog-actions">
+      <button class="full primary">Enable rotation</button>
+      <button class="full plain" onclick="dialog.close()">Maybe later</button>
+    </div>`);
+  dialog.querySelector('.primary').onclick = () => {
+    db.rotation = routines.map((r) => r.id);
     dialog.close();
     save();
     render();
-    notify(additions.length + (additions.length === 1 ? ' routine added' : ' routines added') + ' to Workout');
   };
 }
 

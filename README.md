@@ -63,7 +63,9 @@ Choose **Explore starter routines** on the empty Workout screen or in **Settings
 
 Expand a routine to review sets, rep ranges and rest. **Swap** replaces an exercise in place. **Customize** opens the routine editor. Apply your edits, then check the routines you want and tap **Add**. Closing the plan before adding discards routine drafts. As in the regular editor, creating a new library exercise saves that exercise immediately. Unavailable exercises are listed and left out. Previously added routines and matching names start unchecked, including routines shared between plans. Selecting one creates a separate copy. Added routines can be edited or deleted like any other routine. Starting weights are not prescribed.
 
-With two or more routines, open **Settings → Routines → Routine rotation**. Select at least two routines with exercises. Drag the handles or tap one to move a routine. Choose **Start rotation** to highlight the first checked routine on Workout. **Skip** moves to the next routine without logging a workout. Tap **Up next** to change the order or turn rotation off.
+When you add two or more starter routines together and have no active rotation, LockedIn shows their order. Choose **Enable rotation** to highlight the first one on Workout. **Maybe later** keeps the routines without starting a rotation.
+
+To set up your own order, open **Settings → Routines → Routine rotation**. Select at least two routines with exercises. Drag the handles or tap one to move a routine. Choose **Start rotation** to highlight the first checked routine on Workout. **Skip** moves to the next routine without logging a workout. Tap **Up next** to change the order or turn rotation off.
 
 Finishing a routine in the rotation with at least one working set advances to the routine after the one you finished, even if you trained out of order. Days off, other workouts and changes to History leave your place alone. Removing a routine or its last exercise takes it out of the rotation. The rotation turns off if fewer than two routines remain. The order and current position sync with your log.
 
