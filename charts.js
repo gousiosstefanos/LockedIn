@@ -70,7 +70,7 @@ function bindChart(box) {
     svg.setAttribute('aria-valuenow', i + 1);
     svg.setAttribute('aria-valuetext', date + ', ' + value + (p.pr ? ', personal record' : ''));
     if (detail)
-      detail.innerHTML = `<span>${date} · ${value}${p.pr ? ' <span class="chart-pr">PR</span>' : ''}<small>Workout ${i + 1} of ${data.length}</small></span><span>Open workout ›</span>`;
+      detail.innerHTML = `<span><span class="chart-day">${date}</span> · <span class="chart-reading">${value}</span>${p.pr ? ' <span class="chart-pr">PR</span>' : ''}<small>Workout ${i + 1} of ${data.length}</small></span><span class="chart-open">Open workout ›</span>`;
   }
   function inspect(event) {
     const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse()).x;

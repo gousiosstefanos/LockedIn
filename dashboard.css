@@ -724,6 +724,20 @@ dialog > .preview-heading {
 .chart-detail {
   margin-top: 12px;
   text-align: left;
+  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chart-detail > span:first-child {
+  flex: 1 1 min-content;
+}
+.chart-day,
+.chart-reading,
+.chart-open {
+  white-space: nowrap;
+}
+.chart-open {
+  margin-left: auto;
 }
 .chart-detail small {
   display: block;
