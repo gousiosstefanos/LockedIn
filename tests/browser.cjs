@@ -202,6 +202,9 @@ async function run(browser) {
   assert.equal(await weightSetup.getAttribute('aria-invalid'), 'true');
   assert.equal((await data()).setupComplete, false);
   await weightSetup.fill('74,5');
+  await click('About Bodyweight');
+  await click('Got it');
+  assert.equal(await weightSetup.inputValue(), '74,5');
   await page.evaluate(() => window.lockedInCloud.refresh());
   assert.equal(await weightSetup.inputValue(), '74,5');
   await click('Continue');
@@ -492,6 +495,9 @@ async function run(browser) {
   assert.ok(await field('machine').isHidden());
   assert.ok(await field('increment').isHidden());
   await advanced.click();
+  await click('About Weight step');
+  assert.match(await page.innerText('#notice-message'), /Coach/);
+  await page.keyboard.press('Escape');
   assert.ok(await field('machine').isVisible());
   assert.equal(await field('increment').inputValue(), '2.5');
   assert.ok(await field('bodyPercent').isHidden());
@@ -694,6 +700,10 @@ async function run(browser) {
   await click('+ Goal');
   await pick('Exercise', 'Seated Cable Row');
   await field('kg').fill('7,5');
+  await click('About Training goals');
+  assert.match(await page.innerText('#notice-message'), /same working set/);
+  await click('Got it');
+  assert.equal(await field('kg').inputValue(), '7,5');
   await field('reps').fill('9');
   await click('Save goal');
   await page.getByText('Log a working set to see your progress.').waitFor();
@@ -984,6 +994,14 @@ async function run(browser) {
   await page.keyboard.press('Enter');
   assert.equal(await trigger('Period').innerText(), 'All time');
   assert.ok(await trigger('Period').evaluate((el) => el === document.activeElement));
+  await pick('Metric', 'Estimated 1RM');
+  await click('About Estimated 1RM');
+  assert.match(await page.innerText('#notice-message'), /one-rep max/);
+  await click('Got it');
+  await pick('Metric', '1RM / bodyweight');
+  await click('About Relative strength');
+  assert.match(await page.innerText('#notice-message'), /divided by your bodyweight/);
+  await click('Got it');
   await pick('Metric', 'Max reps');
   await pick('Metric', 'Total reps');
   await picker.click();

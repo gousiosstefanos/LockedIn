@@ -326,8 +326,10 @@ function editRoutinePlan(row) {
   fields.setAttribute('aria-label', 'Customize ' + exercise.name);
   fields.innerHTML = `<small>Only applies to this routine</small>
     <div class="row">${input('sets', 'Sets', p.sets, 1, 30)}${input('min', timed ? 'Min s' : 'Min reps', p.min)}${input('max', timed ? 'Max s' : 'Max reps', p.max)}</div>
-    <div class="row">${input('rest', 'Rest (s)', restSeconds(p), 1, 86400)}${timed ? '' : input('increment', 'Weight step (kg)', p.increment, 0.000001, 9999, 'any')}</div>
-    ${timed ? '' : '<small>The weight step sets how much the + and &minus; buttons change the weight.</small>'}
+    <div class="row">${input('rest', 'Rest (s)', restSeconds(p), 1, 86400)}
+      ${timed ? '' : `<div class="help-field">${helpLabel('plan-step-' + esc(exercise.id), 'Weight step (kg)', 'step')}
+        <input id="plan-step-${esc(exercise.id)}" type="number" name="increment" value="${p.increment}" min="0.000001" max="9999" step="any" required></div>`}
+    </div>
     <div class="planned-types"></div>
     <div class="row"><button type="button" class="plain">Cancel</button><button type="button" class="primary">Done</button></div>`;
   row.append(fields);

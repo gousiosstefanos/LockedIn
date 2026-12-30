@@ -267,10 +267,14 @@ const assert = require('node:assert/strict');
     const loggedItems = await ev(() => db.active.items);
     await click('More ⋯');
     assert.doesNotMatch(await p.innerText('#editor'), /Equipment profiles|Move exercise/i);
-    assert.deepEqual(await p.locator('.exercise-tools button').evaluateAll((buttons) => {
+    assert.deepEqual(await p.locator('.exercise-tools > *').evaluateAll((buttons) => {
       const boxes = buttons.map((button) => button.getBoundingClientRect());
       return boxes.slice(1).map((box, i) => box.top - boxes[i].bottom);
     }), [12, 12]);
+    await click('About Supersets');
+    assert.match(await p.innerText('#notice-message'), /one set of each/);
+    await click('Got it');
+    assert.deepEqual(await ev(() => db.active.items), loggedItems);
     await click('Equipment notes');
     await field('machine').fill('Rack 3');
     await click('Save notes');
@@ -504,6 +508,12 @@ const assert = require('node:assert/strict');
     await fit();
     assert.equal(await p.locator('.monthly-report').count(), 0);
     const training = p.getByRole('region', { name: 'Training summary' });
+    await click('About Training volume');
+    assert.match(await p.innerText('#notice-message'), /600 kg/);
+    await p.touchscreen.tap(2, 2);
+    assert.ok(await p.locator('#notice').isHidden());
+    await click('About Working sets');
+    await click('Got it');
     for (const period of ['Week', 'Year', 'Month']) {
       await training.getByRole('button', { name: period, exact: true }).click();
       assert.equal(await training.locator('#report-date').count(), 1);

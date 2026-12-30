@@ -468,7 +468,7 @@ function exerciseTools(i) {
     ex(items[i].id).name,
     `<div class="exercise-tools">
       <button class="full" onclick="editMachine(${i})">Equipment notes</button>
-      ${items[i].group || items[i + 1] ? `<button class="full" onclick="pairExercise(${i})">${items[i].group ? 'Unlink superset' : 'Superset with next exercise'}</button>` : ''}
+      ${items[i].group || items[i + 1] ? `<div class="superset-action"><button class="full" onclick="pairExercise(${i})">${items[i].group ? 'Unlink superset' : 'Superset with next exercise'}</button>${helpButton('superset')}</div>` : ''}
       <button class="danger full" onclick="removeItem(${i})">Remove from this workout</button>
     </div>`
   );

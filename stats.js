@@ -252,9 +252,10 @@ function goalEditor(id) {
     <div class="row"><label>${e.kind === 'bodyweight' ? 'Added kg' : 'Weight (kg)'}
       <input name="kg" inputmode="decimal" required value="${e.goal?.kg ?? (e.kind === 'bodyweight' ? 0 : '')}"></label>
       <label>Reps<input name="reps" type="number" min="1" step="1" required value="${e.goal?.reps ?? e.max}"></label></div>
-    <p class="muted">Reached when one logged working set meets both targets. One goal per exercise.</p>
+    <p class="muted">You can update this goal as you progress.</p>
     <button class="primary full">Save goal</button></form>
-    ${e.goal ? `<button class="danger plain full" onclick="removeGoal('${e.id}')">Remove goal</button>` : ''}`
+    ${e.goal ? `<button class="danger plain full" onclick="removeGoal('${e.id}')">Remove goal</button>` : ''}`,
+    'goal'
   );
 }
 function saveGoal(event) {
@@ -396,14 +397,17 @@ function exerciseProgress() {
         ],
         period
       )}</select></label>
-      <label>Metric<select onchange="metric=this.value;render()">${options(Object.entries(labels), metric)}</select></label>
+      <div class="help-field">
+        <div class="help-heading"><label for="stat-metric">Metric</label>${helpButton(metric, body ? bodyPercent(e) : 0)}</div>
+        <select id="stat-metric" onchange="metric=this.value;render()">${options(Object.entries(labels), metric)}</select>
+      </div>
     </div>
     ${e.deleted || timed ? '' : e.goal ? goalCard(e, allSets) : `<button class="full set-goal" aria-haspopup="dialog" onclick="goalEditor('${e.id}')">
       ${statIcon('goals')}Set training goal<span aria-hidden="true">+</span></button>`}
     ${!timed && plateau(all.map((w) => rows(w, e.id))) ? '<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>' : ''}
     ${body && available.length < all.length ? `<p class="notice"><strong>Some workouts are missing your bodyweight.</strong> They don’t count toward volume or 1RM charts and records.<br>${bodyweightHint}</p>` : ''}
     <section>${graph(points, unit(metric), metric === 'weight' ? e.goal?.kg : metric === 'reps' ? e.goal?.reps : null)}</section>
-    ${metric === 'relative' ? '<p class="muted">Estimated total 1RM divided by bodyweight on that date. Log bodyweight to include a session.</p>' : ''}
+    ${metric === 'relative' && !body && recent.length > points.length ? '<p class="notice">Some workouts are missing your bodyweight. ' + bodyweightHint + '</p>' : ''}
     ${
       timed
         ? `<div class="tiles">${tile('Longest set', fmt(measures.duration(allSets)) + ' s')}${tile('Total time', fmt(measures.time(allSets)) + ' s')}</div>`
@@ -413,8 +417,7 @@ function exerciseProgress() {
       ${tile('All-time most reps', fmt(measures.reps(allSets)))}
       ${tile(labels.strength, available.length ? fmt(Math.max(...available)) + ' kg' : '—')}
       ${tile('Sessions', all.length)}
-    </div>
-    <p class="muted">Working sets only. Max weight and reps can come from different sets. Estimated 1RM is the weight you could lift for one rep.${body ? ' Volume and 1RM use ' + bodyPercent(e) + '% of your latest bodyweight on or before each workout plus added weight. The 1RM shows only the extra kg.' : ''}</p>`
+    </div>`
     }
     <div class="between history-latest"><h2>Session records</h2>
       ${recent.length > 3 ? '<button class="plain accent" aria-haspopup="dialog" onclick="openSessionRecords()">View all</button>' : ''}

@@ -35,15 +35,15 @@ function showFirstRun(visible, finishSetup) {
           <input type="text" inputmode="numeric" id="weekly-count" autocomplete="off" required maxlength="2" value="3" aria-describedby="weekly-help">
           <button type="button" aria-label="Increase weekly goal" id="more">+</button>
         </div>
-        <small id="weekly-help">You can change this on Home anytime.</small>
+        <small id="weekly-help">You can change this anytime from Home.</small>
       </section>
       <section class="starting-weight">
-        <div class="between"><label for="first-weight">Bodyweight</label><small id="weight-optional">Optional</small></div>
+        <div class="help-heading"><label for="first-weight">Bodyweight</label>${helpButton('body')}<small id="weight-optional">Optional</small></div>
         <div class="number-entry">
           <input type="text" id="first-weight" inputmode="decimal" aria-describedby="weight-units weight-optional weight-info" placeholder="Enter your weight" autocomplete="off">
           <span id="weight-units">kg</span>
         </div>
-        <small id="weight-info">Helps estimate how much you lift during exercises like pull-ups and dips.</small>
+        <small id="weight-info">Add or update it later in Statistics&nbsp;→&nbsp;Body.</small>
       </section>
       <p class="cloud-error" aria-live="polite" id="setup-error" hidden></p>
       <button class="primary full" id="enter-app">Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="19" height="19" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>

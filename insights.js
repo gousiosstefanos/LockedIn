@@ -42,8 +42,7 @@ function musclePanel(all) {
   const max = Math.max(1, ...counts.values()) * factor;
   return `<section><div class="between"><h2 class="overview-title">${statIcon('muscle')}Sets by muscle</h2><button class="compact" onclick="editTargets()">Targets</button></div>
  <label>Volume period<select onchange="musclePeriod=this.value;render()">${joinHTML(Object.entries({ week: 'This week', previous: 'Last week', rolling: 'Last 7 days', month: 'Month to date · weekly average' }), ([key, name]) => '<option value="' + key + '" ' + (musclePeriod === key ? 'selected' : '') + '>' + name + '</option>')}</select></label>
- <label class="check"><input type="checkbox" ${includeSecondary ? 'checked' : ''} onchange="includeSecondary=this.checked;render()">Include secondary muscle estimates</label>
- <small>${includeSecondary ? 'Each secondary muscle counts for half a set per working set.' : 'Primary muscles only.'} Unset targets use the busiest muscle as the scale.</small>
+ <div class="help-heading"><label class="check"><input type="checkbox" ${includeSecondary ? 'checked' : ''} onchange="includeSecondary=this.checked;render()">Include secondary muscle estimates</label>${helpButton('estimates')}</div>
  ${
    joinHTML([...names], (m) => {
      const n = (counts.get(m) || 0) * factor,
@@ -79,7 +78,7 @@ function editTargets() {
       </div>
       <details class="optional-fields">
         <summary>Set targets per muscle <small></small></summary>
-        <small>Enter weekly sets for any muscle. Clear a number to remove that target.</small>
+        <div class="help-heading target-hint"><small>Enter weekly sets. You can change or clear any target later.</small>${helpButton('secondary')}</div>
         <div class="measurements">${joinHTML(muscles, (m) =>
           `<label>${esc(m)}<input type="number" inputmode="numeric" min="1" max="999" name="sets" value="${esc(db.muscleTargets?.[m] ?? '')}"></label>`
         )}</div>

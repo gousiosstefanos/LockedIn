@@ -172,11 +172,11 @@ function overviewReport(all, log) {
   const minutes = Math.round(sumBy(entries, (w) => w.duration) / 60);
   const stats = [
     ['Workouts', fmt(entries.length)],
-    ['Training volume', volumeLabel(total)],
+    ['Training volume', volumeLabel(total), 'volume'],
     ['New records', fmt(sumBy(entries, (w) => log.get(w.id).length))],
     ['Weekly training streak', streakAt(all, range.end) + ' wk'],
     ['Training time', durationText(minutes)],
-    ['Working sets', fmt(sumBy(entries, count))],
+    ['Working sets', fmt(sumBy(entries, count)), 'working'],
   ];
   const labels = { week: 'Week', month: 'Month', year: 'Year' };
   const current = range.end === day();
@@ -189,7 +189,7 @@ function overviewReport(all, log) {
  <button id="report-date" aria-haspopup="dialog" onclick="pickReportDate()">${range.label}</button>
  <button aria-label="Next ${summaryPeriod}" onclick="moveReport(1)" ${current ? 'disabled' : ''}>›</button>
  </div>
- <div class="tiles">${joinHTML(stats, ([name, value]) => tile(name, value))}</div>
+ <div class="tiles">${joinHTML(stats, ([name, value, topic]) => tile(name, value, topic))}</div>
  ${total.incomplete ? volumeNotice : ''}
  </section>`;
 }

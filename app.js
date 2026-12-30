@@ -88,8 +88,48 @@ function progressExercises() {
   const logged = new Set(db.workouts.flatMap((w) => w.items.map((item) => item.id)));
   return db.exercises.filter((e) => !e.deleted || logged.has(e.id));
 }
-function tile(n, v) {
-  return `<section><small>${esc(n)}</small><div class="metric">${esc(v)}</div></section>`;
+// Only internal topic keys and numeric percentages are passed to help buttons.
+const helpTopics = {
+  strength: ['Estimated 1RM', 'Your one-rep max is the most weight you could lift once. LockedIn estimates it from the weight and reps in your best working set.'],
+  relative: ['Relative strength', 'Your estimated one-rep max divided by your bodyweight. A score of 1.5 means a total load of 1.5 times your bodyweight.'],
+  volume: ['Training volume', 'Multiply the weight by the reps for each working set, then add the results. Three sets of 10 reps at 20 kg add up to 600 kg. Timed exercises are shown separately in seconds.'],
+  working: ['Working sets', 'Completed sets count toward your workout totals, records and goals. Warm-ups are saved in History and excluded from these totals.'],
+  weight: ['Max weight', 'The heaviest weight in a working set. Your highest rep count can come from a different set.'],
+  reps: ['Max reps', 'The most reps in one working set. Your heaviest weight can come from a different set.'],
+  total: ['Total reps', 'All reps across your working sets for this exercise in one workout. Warm-ups are excluded.'],
+  duration: ['Longest set', 'The duration of your longest working set in each workout.'],
+  time: ['Total time', 'The combined duration of your working sets for this exercise in each workout. Rest time is excluded.'],
+  secondary: ['Secondary muscles', 'These muscles help the primary muscle during an exercise. When estimates are on, each working set counts as one set for the primary muscle and half a set for each secondary muscle.'],
+  estimates: ['Secondary muscle estimates', 'Each working set counts as one set for the primary muscle. Turn estimates on to also count half a set for each secondary muscle. Without a target, the bar uses the highest muscle count as its scale.'],
+  step: ['Weight step', 'The + and − buttons change the weight by this amount. Coach also uses it when suggesting a weight increase.'],
+  percent: ['Bodyweight lifted', 'The share of your bodyweight you lift in one rep. For example, you might use 100% for pull-ups or about 70% for push-ups.'],
+  equipment: ['Equipment notes', 'Save details like seat height, pin position or grip. They appear under the exercise name in future workouts.'],
+  superset: ['Supersets', 'Do one set of each linked exercise in turn, then rest. LockedIn switches exercises for you and starts the rest timer after the round if enabled.'],
+  goal: ['Training goals', 'Each exercise has one active goal. Reach both targets in the same working set.\n\nFor 50 kg × 8 reps, progress shows your best reps at 50 kg or heavier and your best weight for 8 or more reps.'],
+  body: ['Bodyweight', 'Your weight helps estimate how much you lift during exercises like pull-ups and dips.'],
+};
+function helpButton(topic, percent = 0) {
+  return `<button type="button" class="plain help-button" aria-label="About ${helpTopics[topic][0]}" aria-haspopup="dialog" onclick="explain('${topic}',${percent})">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.25c-1 .8-2 1.1-2 2.75M12 17h.01"/></svg>
+  </button>`;
+}
+function explain(topic, percent) {
+  const [title, definition] = helpTopics[topic];
+  let text = definition;
+  if (percent && ['strength', 'volume', 'relative'].includes(topic)) {
+    text += `\n\nFor this exercise, the load includes ${percent}% of your latest bodyweight on or before the workout, plus any extra weight.`;
+    if (topic === 'strength') text += ' The chart shows only the extra weight.';
+  }
+  if (percent && topic === 'weight') text += ' Only extra weight is shown here.';
+  showNotice(title, text, null, false, 'Got it');
+}
+function helpLabel(id, label, topic, optional = false) {
+  return `<div class="help-heading"><label for="${id}">${label}</label>${helpButton(topic)}${optional ? '<small>Optional</small>' : ''}</div>`;
+}
+function tile(n, v, topic) {
+  const label = `<small>${esc(n)}</small>`;
+  const heading = topic ? `<div class="help-heading">${label}${helpButton(topic)}</div>` : label;
+  return `<section>${heading}<div class="metric">${esc(v)}</div></section>`;
 }
 function cutoff(days) {
   const d = new Date();
@@ -134,13 +174,13 @@ dismissOnBackdrop(dialog, () => dialog.querySelector('[aria-label="Close"]').cli
 dismissOnBackdrop(notice, () => notice.close('cancel'));
 dismissOnBackdrop(pickerDialog, closePicker);
 
-function showNotice(title, message, action, destructive = false) {
+function showNotice(title, message, action, destructive = false, acknowledgement = 'OK') {
   if (notice.open) return Promise.resolve(false);
   notice.querySelector('h2').textContent = title;
   notice.querySelector('p').textContent = message;
   const [cancel, accept] = notice.querySelectorAll('button');
   cancel.hidden = !action;
-  accept.textContent = action || 'OK';
+  accept.textContent = action || acknowledgement;
   accept.className = destructive ? 'destructive' : 'primary';
   notice.returnValue = '';
   notice.showModal();
@@ -148,9 +188,10 @@ function showNotice(title, message, action, destructive = false) {
     notice.addEventListener('close', () => resolve(notice.returnValue === 'accept'), { once: true });
   });
 }
-function openEditor(title, content) {
+function openEditor(title, content, topic) {
   dialog.oncancel = null;
-  dialog.innerHTML = `<div class="between"><h2 id="editor-title" tabindex="-1">${esc(title)}</h2>
+  const heading = `<h2 id="editor-title" tabindex="-1">${esc(title)}</h2>`;
+  dialog.innerHTML = `<div class="between">${topic ? `<div class="help-heading">${heading}${helpButton(topic)}</div>` : heading}
     <button class="compact" aria-label="Close" onclick="dialog.close()">✕</button></div>${content}`;
   setupPickers(dialog);
   const initialFocus = dialog.querySelector('[autofocus]') || dialog.querySelector('#editor-title');

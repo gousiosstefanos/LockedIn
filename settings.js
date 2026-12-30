@@ -246,6 +246,7 @@ function routineEditor(i = -1, draft = null, note = '') {
     <label>Routine name<input name="name" required maxlength="80" placeholder="Upper A" value="${esc(r.name)}"></label>
     ${note ? `<p class="notice">${esc(note)}</p>` : ''}
     <strong class="routine-total"></strong>
+    ${i < 0 ? '<small class="form-hint">You can add, remove or reorder exercises later.</small>' : ''}
     <p class="muted routine-hint">Drag to reorder. Tap an exercise to customize.</p>
     <div class="routine-list"></div>
     <button class="full routine-add" type="button">+ Add exercises</button>
@@ -449,26 +450,27 @@ function exerciseEditor(i = -1, options = {}) {
     ${
       i < 0
         ? `<label>Exercise type<select name="kind" onchange="changeExerciseType(this)"><option value="weight">Weighted</option>
-      <option value="bodyweight">Bodyweight</option><option value="timed">Timed exercise</option></select></label>`
+      <option value="bodyweight">Bodyweight</option><option value="timed">Timed exercise</option></select></label><small class="form-hint">Exercise type is fixed once saved.</small>`
         : ''
     }
     <div class="row"><label>Sets<input name="sets" type="number" min="1" max="30" required value="${e.sets}"></label>
       <label><span class="min-label">${e.kind === 'timed' ? 'Min seconds' : 'Min reps'}</span><input name="min" type="number" min="1" required value="${e.min}"></label>
       <label><span class="max-label">${e.kind === 'timed' ? 'Max seconds' : 'Max reps'}</span><input name="max" type="number" min="1" required value="${e.max}"></label></div>
+    ${i < 0 ? '<small class="form-hint">You can adjust these sets and targets later.</small>' : ''}
     <details class="exercise-options">
       <summary>Advanced options <small>Optional</small></summary>
       <div class="secondary-muscles">
-        <label for="add-secondary">Secondary muscles <small>Optional</small></label>
+        ${helpLabel('add-secondary', 'Secondary muscles', 'secondary', true)}
         <div class="muscle-tags"></div>
         <select id="add-secondary" aria-describedby="secondary-hint">
           <option value="" disabled selected>Add a muscle</option>${muscleOptions()}
         </select>
-        <small id="secondary-hint">Choose up to 3 other muscles this exercise works. Each gets half a set when estimates are on.</small>
+        <small id="secondary-hint">Choose up to 3 other muscles.</small>
       </div>
-      <label><span class="between">Equipment notes <small>Optional</small></span>
-        <input name="machine" placeholder="e.g. Seat 4, wide grip" maxlength="160" value="${esc(e.machine)}" aria-describedby="equipment-hint">
-        <small id="equipment-hint">Shown during workouts so you can set up the equipment the same way.</small>
-      </label>
+      <div class="help-field">
+        ${helpLabel('equipment-notes', 'Equipment notes', 'equipment', true)}
+        <input id="equipment-notes" name="machine" placeholder="e.g. Seat 4, wide grip" maxlength="160" value="${esc(e.machine)}">
+      </div>
       <div ${restTimerEnabled() ? '' : 'hidden'}>
         <label>Rest duration<select name="restMode" onchange="this.form.elements.rest.disabled=this.form.elements.rest.parentElement.hidden=this.value==='default'">
           <option value="default">Default (${restLabel(defaultRest())})</option>
@@ -477,14 +479,15 @@ function exerciseEditor(i = -1, options = {}) {
         <label ${e.customRest ? '' : 'hidden'}>Rest (seconds)<input name="rest" type="number" inputmode="numeric" min="1" required
           ${e.customRest ? '' : 'disabled'} value="${restSeconds(e)}"></label>
       </div>
-      <label ${e.kind === 'timed' ? 'hidden' : ''}>Weight step (kg)
-        <input name="increment" inputmode="decimal" placeholder="${e.increment}" value="${e.increment}" aria-describedby="step-hint" ${e.kind === 'timed' ? 'disabled' : ''}>
-        <small id="step-hint">The + and &minus; buttons change the weight by this amount. It also sets the size of suggested increases.</small>
-      </label>
-      <label ${e.kind === 'bodyweight' ? '' : 'hidden'}>Bodyweight lifted (%)
-        <input name="bodyPercent" type="number" min="1" max="100" step="any" placeholder="${bodyPercent(e)}" value="${bodyPercent(e)}" aria-describedby="percent-hint" ${e.kind === 'bodyweight' ? '' : 'disabled'}>
-        <small id="percent-hint">Estimate how much of your weight you lift, e.g. 100% for pull-ups or 70% for push-ups. This affects volume and strength estimates for all sessions.</small>
-      </label>
+      <div class="help-field" ${e.kind === 'timed' ? 'hidden' : ''}>
+        ${helpLabel('weight-step', 'Weight step (kg)', 'step')}
+        <input id="weight-step" name="increment" inputmode="decimal" placeholder="${e.increment}" value="${e.increment}" ${e.kind === 'timed' ? 'disabled' : ''}>
+      </div>
+      <div class="help-field" ${e.kind === 'bodyweight' ? '' : 'hidden'}>
+        ${helpLabel('body-percent', 'Bodyweight lifted (%)', 'percent')}
+        <input id="body-percent" name="bodyPercent" type="number" min="1" max="100" step="any" placeholder="${bodyPercent(e)}" value="${bodyPercent(e)}" aria-describedby="percent-hint" ${e.kind === 'bodyweight' ? '' : 'disabled'}>
+        <small id="percent-hint">This affects volume and strength estimates for all sessions.</small>
+      </div>
     </details>
     ${memberships.length ? '<p class="between routine-inclusion">Include in routines <small>Optional</small></p>' : ''}
     ${joinHTML(
