@@ -508,12 +508,6 @@ const assert = require('node:assert/strict');
     await fit();
     assert.equal(await p.locator('.monthly-report').count(), 0);
     const training = p.getByRole('region', { name: 'Training summary' });
-    await click('About Training volume');
-    assert.match(await p.innerText('#notice-message'), /600 kg/);
-    await p.touchscreen.tap(2, 2);
-    assert.ok(await p.locator('#notice').isHidden());
-    await click('About Working sets');
-    await click('Got it');
     for (const period of ['Week', 'Year', 'Month']) {
       await training.getByRole('button', { name: period, exact: true }).click();
       assert.equal(await training.locator('#report-date').count(), 1);
@@ -522,6 +516,9 @@ const assert = require('node:assert/strict');
       const content = await p.innerText('#app');
       assert.doesNotMatch(content, /Save report image/);
       assert.equal(await training.locator('.metric').count(), 6);
+      assert.equal(await training.locator('.tiles .help-button').count(), 0);
+      assert.match(await training.innerText(), /Training volume/);
+      assert.match(await training.innerText(), /Working sets/);
       assert.doesNotMatch(content, /Activity calendar/);
       assert.ok(content.indexOf('Sets by muscle') > content.indexOf('Latest personal bests'), period);
     }

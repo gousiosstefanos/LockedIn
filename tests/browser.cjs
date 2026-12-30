@@ -1350,6 +1350,19 @@ async function run(browser) {
   assert.equal(await workoutPush.isChecked(), false);
   assert.equal(await page.innerText('#push-hint'), '');
   assert.equal(await page.innerText('#workout-hint'), '');
+  const notificationRows = page.locator('#settings-notifications');
+  const gaps = await notificationRows.evaluate((section) => {
+    const bounds = (selector) => section.querySelector(selector).getBoundingClientRect();
+    const first = bounds('#rest-push input');
+    const second = bounds('#workout-push input');
+    return [
+      first.top - bounds('.setting-switch').top,
+      bounds('.setting-switch').bottom - first.bottom,
+      second.top - bounds('#workout-push .setting-switch').top,
+      section.getBoundingClientRect().bottom - second.bottom,
+    ];
+  });
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, 'Uneven notification spacing: ' + gaps);
   await page.evaluate(() => {
     Notification.permission = 'denied';
     restPush.status();

@@ -93,7 +93,6 @@ const helpTopics = {
   strength: ['Estimated 1RM', 'Your one-rep max is the most weight you could lift once. LockedIn estimates it from the weight and reps in your best working set.'],
   relative: ['Relative strength', 'Your estimated one-rep max divided by your bodyweight. A score of 1.5 means a total load of 1.5 times your bodyweight.'],
   volume: ['Training volume', 'Multiply the weight by the reps for each working set, then add the results. Three sets of 10 reps at 20 kg add up to 600 kg. Timed exercises are shown separately in seconds.'],
-  working: ['Working sets', 'Completed sets count toward your workout totals, records and goals. Warm-ups are saved in History and excluded from these totals.'],
   weight: ['Max weight', 'The heaviest weight in a working set. Your highest rep count can come from a different set.'],
   reps: ['Max reps', 'The most reps in one working set. Your heaviest weight can come from a different set.'],
   total: ['Total reps', 'All reps across your working sets for this exercise in one workout. Warm-ups are excluded.'],
@@ -134,10 +133,8 @@ function explain(topic, percent) {
 function helpLabel(id, label, topic, optional = false) {
   return `<div class="help-heading"><label for="${id}">${label}</label>${helpButton(topic)}${optional ? '<small>Optional</small>' : ''}</div>`;
 }
-function tile(n, v, topic) {
-  const label = `<small>${esc(n)}</small>`;
-  const heading = topic ? `<div class="help-heading">${label}${helpButton(topic)}</div>` : label;
-  return `<section>${heading}<div class="metric">${esc(v)}</div></section>`;
+function tile(n, v) {
+  return `<section><small>${esc(n)}</small><div class="metric">${esc(v)}</div></section>`;
 }
 function cutoff(days) {
   const d = new Date();
