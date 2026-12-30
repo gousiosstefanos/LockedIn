@@ -388,7 +388,8 @@ const assert = require('node:assert/strict');
     assert.equal(await completionIcon(1), 'circle');
     await click('Start stopwatch');
     await p.locator('.stopwatch').click();
-    assert.ok(await ev(() => !!db.timer));
+    assert.equal(await ev(() => db.timer), null);
+    assert.ok(await p.locator('#timer').isHidden());
     await p.click('.card-title');
     await click('Complete set 1');
     assert.equal(await ev(() => db.timer), null);
@@ -945,6 +946,7 @@ const assert = require('node:assert/strict');
     assert.equal(await ev(() => expanded), 'e1');
     await removeSet(2);
     assert.equal(await p.locator('.exercise.current').count(), 0);
+    assert.equal(await ev(() => db.timer), null);
     assert.equal(await p.innerText('#exercise-count'), '2/2 exercises');
     await p.locator('.card-title').last().click();
     await removeSet(1);
@@ -1037,11 +1039,22 @@ const assert = require('node:assert/strict');
     await firstReps.blur();
     assert.match(await coachTip.innerText(), /Coach target reached/);
     await click('Complete set 2');
+    const lastRest = await ev(() => db.timer);
+    assert.ok(lastRest);
     await click('Complete set 3');
+    assert.equal(await ev(() => db.timer), null);
+    assert.ok(await p.locator('#timer').isHidden());
+    await p.click('.undo-action');
+    assert.deepEqual(await ev(() => db.timer), lastRest);
+    await click('Complete set 3');
+    assert.equal(await ev(() => db.timer), null);
     assert.match(await p.innerText('.coach-success'), /Coach target reached/);
     assert.ok(await p.locator('#toast').isHidden(), 'Keep PRs off the workout screen');
     await click('Finish workout');
     assert.equal(await p.innerText('.summary-records h2'), '3 personal records');
+    assert.deepEqual(await p.locator('.coach-recap li').allTextContents(), [
+      '✓ 1 Coach target reached', '3 personal records', '1 exercise improved',
+    ]);
     const secondTarget = /Try 62[.,]5 kg on set 2/;
     assert.match(await p.innerText('.summary-coach'), secondTarget);
     await fit();
@@ -1070,6 +1083,34 @@ const assert = require('node:assert/strict');
     await coachSwitch.tap();
     await click('Workout');
     assert.match(await coachTip.innerText(), secondTarget);
+    // A heavier set with fewer reps can hit the target even when the comparison is "Changed".
+    await ev(() => {
+      db = initial();
+      const items = ['e22', 'e14', 'e9', 'e4', 'e12', 'e7'].map((id) => ({
+        id, sets: Array.from({ length: 3 }, () => ({
+          kg: id === 'e7' ? 112.5 : 20, reps: id === 'e7' ? 12 : ex(id).min, done: true,
+        })),
+      }));
+      const baseline = {
+        id: 'before', name: 'Full Body A', date: shiftDate(day(), -1),
+        started: Date.now() - 86400000, duration: 1800, items,
+      };
+      const current = { ...structuredClone(baseline), id: 'after', date: day(), started: Date.now() };
+      Object.assign(current.items.at(-1).sets[0], { kg: 117.5, reps: 8 });
+      db.workouts = [baseline, current];
+      openSummary(current.id);
+    });
+    assert.deepEqual(await p.locator('.coach-recap li').allTextContents(), [
+      '✓ 1 Coach target reached', '1 personal record', '5 exercises maintained',
+    ]);
+    assert.equal(await p.locator('.summary-coach .insight').count(), 3);
+    assert.doesNotMatch(await p.innerText('.summary-coach'), /improved on 0/i);
+    await fit();
+    await ev(() => {
+      db.workouts.at(-1).items.at(-1).sets[0].reps = 7;
+      openSummary('after');
+    });
+    assert.doesNotMatch(await p.innerText('.summary-coach'), /target reached/i);
     // Completing a new lift should fill only later empty working weights.
     await ev(() => {
       db = initial();

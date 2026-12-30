@@ -217,6 +217,20 @@ h2 {
   display: block;
   margin: -4px 0 10px;
 }
+.coach-recap {
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.coach-recap li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.coach-recap svg {
+  color: var(--lime);
+}
 
 .library-filters {
   position: relative;

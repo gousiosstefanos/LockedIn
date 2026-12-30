@@ -117,7 +117,7 @@ function summary() {
     </section>
     ${targets.length ? `<section><h2 class="accent">Goals reached</h2>${joinHTML(targets, ({ e }) => `<p>${esc(e.name)} · ${goalLabel(e.goal)}</p>`)}</section>` : ''}
     ${summaryRecords(records)}
-    ${coachEnabled() ? summaryCoach(w, past, comparisons) : ''}
+    ${coachEnabled() ? summaryCoach(w, past, comparisons, records.length) : ''}
     <h2>Exercise comparison</h2>
     ${
       joinHTML(

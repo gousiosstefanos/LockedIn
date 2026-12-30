@@ -4,6 +4,7 @@ let expanded = null,
   notesOpen = new Set(),
   summaryId = null;
 const complete = (x) => x.sets.length > 0 && x.sets.every(valid);
+const hasRemainingSets = (w) => w.items.some((item) => item.sets.some((s) => !valid(s)));
 
 function resetWorkoutView() {
   expanded = null;
@@ -362,8 +363,8 @@ function toggleSet(i, j) {
   }
   if (!s.done && s.sid && db.timer?.sid === s.sid) db.timer = null;
   const partner = s.done && nextInGroup(item);
-  if (s.done && partner) db.timer = null;
-  if (s.done && !partner && !editing && !w.past && restTimerEnabled()) {
+  if (s.done && (partner || !hasRemainingSets(w))) db.timer = null;
+  else if (s.done && !editing && !w.past && restTimerEnabled()) {
     if (alertsEnabled()) prepareSound();
     const started = Date.now();
     s.sid ??= uid();
@@ -472,7 +473,7 @@ function removeSet(i, j) {
   rememberAction('removed set');
   const item = db.active.items[i],
     [s] = item.sets.splice(j, 1);
-  if (s.sid && db.timer?.sid === s.sid) db.timer = null;
+  if ((s.sid && db.timer?.sid === s.sid) || !hasRemainingSets(db.active)) db.timer = null;
   const newlyComplete = !valid(s) && complete(item);
   if (newlyComplete) expanded = nextExercise(db.active.items, i)?.id || '';
   dialog.close();
@@ -516,6 +517,7 @@ async function removeItem(i) {
   rememberAction('removed exercise');
   if (db.active.items[i].sets.some((s) => s.sid && s.sid === db.timer?.sid)) db.timer = null;
   db.active.items.splice(i, 1);
+  if (!hasRemainingSets(db.active)) db.timer = null;
   expanded = null;
   dialog.close();
   save();
@@ -626,7 +628,7 @@ async function finish() {
   if (!w.items.some((x) => x.sets.some(valid)))
     return showNotice('No completed sets', 'Complete at least one set before saving your workout.');
   if (
-    w.items.some((x) => x.sets.some((s) => !valid(s))) &&
+    hasRemainingSets(w) &&
     !(await showNotice(
       'Save completed sets?',
       'Unfinished sets will be left out of this workout.',

@@ -180,23 +180,34 @@ function adviceLine(e, target) {
   return `<div class="list-item insight"><strong>${esc(e.name)}</strong>
     <span class="accent">${esc(target.title)}</span><small>${esc(target.detail)}</small></div>`;
 }
-function summaryCoach(w, past, comparisons) {
+function summaryCoach(w, past, comparisons, recordCount) {
   const lines = [];
+  let reached = 0;
   for (const { e } of comparisons) {
     if (e.deleted || e.kind === 'timed') continue;
     const item = w.items.find((x) => x.id === e.id);
-    const target = coachAdvice(item, [...planHistory(e.id, w, past), w]);
-    if (target) lines.push(adviceLine(e, target));
-    if (lines.length === 3) break;
+    const history = planHistory(e.id, w, past);
+    // Score every exercise against its pre-workout target, even beyond the three suggestions.
+    const target = coachAdvice(item, history);
+    if (target && coachReached(target, item.sets)) reached++;
+    if (lines.length < 3) {
+      const next = coachAdvice(item, [...history, w]);
+      if (next) lines.push(adviceLine(e, next));
+    }
   }
-  if (!lines.length) return '';
-  const compared = comparisons.filter((c) => c.status !== 'New' && c.status !== 'Changed');
-  const improved = compared.filter((c) => c.status === 'Improved').length;
+  if (!lines.length && !reached) return '';
+  const improved = comparisons.filter((c) => c.status === 'Improved').length;
+  const maintained = comparisons.filter((c) => c.status === 'Maintained').length;
+  const recap = [
+    reached && `<strong class="accent">✓ ${reached} Coach target${reached === 1 ? '' : 's'} reached</strong>`,
+    recordCount && `${statIcon('trophy', 16)}${recordCount} personal record${recordCount === 1 ? '' : 's'}`,
+    improved && `${improved} exercise${improved === 1 ? '' : 's'} improved`,
+    maintained && `${maintained} exercise${maintained === 1 ? '' : 's'} maintained`,
+  ].filter(Boolean);
   return `<section class="week-card summary-coach">
     <h2 class="overview-title">${coachLogo}LockedIn Coach</h2>
-    ${compared.length > 1 ? `<p>You improved on ${improved} of ${compared.length} comparable exercises.</p>` : ''}
-    ${compared.length === 1 && improved ? `<p>You improved on ${esc(compared[0].e.name)}.</p>` : ''}
-    <h3>Next session</h3>${lines.join('')}</section>`;
+    ${recap.length ? `<ul class="coach-recap">${joinHTML(recap, (line) => `<li>${line}</li>`)}</ul>` : ''}
+    ${lines.length ? '<h3>Next session</h3>' + lines.join('') : ''}</section>`;
 }
 function coach(all) {
   const lines = [];
