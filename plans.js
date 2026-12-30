@@ -353,7 +353,7 @@ function editRoutinePlan(row) {
         <input id="plan-step-${esc(exercise.id)}" type="number" name="increment" value="${p.increment}" min="0.000001" max="9999" step="any" required></div>`}
     </div>
     <div class="planned-types"></div>
-    <div class="row"><button type="button" class="plain">Cancel</button><button type="button" class="primary">Done</button></div>`;
+    <div class="row"><button type="button" class="plain cancel-plan">Cancel</button><button type="button" class="primary">Done</button></div>`;
   row.append(fields);
   const sets = fields.querySelector('[name=sets]');
   const types = fields.querySelector('.planned-types');
@@ -382,7 +382,7 @@ function editRoutinePlan(row) {
     row.querySelector('.routine-customize').focus({ preventScroll: true });
     row.scrollIntoView({ block: 'nearest' });
   }
-  fields.querySelector('.plain').onclick = close;
+  fields.querySelector('.cancel-plan').onclick = close;
   fields.querySelector('.primary').onclick = () => {
     const next = readRoutinePlan(fields, exercise);
     if (!next) return;
@@ -431,7 +431,10 @@ function collectPlans(form) {
 }
 function prunePlan(r, id) {
   if (r.plans) delete r.plans[id];
-  if (r.groups) delete r.groups[id];
+  if (r.groups?.[id]) {
+    delete r.groups[id];
+    pruneRoutineGroups(r.groups);
+  }
 }
 
 // Starter plans share prescriptions, never saved routine objects.

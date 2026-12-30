@@ -152,6 +152,12 @@ After you finish, the headline shows training volume when it can be calculated. 
 
 ## Data and backups
 
+LockedIn keeps the training log, its last synced version and the recovery copy in IndexedDB on this device. The first launch after upgrading copies the old records from localStorage in one transaction. The old records are removed only after the transaction succeeds. The existing Supabase account and training log stay in use. No database migration is needed.
+
+When a valid synced copy exists, LockedIn checks the cloud row’s `updated_at` timestamp before downloading the log. Unchanged checks and successful uploads only need the timestamp in the response. Edits still upload the complete log to the same row. If you edit a row outside the app, update `updated_at` too so other devices can detect the change.
+
+If **Changes haven’t been saved** appears, keep the page open and download a backup. Free up space on the device without clearing LockedIn’s site data, then choose **Retry save**. Sync pauses until the changes are saved locally. If a clock adjustment caused an older workout to have a negative duration, LockedIn resets that duration to zero when loading an otherwise valid log. You can correct the duration in History.
+
 Sync runs automatically when signed in and online. The header only shows offline, failure and conflict warnings. Tap a warning or open **Settings → Account and sync** for manual sync, sign-out and recovery export. If the device and cloud have both changed, export both versions before choosing one. Conflict resolution replaces a full version. Sign-out leaves the device copy in browser storage.
 
 Export a private JSON backup regularly. Restoring replaces the local dataset, clears the rest timer and can sync to the cloud. CSV exports workout sets, including set type and RIR. The sound and vibration preference is local to the device.
@@ -164,7 +170,7 @@ The app remains a static site. For development, use Node 24, run `npm ci`, and h
 
 - `npm run lint` checks the JavaScript. `npm run format` formats source files with Prettier.
 - `npm test` runs calculation, validation, invitation and service worker tests.
-- `npm run test:mobile` exercises the mobile UI, recovery, multiple browser contexts, sync failures and a 500-session log with mock Supabase data.
+- `npm run test:mobile` exercises the mobile UI, recovery, multiple browser contexts, storage migration, failed writes and sync with 1,000 synthetic workouts using a mock Supabase backend.
 - `npm run test:offline` uses a temporary loopback server and real service worker to reopen a workout offline and reconnect to a mock backend.
 - GitHub Actions runs the checks on pushes and pull requests.
 

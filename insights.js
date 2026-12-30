@@ -212,7 +212,7 @@ function summaryCoach(w, past, comparisons, recordCount) {
 function coach(all) {
   const lines = [];
   for (const e of db.exercises.filter((x) => !x.deleted && x.kind !== 'timed')) {
-    const history = all.filter((w) => rows(w, e.id).length),
+    const history = all.filter((w) => rows(w, e.id).some(regularSet)),
       last = history.at(-1);
     if (!last || last.date < cutoff(14)) continue;
     const item = last.items.find((x) => x.id === e.id);

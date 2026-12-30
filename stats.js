@@ -69,12 +69,7 @@ function summary() {
   const prior = past
     .slice()
     .reverse()
-    .find(
-      (x) =>
-        x.routineId === w.routineId &&
-        x.items.length === w.items.length &&
-        w.items.every((item) => rows(x, item.id).length === item.sets.filter(working).length)
-    );
+    .find((x) => matchingSession(w, x));
   const total = volumeTotals([w]),
     headline = workoutHeadline(w, total),
     last = prior && volumeTotals([prior]);

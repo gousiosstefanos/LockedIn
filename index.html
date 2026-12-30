@@ -48,6 +48,12 @@
     </div>
     <button id="sync-status" class="plain compact" hidden onclick="openAccountSettings()" aria-label="Account and sync"></button>
   </header>
+  <aside id="save-warning" role="alert" hidden>
+    <strong>Changes haven’t been saved</strong>
+    <p>Keep this page open. Free up storage and retry, or download a backup now.</p>
+    <div class="row"><button onclick="save()">Retry save</button>
+      <button onclick="exportJSON()">Download backup</button></div>
+  </aside>
   <div id="cloud-panel"></div>
   <main id="app"></main>
   <aside id="toast" role="status" hidden></aside>

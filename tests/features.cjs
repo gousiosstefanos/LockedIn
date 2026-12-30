@@ -83,11 +83,12 @@ const assert = require('node:assert/strict');
     };
     const field = (name) => p.locator('#editor [name="' + name + '"]').first();
     // Both cached copies predate the new library. A real remote edit still wins.
-    await p.evaluate((oldLog) => {
-      const metaKey = 'lockedin-cloud-v1:https://test.supabase.co:meta';
-      const meta = JSON.parse(localStorage.getItem(metaKey));
-      localStorage.setItem('lockedin-v1', JSON.stringify(oldLog));
-      localStorage.setItem(metaKey, JSON.stringify({ ...meta, base: oldLog }));
+    await p.evaluate(async (oldLog) => {
+      const meta = JSON.parse((await readRecords(metaKey))[0]);
+      await writeRecords({
+        [KEY]: JSON.stringify(oldLog),
+        [metaKey]: JSON.stringify({ ...meta, base: oldLog }),
+      });
     }, row.data);
     row.data.weekTarget = 3;
     row.updated_at = '2025-01-02T00:00:00Z';
@@ -192,7 +193,15 @@ const assert = require('node:assert/strict');
     ]);
     assert.equal(await field('rest').inputValue(), '75');
     await click('Cancel');
+    assert.equal(await plan.count(), 0);
     assert.equal(await pullTarget.innerText(), '2 sets · 6 reps · 45s rest');
+    await click('Customize Pull ups');
+    assert.equal(await field('rest').inputValue(), '45');
+    await plan.locator('.help-button').click();
+    assert.match(await p.innerText('#notice-message'), /weight by this amount/);
+    await click('Got it');
+    assert.equal(await plan.count(), 1);
+    await click('Cancel');
     await optionsFor('Pull ups');
     await click('Use exercise defaults');
     assert.equal(await summaries.innerText(), 'Superset with Pull ups');
@@ -322,7 +331,7 @@ const assert = require('node:assert/strict');
     await touchDrag.detach();
     const completedReps = p.getByLabel('Set 1 reps');
     await completedReps.fill('');
-    assert.ok(await ev(() => validBackup(JSON.parse(localStorage.getItem(KEY)))));
+    assert.ok(await ev(async () => validBackup(JSON.parse((await readRecords(KEY))[0]))));
     await completedReps.fill('7');
     await completedReps.blur();
     assert.equal(await completionIcon(1), 'check');
@@ -547,8 +556,14 @@ const assert = require('node:assert/strict');
     });
     const dataBefore = JSON.stringify(row);
     for (const value of [null, '{invalid']) {
-      await ev(() => localStorage.removeItem(KEY));
-      if (value) await ev(() => localStorage.setItem(KEY, '{invalid'));
+      await p.evaluate((value) => new Promise((resolve, reject) => {
+        const tx = logStore.transaction('records', 'readwrite');
+        const store = tx.objectStore('records');
+        if (value) store.put(value, KEY);
+        else store.delete(KEY);
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      }), value);
       await p.reload();
       await p.waitForSelector('#retry-recovery');
       await p.getByRole('button', { name: /Restore cloud/ }).waitFor();
@@ -608,7 +623,7 @@ const assert = require('node:assert/strict');
     await p.waitForFunction(() =>
       document.querySelector('#sync-status').textContent.includes('Not synced')
     );
-    assert.equal(await ev(() => JSON.parse(localStorage.getItem(KEY)).workouts[1].name), 'My device');
+    assert.equal(await ev(async () => JSON.parse((await readRecords(KEY))[0]).workouts[1].name), 'My device');
     fail = false;
     await ev(() => window.dispatchEvent(new Event('online')));
     await sync();
@@ -952,6 +967,63 @@ const assert = require('node:assert/strict');
     await removeSet(1);
     assert.equal(await ev(() => expanded), 'e1');
     assert.equal(await p.innerText('#exercise-count'), '1/2 exercises');
+    // Neither failed validation nor just focusing Notes should consume Undo.
+    await ev(() => {
+      db = initial();
+      db.routines.push({
+        id: 'pair', name: 'Pair', ids: ['e1', 'e0', 'e7'], groups: { e1: 'g', e0: 'g' },
+      });
+      ex('e0').sets = 1;
+      start('pair');
+    });
+    await click('+ Set');
+    await click('Complete set 1');
+    await click('OK');
+    await click('Undo added set');
+    assert.equal(await ev(() => db.active.items[0].sets.length), 3);
+    await p.getByLabel('Set 1 weight').fill('40');
+    await click('Notes');
+    await click('Undo set edit');
+    assert.equal(await p.getByLabel('Set 1 weight').inputValue(), '');
+    await p.locator('.card-title').nth(1).click();
+    await removeSet(1);
+    assert.ok(await ev(() => db.active.items.every((item) => !item.group)));
+    await p.locator('.card-title').first().click();
+    await p.getByLabel('Set 1 weight').fill('40');
+    await click('Complete set 1');
+    assert.ok(await ev(() => expanded === 'e1' && !!db.timer));
+    await ev(() => {
+      db.active = db.timer = null;
+      start('pair');
+    });
+    await p.locator('.current .tools button').last().click();
+    await click('Remove from this workout');
+    await answer();
+    await p.waitForFunction(() => db.active.items.length === 2);
+    assert.ok(await ev(() => db.active.items.every((item) => !item.group)));
+    await click('Undo removed exercise');
+    assert.ok(await ev(() => db.active.items[1].group === 'g'));
+
+    // Save only the second set, with the clock behind the session start.
+    await ev(() => {
+      db = initial();
+      db.workouts.push({
+        id: 'baseline', routineId: 'bench', name: 'Bench', date: shiftDate(day(), -1),
+        started: Date.now() - 86400000, duration: 600,
+        items: [{ id: 'e13', sets: [10, 9, 9].map((reps) => ({ kg: 40, reps, done: true })) }],
+      });
+      db.routines.push({ id: 'bench', name: 'Bench', ids: ['e13'] });
+      start('bench');
+      db.active.started += 90000;
+    });
+    await p.getByLabel('Set 2 reps').fill('10');
+    await click('Complete set 2');
+    assert.match(await p.innerText('.coach-tip'), /Coach target reached/);
+    await click('Finish workout');
+    await answer();
+    await p.waitForSelector('.summary-coach');
+    assert.match(await p.innerText('.summary-coach'), /1 Coach target reached/);
+    assert.ok(await ev(() => db.workouts.at(-1).duration === 0 && validBackup(db)));
     // Saving a workout creates an independent, editable draft using only completed sets.
     const original = await ev(() => {
       db = initial();
@@ -1380,6 +1452,7 @@ const assert = require('node:assert/strict');
     await ev(() => window.dispatchEvent(new Event('pageshow')));
     assert.deepEqual(await ev(() => db.active), activeAtMidnight);
     assert.deepEqual(errors, []);
+    await require('./persistence.cjs')(b, site, serve);
     console.log(
       'Routine plans, supersets, undo, timers, equipment notes, recovery, reporting and history passed.'
     );

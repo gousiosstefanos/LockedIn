@@ -2051,6 +2051,14 @@ dialog > .between {
   margin-left: 6px;
   font-size: 18px;
 }
+#save-warning {
+  margin: 0 16px 12px;
+  padding: 14px;
+  border: 1px solid #ff9b9b;
+  border-radius: 12px;
+  color: #ff9b9b;
+}
+.cloud-locked #save-warning,
 .cloud-locked #app,
 .cloud-locked #home-date,
 .cloud-locked #workout-clock,

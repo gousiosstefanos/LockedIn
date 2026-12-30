@@ -234,6 +234,7 @@ const restPush = (() => {
   });
   return {
     sync,
+    resume,
     status,
     toggle,
     enabled,

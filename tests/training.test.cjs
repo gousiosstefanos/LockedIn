@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'training.js'), 'utf8');
 const model = vm.runInNewContext(
   source +
-    '\n({rows,volumeTotals,volumeLabel,workoutHeadline,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,goalProgress,plateau,percentage,normalizeWeight,isWeight,nextTarget,coachReached,sessionStrength})',
+    '\n({rows,volumeTotals,volumeLabel,workoutHeadline,sessionVolume,count,compareSets,recordLog,recordHistory,goalMet,goalProgress,plateau,percentage,normalizeWeight,isWeight,nextTarget,coachReached,sessionStrength,matchingSession,completedSets})',
   {
     db: {
       body: [
@@ -22,6 +22,42 @@ const model = vm.runInNewContext(
 const set = (kg, reps, warmup = false) => ({ kg, reps, warmup, done: true });
 const workout = (id, sets, exercise = 'row') => ({ id, items: [{ id: exercise, sets }] });
 const at60 = (...values) => values.map((n) => set(60, n));
+
+test('volume comparisons require the same exercises and working sets, including warm-up-only rows', () => {
+  const warmup = workout(1, [set(20, 6, true)], 'squat');
+  const bench = workout(2, at60(8), 'bench');
+  assert.equal(model.matchingSession(warmup, bench), false);
+  assert.equal(model.matchingSession(warmup, warmup), false);
+  const mixed = { ...bench, items: [...bench.items, ...warmup.items] };
+  assert.equal(model.matchingSession(mixed, { ...mixed, items: [...mixed.items].reverse() }), true);
+  assert.equal(model.matchingSession(mixed, { ...mixed, items: [...bench.items, ...workout(3, at60(8)).items] }), false);
+  assert.equal(model.matchingSession(bench, { ...bench, routineId: 'other' }), false);
+  assert.equal(model.matchingSession(bench, workout(3, at60(8, 8), 'bench')), false);
+});
+
+test('Coach scores the same sets before and after an incomplete workout is saved and edited', () => {
+  const skipped = { ...set(60, 8), done: false };
+  const live = [set(10, 4, true), skipped, { ...set(30, 5), tag: 'drop' }, ...at60(10, 9)];
+  const saved = model.completedSets(live);
+  assert.equal(saved.length, 4);
+  assert.deepEqual(model.completedSets(saved), saved);
+  for (const sets of [live, saved]) {
+    assert.equal(model.coachReached({ index: 0, kg: 60, reps: 10 }, sets), false);
+    assert.equal(model.coachReached({ index: 1, kg: 60, reps: 10 }, sets), true);
+    assert.equal(model.coachReached({ loads: [60, 60], total: 19 }, sets), false);
+  }
+  assert.ok(model.completedSets(at60(9, 8)).every((s) => !('coachIndex' in s)));
+});
+
+test('drop-only sessions do not replace regular Coach history or break a plateau', () => {
+  const drop = [{ ...set(40, 12), tag: 'drop' }];
+  const prior = at60(10, 10, 10);
+  const flat = at60(8, 8, 8);
+  assert.equal(model.nextTarget(bench, [drop]), null);
+  assert.deepEqual(model.nextTarget(bench, [prior, drop]), model.nextTarget(bench, [prior]));
+  assert.equal(model.nextTarget(bench, [flat, flat, drop, flat, flat]).total, 25);
+  assert.equal(model.count(workout(1, drop)), 1);
+});
 
 test('all-time bests keep first dates on ties and only improvements count as new', () => {
   const sessions = [at60(10, 10), [set(70, 8)], [set(70, 8), set(90, 20, true)]].map((sets, i) => ({

@@ -209,6 +209,7 @@ function editWorkout(id) {
   if (db.active) return showNotice('Workout in progress', 'Finish the active workout first.');
   dialog.close();
   db.active = structuredClone(db.workouts.find((w) => w.id === id));
+  pruneWorkoutGroups(db.active.items);
   db.active.editing = true;
   editing = id;
   resetWorkoutView();

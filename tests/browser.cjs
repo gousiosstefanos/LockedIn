@@ -104,7 +104,7 @@ async function run(browser) {
     });
     assert.deepEqual(result, [editable ? 'text' : 'none', editable]);
   }
-  const data = () => page.evaluate(() => JSON.parse(localStorage.getItem('lockedin-v1')));
+  const data = () => page.evaluate(async () => JSON.parse((await readRecords(KEY))[0]));
   const assertFit = async () =>
     assert.ok(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -834,6 +834,13 @@ async function run(browser) {
   await checkLongPress(weight, true);
   await weight.fill('6,25');
   await weight.blur();
+  await weight.evaluate(async (input) => {
+    input.focus();
+    input.select();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+  assert.deepEqual(await weight.evaluate((input) => [input.selectionStart, input.selectionEnd]), [0, 4]);
+  await weight.blur();
   await weight.tap({ position: { x: 4, y: 20 } });
   await page.waitForFunction(() => {
     const input = document.activeElement;
@@ -1526,7 +1533,8 @@ async function run(browser) {
     updated_at: '2026-01-02T00:00:00Z',
   };
   await page.locator('#sync-now').click();
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('lockedin-v1')).body[0]?.v === 75);
+  await page.waitForFunction(() => db.body[0]?.v === 75 &&
+    document.querySelector('#sync-status').textContent.includes('Synced'));
   assert.deepEqual(await data(), row.data);
   await click('Settings');
   if (await page.locator('#sync-now').isHidden())

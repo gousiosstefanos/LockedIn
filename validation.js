@@ -60,6 +60,7 @@ function validBackup(d) {
         return false;
       if (
         !optional(s.sid, safeId) ||
+        !optional(s.coachIndex, (n) => integer(n, 0)) ||
         !['kg', 'reps'].every((k) => ['number', 'string'].includes(typeof s[k]))
       )
         return false;

@@ -17,6 +17,13 @@ const rows = (w, id) => w?.items.find((x) => x.id === id)?.sets.filter(working) 
 const totalReps = (sets) => sets.reduce((n, s) => n + +s.reps, 0);
 const totalLoad = (sets) => sets.reduce((n, s) => n + s.kg * s.reps, 0);
 const count = (w) => w.items.reduce((n, x) => n + x.sets.filter(working).length, 0);
+function matchingSession(a, b) {
+  if (a.routineId !== b.routineId || a.items.length !== b.items.length || !count(a)) return false;
+  return a.items.every((item) => {
+    const other = b.items.find((x) => x.id === item.id);
+    return other && other.sets.filter(working).length === item.sets.filter(working).length;
+  });
+}
 const best = (sets, fn) => (sets.length ? Math.max(...sets.map(fn)) : NaN);
 const bodyPercent = (e) => (e.bodyPercent > 0 && e.bodyPercent <= 100 ? +e.bodyPercent : 100);
 function bodyLoad(e, date) {
@@ -228,6 +235,25 @@ function progressionStage(history, e) {
 const regularSet = (s) => !s.warmup && s.tag !== 'drop';
 const coachSets = (sets) => sets.filter((s) => working(s) && regularSet(s));
 
+// Keep the original regular-set position only where dropping unfinished rows
+// would change it. Old logs and fully completed sessions use array order.
+function completedSets(sets) {
+  let position = 0, saved = 0;
+  const result = [];
+  for (const set of sets) {
+    const { coachIndex, ...copy } = set;
+    const regular = regularSet(set) && set.seconds == null;
+    if (regular) position = Math.max(position, coachIndex ?? 0);
+    if (valid(set)) {
+      if (regular && position !== saved) copy.coachIndex = position;
+      if (regular) saved++;
+      result.push(copy);
+    }
+    if (regular) position++;
+  }
+  return result;
+}
+
 function coachLoad(e, kg) {
   if (e.kind === 'bodyweight') return kg ? signed(kg) + ' kg' : 'bodyweight';
   return fmt(kg) + ' kg';
@@ -236,10 +262,10 @@ function coachLoad(e, kg) {
 // Inputs are chronological. Targets describe an optional goal, never a set edit.
 function nextTarget(e, sessions) {
   if (e.kind === 'timed' || !sessions.length) return null;
-  const history = sessions.map(coachSets);
+  const history = sessions.map(coachSets).filter((sets) => sets.length);
   const last = history.at(-1);
   const planned = e.types ? e.types.filter((t) => !['warmup', 'drop'].includes(t)).length : e.sets;
-  if (!last.length || last.length !== planned) return null;
+  if (!last || last.length !== planned) return null;
   const stage = progressionStage(history, e);
   if (stage < 0) return null;
   const load = (i) => coachLoad(e, +last[i].kg);
@@ -301,9 +327,9 @@ function coachReached(target, sets) {
   if (target.loads) {
     const expected = regular.slice(0, target.loads.length);
     return expected.length === target.loads.length &&
-      expected.every((s, i) => working(s) && +s.kg === target.loads[i]) &&
+      expected.every((s, i) => (s.coachIndex ?? i) === i && working(s) && +s.kg === target.loads[i]) &&
       totalReps(expected) >= target.total;
   }
-  const set = regular[target.index];
+  const set = regular.find((s, i) => (s.coachIndex ?? i) === target.index);
   return !!set && working(set) && +set.kg === target.kg && +set.reps >= target.reps;
 }

@@ -101,12 +101,31 @@ function exerciseKey(name) {
     .replace(/[\s_-]+/g, '')
     .replace(/([^s])s$/, '$1');
 }
+function pruneRoutineGroups(groups) {
+  const counts = new Map();
+  for (const group of Object.values(groups)) counts.set(group, (counts.get(group) || 0) + 1);
+  for (const id of Object.keys(groups)) {
+    if (counts.get(groups[id]) < 2) delete groups[id];
+  }
+}
+function pruneWorkoutGroups(items) {
+  const groups = Object.fromEntries(
+    items.filter((x) => x.group && x.sets.length).map((x) => [x.id, x.group])
+  );
+  pruneRoutineGroups(groups);
+  for (const item of items) {
+    if (item.group && !Object.hasOwn(groups, item.id)) delete item.group;
+  }
+}
 // Apply the same upgrade before comparing local, remote and last-synced copies.
 function upgradeLog(log) {
   if (!Array.isArray(log?.exercises)) return;
   // Former equipment profiles already have their own IDs, settings and workout history.
   for (const exercise of log.exercises) delete exercise?.profileOf;
-  if ((log.libraryVersion ?? 1) >= libraryVersion || !validBackup(log)) return;
+  if (!validBackup(log)) return;
+  if (log.active) pruneWorkoutGroups(log.active.items);
+  for (const routine of log.routines) if (routine.groups) pruneRoutineGroups(routine.groups);
+  if ((log.libraryVersion ?? 1) >= libraryVersion) return;
   // Include deleted entries in both checks. Never recreate the original 20.
   const ids = new Set(log.exercises.map((e) => e.id));
   const names = new Set(log.exercises.map((e) => exerciseKey(e.name)));
@@ -114,27 +133,176 @@ function upgradeLog(log) {
   log.exercises.push(...structuredClone(additions));
   log.libraryVersion = libraryVersion;
 }
-let storageProblem = '',
-  db;
-try {
-  const raw = localStorage.getItem(KEY);
-  if (raw === null) storageProblem = 'missing';
-  else {
-    db = JSON.parse(raw);
-    if (!validBackup(db)) throw Error('Invalid local log');
-    upgradeLog(db);
-  }
-} catch {
-  storageProblem = 'unreadable';
+// A clock correction could produce a negative duration in older releases.
+// Only repair that specific defect. The rest of the log must pass normal validation.
+function repairDurations(log) {
+  if (!Array.isArray(log?.workouts)) return false;
+  const affected = [...log.workouts, log.active].filter(
+    (w) => Number.isFinite(w?.duration) && w.duration < 0
+  );
+  if (!affected.length) return false;
+  const original = affected.map((w) => w.duration);
+  for (const w of affected) w.duration = 0;
+  if (validBackup(log)) return true;
+  affected.forEach((w, i) => (w.duration = original[i]));
+  return false;
 }
-if (storageProblem) db = initial();
-function save() {
-  if (storageProblem === 'unreadable') return;
-  try {
-    storageProblem = '';
-    localStorage.setItem(KEY, JSON.stringify(db));
-    window.lockedInCloud?.changed();
-  } catch (e) {
-    showNotice('Could not save data', 'Export a backup immediately to keep your changes.');
+
+const syncPrefix =
+  'lockedin-cloud-v1:' + String(globalThis.LOCKEDIN_CONFIG?.url || '').replace(/\/$/, '') + ':';
+const metaKey = syncPrefix + 'meta',
+  recoveryKey = syncPrefix + 'recovery';
+const revisionKey = KEY + ':revision';
+let db = initial(),
+  storageProblem = '',
+  logStore,
+  storageRevision,
+  committedRevision,
+  pendingSave,
+  saveFailed = false,
+  replacingLog = false;
+
+function openLogStore() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(KEY, 1);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore('records');
+      store.createIndex('current', 'current', { unique: true });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function readRecords(...keys) {
+  return new Promise((resolve, reject) => {
+    const tx = logStore.transaction('records');
+    const requests = keys.map((key) => tx.objectStore('records').get(key));
+    tx.oncomplete = () => resolve(requests.map((request) => request.result));
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// Only the revision marker has an indexed "current" property. Deleting a stale
+// marker leaves the real one in place, so the unique index aborts the whole
+// write. This lets us commit immediately, even if a tap is followed by reload.
+function writeRecords(records) {
+  return new Promise((resolve, reject) => {
+    const tx = logStore.transaction('records', 'readwrite');
+    const store = tx.objectStore('records');
+    const revision = uid();
+    try {
+      if (storageRevision) store.delete('head:' + storageRevision);
+      store.add({ current: 1 }, 'head:' + revision);
+      for (const [key, value] of Object.entries(records)) store.put(value, key);
+      store.put(revision, revisionKey);
+      tx.commit?.();
+    } catch (error) {
+      tx.abort();
+      reject(error);
+      return;
+    }
+    storageRevision = revision;
+    tx.onabort = () => {
+      if (storageRevision === revision) storageRevision = committedRevision;
+      reject(tx.error || Error('Could not commit local changes.'));
+    };
+    tx.oncomplete = () => {
+      committedRevision = revision;
+      try {
+        localStorage.setItem(revisionKey, revision);
+      } catch {
+        // The transactional revision check still protects concurrent writes.
+      }
+      resolve();
+    };
+  });
+}
+
+async function loadStorage() {
+  logStore = await openLogStore();
+  const keys = [KEY, metaKey, recoveryKey];
+  let [revision, raw, metadata] = await readRecords(revisionKey, KEY, metaKey);
+  storageRevision = committedRevision = revision;
+  if (!revision) {
+    const legacy = Object.fromEntries(
+      keys.map((k) => [k, localStorage.getItem(k)]).filter(([, value]) => value !== null)
+    );
+    if (Object.keys(legacy).length) {
+      // Copy the original JSON verbatim, including an unreadable log for recovery.
+      // Never discard the old copy before the entire transaction commits.
+      await writeRecords(legacy);
+      raw = legacy[KEY];
+      metadata = legacy[metaKey];
+      for (const key of Object.keys(legacy)) {
+        if (localStorage.getItem(key) === legacy[key]) localStorage.removeItem(key);
+      }
+    }
   }
+  const meta = metadata ? JSON.parse(metadata) : null;
+  if (raw == null) {
+    storageProblem = localStorage.getItem(revisionKey) && !meta ? 'unreadable' : 'missing';
+  } else {
+    let restored, repaired;
+    try {
+      restored = JSON.parse(raw);
+      repaired = repairDurations(restored);
+      if (!validBackup(restored)) throw Error('Invalid local log');
+      upgradeLog(restored);
+    } catch {
+      storageProblem = 'unreadable';
+      return meta;
+    }
+    if (repaired) await writeRecords({ [KEY]: JSON.stringify(restored) });
+    db = restored;
+  }
+  return meta;
+}
+
+function setSaveFailure(failed) {
+  if (failed && !saveFailed) notify('Could not save. Open Settings to retry or download a backup.');
+  saveFailed = failed;
+  document.querySelector('#save-warning').hidden = !failed;
+  window.lockedInCloud?.refresh();
+}
+
+// Imports, setup and cloud downloads only become visible once committed.
+async function replaceLocalLog(next, records = {}) {
+  if (replacingLog) throw Error('A log replacement is in progress.');
+  replacingLog = true;
+  document.body.inert = true;
+  try {
+    await writeRecords({ ...records, [KEY]: JSON.stringify(next) });
+    db = next;
+    storageProblem = '';
+    if (saveFailed) setSaveFailure(false);
+  } finally {
+    document.body.inert = false;
+    replacingLog = false;
+  }
+}
+
+function save() {
+  if (storageProblem === 'unreadable' || replacingLog) return;
+  const task = writeRecords({ [KEY]: JSON.stringify(db) }).then(
+    () => {
+      storageProblem = '';
+      if (task === pendingSave && saveFailed) setSaveFailure(false);
+    },
+    () => {
+      if (task === pendingSave) setSaveFailure(true);
+    }
+  );
+  pendingSave = task;
+  window.lockedInCloud?.changed();
+  return task;
+}
+
+async function waitForSave() {
+  let task;
+  do {
+    task = pendingSave;
+    await task;
+  } while (task !== pendingSave);
+  if (saveFailed || replacingLog) throw Error('Save the current log on this device first.');
 }

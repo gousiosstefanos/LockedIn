@@ -1,10 +1,10 @@
 'use strict';
-(() => {
+function startCloud(meta) {
   const cfg = window.LOCKEDIN_CONFIG || {},
     root = String(cfg.url || '').replace(/\/$/, ''),
     key = String(cfg.key || '');
   const panel = document.querySelector('#cloud-panel');
-  const prefix = 'lockedin-cloud-v1:' + root + ':';
+  const prefix = syncPrefix;
   const get = (k) => {
     try {
       return JSON.parse(localStorage.getItem(prefix + k));
@@ -14,7 +14,6 @@
   };
   const put = (k, v) => localStorage.setItem(prefix + k, JSON.stringify(v));
   let session = get('session'),
-    meta = get('meta'),
     checkPendingSetup = db.setupComplete === false && navigator.onLine,
     busy = false,
     conflict = null,
@@ -22,6 +21,7 @@
     message = '',
     stopped = false;
   // Upgrade the sync baseline too so a library update alone isn't a local edit.
+  repairDurations(meta?.base);
   upgradeLog(meta?.base);
   const configured =
     /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(root) &&
@@ -39,9 +39,9 @@
     if (recoveredRow && !busy) {
       const use = document.createElement('button');
       use.textContent = 'Restore cloud · ' + recoveredRow.data.workouts.length + ' workouts';
-      use.onclick = () => {
+      use.onclick = async () => {
         try {
-          apply(recoveredRow.data, recoveredRow.updated_at);
+          await apply(recoveredRow.data, recoveredRow.updated_at);
           recoveryRequired = false;
           message = '';
           show();
@@ -206,24 +206,26 @@
   const equal = (a, b) => canonical(a) === canonical(b);
   const meaningful = (x) => !equal(x, initial());
   const good = validBackup;
-  function backup(x) {
-    put('recovery', { date: new Date().toISOString(), data: x });
+  function recoveryRecord(x) {
+    return JSON.stringify({ date: new Date().toISOString(), data: x });
   }
-  function updateMeta(base, stamp) {
-    meta = { owner: session.user.id, base, stamp };
-    put('meta', meta);
-  }
-  function apply(x, stamp) {
-    if (!good(x)) throw Error('Cloud data has an unexpected format. No data replaced.');
-    if (!storageProblem) {
-      archiveCopy(db, 'Before cloud update');
-      backup(db);
+  async function updateMeta(base, stamp, install = false) {
+    const next = { owner: session.user.id, base, stamp };
+    const records = { [metaKey]: JSON.stringify(next) };
+    if (install) {
+      if (!storageProblem) {
+        archiveCopy(db, 'Before cloud update');
+        records[recoveryKey] = recoveryRecord(db);
+      }
+      await replaceLocalLog(structuredClone(base), records);
+    } else {
+      await writeRecords(records);
     }
-    const next = structuredClone(x);
-    localStorage.setItem(KEY, JSON.stringify(next));
-    db = next;
-    storageProblem = '';
-    updateMeta(x, stamp);
+    meta = next;
+  }
+  async function apply(x, stamp) {
+    if (!good(x)) throw Error('Cloud data has an unexpected format. No data replaced.');
+    await updateMeta(x, stamp, true);
     resetView();
   }
   function setSession(s) {
@@ -287,35 +289,50 @@
     }
   }
   const path = () => '/rest/v1/gym_data?user_id=eq.' + encodeURIComponent(session.user.id);
-  async function read(t) {
+  async function read(t, checkVersion = false) {
+    // The same version used for conditional writes also lets us reuse the
+    // last confirmed log instead of downloading every workout on each poll.
+    if (
+      checkVersion &&
+      !recoveryRequired &&
+      meta?.stamp &&
+      meta.owner === session.user.id &&
+      good(meta.base)
+    ) {
+      const versions = await request(path() + '&select=updated_at', 'GET', undefined, t);
+      if (!versions.length) return null;
+      if (versions[0].updated_at === meta.stamp) return { data: meta.base, updated_at: meta.stamp };
+    }
     const rows = await request(path() + '&select=data,updated_at', 'GET', undefined, t);
+    repairDurations(rows[0]?.data);
     upgradeLog(rows[0]?.data);
     return rows[0] || null;
   }
-  async function write(t, x, row) {
+  async function write(t, x, row, install = false) {
     const stamp = new Date(Math.max(Date.now(), row ? Date.parse(row.updated_at) + 1 : 0)).toISOString();
     const value = { user_id: session.user.id, data: x, updated_at: stamp };
     const result = await request(
-      row ? path() + '&updated_at=eq.' + encodeURIComponent(row.updated_at) : '/rest/v1/gym_data',
+      row
+        ? path() + '&updated_at=eq.' + encodeURIComponent(row.updated_at) + '&select=updated_at'
+        : '/rest/v1/gym_data?select=updated_at',
       row ? 'PATCH' : 'POST',
       value,
       t,
       { Prefer: 'return=representation' }
     );
-    if (!Array.isArray(result) || result.length !== 1)
+    if (!Array.isArray(result) || result.length !== 1 || !result[0]?.updated_at)
       throw Error('Cloud changed during sync. Retry to compare both versions.');
-    updateMeta(x, result[0].updated_at);
+    await updateMeta(x, result[0].updated_at, install);
   }
-  function finishSetup(weekTarget, weight) {
+  async function finishSetup(weekTarget, weight) {
     if (!session || stopped || conflict || recoveryRequired || db.setupComplete !== false) return;
     const next = { ...db, weekTarget, setupComplete: true };
     if (weight != null) next.body = [...db.body, { date: day(), v: weight }];
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
+      await replaceLocalLog(next);
     } catch {
       return showNotice('Could not save setup', 'Free up storage on this device and try again.');
     }
-    db = next;
     message = 'Changes pending';
     changeTab('Workout');
     const heading = app.querySelector('h1');
@@ -378,27 +395,32 @@
       panel.querySelector('#sign-out').onclick = logout;
       return;
     }
-    const status = navigator.onLine
-      ? message || 'Checking cloud…'
-      : 'Offline · changes saved on this device';
+    const status = saveFailed
+      ? 'Not synced. Changes are only in memory. Retry saving or download a backup.'
+      : navigator.onLine
+        ? message || 'Checking cloud…'
+        : 'Offline · changes saved on this device';
     const synced = navigator.onLine && !conflict && status.startsWith('Synced');
-    const state = conflict
-      ? 'Conflict'
-      : !navigator.onLine
-        ? 'Offline'
-        : busy
-          ? 'Syncing'
-          : synced
-            ? 'Synced'
-            : status.startsWith('Not synced')
-              ? 'Not synced'
-              : 'Pending';
+    const state = saveFailed
+      ? 'Not synced'
+      : conflict
+        ? 'Conflict'
+        : !navigator.onLine
+          ? 'Offline'
+          : busy
+            ? 'Syncing'
+            : synced
+              ? 'Synced'
+              : status.startsWith('Not synced')
+                ? 'Not synced'
+                : 'Pending';
     badge.textContent = '● ' + state;
     badge.setAttribute('aria-label', state + ' · Open account and sync');
     badge.hidden = !['Offline', 'Not synced', 'Conflict'].includes(state);
     badge.classList.toggle('offline', state === 'Offline');
     badge.title = status;
     const showStatus =
+      !saveFailed &&
       !busy &&
       !synced &&
       navigator.onLine &&
@@ -415,6 +437,8 @@
         ? `<p role="status" class="notice">${esc(status)}</p>`
         : '';
     if (conflict) {
+      panel.querySelector('#keep-local').disabled = saveFailed;
+      panel.querySelector('#keep-cloud').disabled = saveFailed;
       panel.querySelector('#keep-local').onclick = () => resolve('local');
       panel.querySelector('#keep-cloud').onclick = () => resolve('cloud');
       panel.querySelector('#save-local').onclick = exportJSON;
@@ -437,15 +461,27 @@
         <button id="recover">Export recovery copy</button></div>`;
     const detail = account.querySelector('.cloud-status');
     detail.dataset.state = state;
-    detail.textContent = conflict ? 'Sync conflict. Choose which version to keep above.' : status;
-    account.querySelector('#sync-now').disabled = busy || !navigator.onLine || !!conflict;
-    account.querySelector('#sign-out').disabled = busy;
-    account.querySelector('#sync-now').onclick = () => sync();
+    detail.textContent =
+      conflict && !saveFailed ? 'Sync conflict. Choose which version to keep above.' : status;
+    account.querySelector('#sync-now').disabled =
+      busy || (!saveFailed && (!navigator.onLine || !!conflict));
+    account.querySelector('#sync-now').textContent = saveFailed ? 'Retry save' : 'Sync now';
+    account.querySelector('#sign-out').disabled = busy || saveFailed;
+    account.querySelector('#sync-now').onclick = () => (saveFailed ? save() : sync());
     account.querySelector('#sign-out').onclick = logout;
-    account.querySelector('#recover').onclick = () => {
-      const r = get('recovery');
-      if (r) download('LockedIn-recovery.json', JSON.stringify(r.data, null, 2), 'application/json');
-      else showNotice('No recovery copy', 'There’s no recovery copy available to export yet.');
+    account.querySelector('#recover').onclick = async () => {
+      try {
+        const [raw] = await readRecords(recoveryKey);
+        if (!raw)
+          return showNotice('No recovery copy', 'There’s no recovery copy available to export yet.');
+        download(
+          'LockedIn-recovery.json',
+          JSON.stringify(JSON.parse(raw).data, null, 2),
+          'application/json'
+        );
+      } catch {
+        showNotice('Recovery copy unavailable', 'Could not read the recovery copy on this device.');
+      }
     };
   }
   async function requestReset() {
@@ -498,7 +534,7 @@
     conflict = row;
     message = detail;
   }
-  function downloadLatest(row) {
+  async function downloadLatest(row) {
     if (
       pickerDialog.open ||
       dialog.open ||
@@ -508,7 +544,7 @@
       message = 'Cloud download deferred until you finish editing.';
       return false;
     }
-    apply(row.data, row.updated_at);
+    await apply(row.data, row.updated_at);
     return true;
   }
   // An absent or unreadable local log is never a request to delete cloud data.
@@ -524,26 +560,20 @@
     }
     const local = JSON.parse(snapshot());
     if (!good(local)) throw Error('Local log needs review. Export a backup.');
-    if (storageProblem === 'missing' && !meta) {
-      localStorage.setItem(KEY, JSON.stringify(local));
-      storageProblem = '';
-    }
     if (!row) {
       if (meta?.stamp)
         throw Error('Cloud row is missing. Local data preserved. Contact support before restoring.');
       // Only a newly created, pristine account opts in. Older logs have no setup flag.
       const newAccount = !meaningful(local);
       if (newAccount) local.setupComplete = false;
-      await write(t, local, null);
-      if (newAccount) {
-        db.setupComplete = false;
-        localStorage.setItem(KEY, JSON.stringify(db));
-      }
+      await write(t, local, null, newAccount);
       return true;
     }
     if (!good(row.data)) throw Error('Unexpected cloud format. Local data preserved.');
     if (equal(local, row.data)) {
-      updateMeta(local, row.updated_at);
+      if (storageProblem === 'missing') await apply(local, row.updated_at);
+      else if (meta?.stamp !== row.updated_at || !equal(local, meta?.base))
+        await updateMeta(local, row.updated_at);
       return true;
     }
     if (!meta?.stamp) {
@@ -562,7 +592,8 @@
     return true;
   }
   async function sync() {
-    if (!configured || !session || busy || stopped || !navigator.onLine) return;
+    if (!configured || !session || busy || stopped || !navigator.onLine || saveFailed || replacingLog)
+      return;
     if (conflict) {
       message = 'Conflict. Choose a version before syncing.';
       show();
@@ -573,20 +604,23 @@
     show();
     try {
       const t = await token(),
-        row = await read(t);
+        row = await read(t, true);
+      await waitForSave();
       if (!stopped && (await reconcile(t, row))) message = 'Synced · ' + new Date().toLocaleTimeString();
     } catch (e) {
       message = 'Not synced: ' + e.message + ' — local data retained.';
     } finally {
       checkPendingSetup = false;
       busy = false;
-      show();
-      if (session && meta && !equal(db, meta.base) && !conflict && message.startsWith('Synced'))
+      if (session && meta && !equal(db, meta.base) && !conflict && message.startsWith('Synced')) {
+        message = 'Changes pending';
         schedule();
+      }
+      show();
     }
   }
   async function resolve(choice) {
-    if (busy || !conflict || !session) return;
+    if (busy || !conflict || !session || saveFailed) return;
     const localWins = choice === 'local';
     const target = localWins ? 'cloud data' : 'local data';
     const source = localWins ? 'this device' : 'the cloud';
@@ -607,14 +641,16 @@
     try {
       const t = await token(),
         row = await read(t);
+      await waitForSave();
+      if (stopped) return;
       if (!row || row.updated_at !== original.updated_at) {
         conflict = row;
         throw Error('Cloud changed again. Review the latest version.');
       }
       const local = JSON.parse(snapshot());
       if (!good(local)) throw Error('Check the local log first.');
-      backup(local);
       if (choice === 'local') {
+        await writeRecords({ [recoveryKey]: recoveryRecord(local) });
         download(
           'LockedIn-cloud-before-replace.json',
           JSON.stringify(row.data, null, 2),
@@ -627,7 +663,7 @@
           JSON.stringify(local, null, 2),
           'application/json'
         );
-        apply(row.data, row.updated_at);
+        await apply(row.data, row.updated_at);
       }
       conflict = null;
       message = 'Conflict resolved.';
@@ -649,7 +685,7 @@
       ))
     )
       return;
-    if (stopped || busy || !session) return;
+    if (stopped || busy || !session || saveFailed) return;
     busy = true;
     try {
       await restPush.logout();
@@ -676,7 +712,11 @@
     refresh: show,
     owner: () => session?.user?.id,
     async restRequest(name, body) {
-      if (stopped || !session || !['rest_push_key', 'schedule_rest', 'set_workout_reminders'].includes(name))
+      if (
+        stopped ||
+        !session ||
+        !['rest_push_key', 'schedule_rest', 'set_workout_reminders'].includes(name)
+      )
         throw Error();
       const bearer = await token();
       const response = await fetch(root + '/rest/v1/rpc/' + name, {
@@ -710,7 +750,7 @@
     if (!document.hidden) sync();
   });
   window.addEventListener('storage', (e) => {
-    if (e.key === KEY || e.key === prefix + 'session' || e.key === prefix + 'meta') {
+    if (e.key === revisionKey || e.key === KEY || e.key === prefix + 'session' || e.key === metaKey) {
       stopped = true;
       show();
     }
@@ -719,5 +759,8 @@
     if (!document.hidden) sync();
   }, 30000);
   show();
+  updateTimer();
+  refreshScreenLock();
+  if (!document.hidden) restPush.resume();
   if (session && configured) sync();
-})();
+}

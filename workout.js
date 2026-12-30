@@ -4,7 +4,8 @@ let expanded = null,
   notesOpen = new Set(),
   summaryId = null;
 const complete = (x) => x.sets.length > 0 && x.sets.every(valid);
-const hasRemainingSets = (w) => w.items.some((item) => item.sets.some((s) => !valid(s)));
+const unfinished = (item) => item.sets.some((s) => !valid(s));
+const hasRemainingSets = (w) => w.items.some(unfinished);
 
 function resetWorkoutView() {
   expanded = null;
@@ -76,7 +77,7 @@ function nextExercise(items, i) {
   const item = items[i];
   const partner = nextInGroup(item) || firstInGroup(item);
   if (partner && partner !== item) return partner;
-  return [...items.slice(i + 1), ...items.slice(0, i)].find((x) => !complete(x));
+  return [...items.slice(i + 1), ...items.slice(0, i)].find(unfinished);
 }
 
 function workout() {
@@ -86,7 +87,7 @@ function workout() {
     app.innerHTML = homeScreen();
     return;
   }
-  if (expanded === null) expanded = (w.items.find((x) => !complete(x)) || w.items[0])?.id || '';
+  if (expanded === null) expanded = (w.items.find(unfinished) || w.items[0])?.id || '';
   const current = w.items.findIndex((item) => item.id === expanded);
   const next = !editing && !w.past && current >= 0 ? nextExercise(w.items, current) : null;
   app.innerHTML = `<div class="between workout-heading">
@@ -193,7 +194,7 @@ function exerciseCard(item, i) {
     ${
       notesOpen.has(item.id)
         ? `${previousNote ? `<p class="muted">Last time · ${esc(previousNote)}</p>` : ''}
-      <label>Exercise notes<textarea rows="2" placeholder="Add a note…" onfocus="rememberAction('note')" oninput="db.active.items[${i}].note=this.value;save();showUndo()">${esc(item.note)}</textarea></label>`
+      <label>Exercise notes<textarea rows="2" placeholder="Add a note…" oninput="editNote(${i},this)">${esc(item.note)}</textarea></label>`
         : ''
     }
     </div></section>`;
@@ -293,6 +294,20 @@ function toggleNotes(i) {
   render();
   app.querySelector('textarea')?.focus();
 }
+function editNote(i, input) {
+  const item = db.active.items[i];
+  if (input.value === item.note) return;
+  if (undoFrame?.noteField !== input) {
+    rememberAction('note');
+    undoFrame.noteField = input;
+    input.onblur = () => {
+      if (undoFrame?.noteField === input) delete undoFrame.noteField;
+    };
+  }
+  item.note = input.value;
+  save();
+  showUndo();
+}
 function editSetInput(i, j, key, input) {
   if (editSet(i, j, key, input.value)) return;
   input.value = db.active.items[i].sets[j][key];
@@ -301,6 +316,7 @@ function editSetInput(i, j, key, input) {
 function editSet(i, j, k, v) {
   const s = db.active.items[i].sets[j];
   const value = k === 'kg' ? normalizeWeight(v) : v;
+  if (String(s[k]) === value) return true;
   if (s.done && !valid({ ...s, [k]: value })) return false;
   if (undoFrame?.field !== s || undoFrame?.key !== k) {
     rememberAction('set edit');
@@ -340,14 +356,9 @@ function toggleSet(i, j) {
   const w = db.active,
     item = w.items[i],
     s = item.sets[j];
-  rememberAction('set completion');
-  if (s.clock) {
-    s.seconds = elapsedSet(s.clock);
-    delete s.clock;
-  }
-  s.done = !s.done;
-  if (s.done && !valid(s)) {
-    s.done = false;
+  const next = { ...s, done: !s.done };
+  if (s.clock) next.seconds = elapsedSet(s.clock);
+  if (next.done && !valid(next)) {
     return showNotice(
       'Check this set',
       s.seconds != null
@@ -355,6 +366,9 @@ function toggleSet(i, j) {
         : 'Enter a weight of zero or more and a positive whole number of reps.'
     );
   }
+  rememberAction('set completion');
+  Object.assign(s, next);
+  delete s.clock;
   // Fill only blank working weights, within the same undo step as completion.
   if (s.done && regularSet(s) && ex(item.id).kind === 'weight') {
     for (const later of item.sets.slice(j + 1)) {
@@ -409,7 +423,7 @@ function addSet(i, warmup = false) {
     sets = item.sets;
   const last = sets.filter((s) => !!s.warmup === warmup).at(-1);
   const next = {
-    kg: last?.kg ?? '',
+    kg: last?.kg ?? (ex(item.id).kind === 'bodyweight' ? '0' : ''),
     reps: last?.reps ?? String(currentExercise(item).min),
     warmup,
     done: false,
@@ -458,6 +472,7 @@ function saveSetOptions(event, i, j) {
   const data = new FormData(event.target),
     s = db.active.items[i].sets[j],
     type = data.get('type');
+  if (type === setType(s)) return dialog.close();
   rememberAction('set options');
   const wasFailure = s.tag === 'failure';
   s.warmup = type === 'warmup';
@@ -473,6 +488,7 @@ function removeSet(i, j) {
   rememberAction('removed set');
   const item = db.active.items[i],
     [s] = item.sets.splice(j, 1);
+  if (!item.sets.length) pruneWorkoutGroups(db.active.items);
   if ((s.sid && db.timer?.sid === s.sid) || !hasRemainingSets(db.active)) db.timer = null;
   const newlyComplete = !valid(s) && complete(item);
   if (newlyComplete) expanded = nextExercise(db.active.items, i)?.id || '';
@@ -484,11 +500,12 @@ function removeSet(i, j) {
 
 function exerciseTools(i) {
   const items = db.active.items;
+  const canPair = items[i].sets.length && items[i + 1]?.sets.length;
   openEditor(
     ex(items[i].id).name,
     `<div class="exercise-tools">
       <button class="full" onclick="editMachine(${i})">Equipment notes</button>
-      ${items[i].group || items[i + 1] ? `<div class="superset-action"><button class="full" onclick="pairExercise(${i})">${items[i].group ? 'Unlink superset' : 'Superset with next exercise'}</button>${helpButton('superset')}</div>` : ''}
+      ${items[i].group || canPair ? `<div class="superset-action"><button class="full" onclick="pairExercise(${i})">${items[i].group ? 'Unlink superset' : 'Superset with next exercise'}</button>${helpButton('superset')}</div>` : ''}
       <button class="danger full" onclick="removeItem(${i})">Remove from this workout</button>
     </div>`
   );
@@ -517,6 +534,7 @@ async function removeItem(i) {
   rememberAction('removed exercise');
   if (db.active.items[i].sets.some((s) => s.sid && s.sid === db.timer?.sid)) db.timer = null;
   db.active.items.splice(i, 1);
+  pruneWorkoutGroups(db.active.items);
   if (!hasRemainingSets(db.active)) db.timer = null;
   expanded = null;
   dialog.close();
@@ -613,6 +631,7 @@ async function chooseExercise(id, i) {
     if (old.group) item.group = old.group;
     w.items[i] = item;
   }
+  pruneWorkoutGroups(w.items);
   expanded = id;
   dialog.close();
   save();
@@ -636,8 +655,9 @@ async function finish() {
     ))
   )
     return;
-  w.items = w.items.map((x) => ({ ...x, sets: x.sets.filter(valid) })).filter((x) => x.sets.length);
-  if (!editing && !w.past) w.duration = Math.round((Date.now() - w.started) / 1000);
+  w.items = w.items.map((x) => ({ ...x, sets: completedSets(x.sets) })).filter((x) => x.sets.length);
+  pruneWorkoutGroups(w.items);
+  if (!editing && !w.past) w.duration = Math.max(0, Math.round((Date.now() - w.started) / 1000));
   if (editing) archiveCopy(db, 'Before workout edit');
   else if (!w.past && hasWorkingSet(w)) advanceRotation(w.routineId);
   db.workouts = db.workouts.filter((x) => x.id !== w.id);

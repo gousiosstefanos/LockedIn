@@ -25,9 +25,12 @@ document.addEventListener('focusin', ({ target }) => {
     !target.value
   )
     return;
-  // Let the browser finish positioning the caret from the initial tap.
+  // Clear a selection restored from the last focus, but keep a new selection
+  // made while the browser is positioning the caret from the initial tap.
+  if (target.selectionStart !== target.selectionEnd)
+    target.setSelectionRange(target.value.length, target.value.length);
   requestAnimationFrame(() => {
-    if (document.activeElement !== target) return;
+    if (document.activeElement !== target || target.selectionStart !== target.selectionEnd) return;
     const end = target.value.length;
     target.setSelectionRange(end, end);
   });
@@ -38,7 +41,7 @@ let tab = 'Workout',
   period = '365',
   metric = 'strength',
   month = day().slice(0, 7);
-let editing = db.active?.editing ? db.active.id : null;
+let editing = null;
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#editor');
 const esc = (v) =>
@@ -307,15 +310,34 @@ function launchAnimation() {
   screen.hidden = false;
   setTimeout(() => screen.remove(), 2600);
 }
-launchAnimation();
-render();
-setInterval(() => {
-  updateTimer();
-  refreshDay();
-}, 1000);
-document.addEventListener('visibilitychange', refreshDay);
-window.addEventListener('focus', refreshDay);
-window.addEventListener('pageshow', refreshDay);
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector('#launch')?.remove();
+document.addEventListener('DOMContentLoaded', async () => {
+  let meta;
+  try {
+    meta = await loadStorage();
+  } catch {
+    document.querySelector('#launch')?.remove();
+    document.querySelector('#cloud-panel').innerHTML =
+      '<section><h2>Could not open device storage</h2><p>Allow browser storage or free up space, then try again. Sync is paused.</p><button onclick="location.reload()">Retry</button></section>';
+    return;
+  }
+  editing = db.active?.editing ? db.active.id : null;
+  launchAnimation();
+  render();
+  window.startCloud?.(meta);
+  setInterval(() => {
+    updateTimer();
+    refreshDay();
+  }, 1000);
+  document.addEventListener('visibilitychange', refreshDay);
+  window.addEventListener('focus', refreshDay);
+  window.addEventListener('pageshow', refreshDay);
+});
+window.addEventListener('beforeunload', (event) => {
+  if (!saveFailed) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data !== 'open-workout' || document.body.classList.contains('cloud-locked')) return;

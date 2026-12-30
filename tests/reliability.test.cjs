@@ -9,7 +9,7 @@ const src = ['training', 'validation', 'storage', 'insights']
   .join('\n');
 const model = vm.runInNewContext(
   src +
-    '\n({initial,upgradeLog,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts,goalStreak,setWeeklyTarget})',
+    '\n({initial,upgradeLog,repairDurations,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts,goalStreak,setWeeklyTarget})',
   {
     structuredClone,
     localStorage: { getItem: () => null },
@@ -113,6 +113,30 @@ test('backup validation accepts old logs but rejects bad dates, IDs, timer and n
     breakLog(d);
     assert.equal(model.validBackup(d), false, String(breakLog));
   }
+});
+test('clock recovery only repairs negative durations in otherwise valid logs', () => {
+  const d = log();
+  d.workouts[0].duration = -90;
+  assert.ok(model.repairDurations(d));
+  assert.equal(d.workouts[0].duration, 0);
+  assert.ok(model.validBackup(d));
+  d.workouts[0].duration = -90;
+  d.workouts[0].items[0].sets[0].reps = -1;
+  assert.equal(model.repairDurations(d), false);
+  assert.equal(d.workouts[0].duration, -90);
+  assert.equal(model.validBackup(d), false);
+});
+test('opening an old log removes orphaned links and preserves groups with partners', () => {
+  const d = log();
+  d.routines[0].groups = { e1: 'single' };
+  d.active = { ...structuredClone(d.workouts[0]), id: 'active' };
+  d.active.items[0].group = 'single';
+  d.active.items.push({ id: 'e0', group: 'single', sets: [] });
+  for (const id of ['e2', 'e3']) d.active.items.push({ id, group: 'pair', sets: [set(10, 8)] });
+  model.upgradeLog(d);
+  assert.deepEqual(d.routines[0].groups, {});
+  assert.deepEqual(d.active.items.map((item) => item.group), [undefined, undefined, 'pair', 'pair']);
+  assert.ok(model.validBackup(d));
 });
 test('timed sessions have seconds records and no lifting volume', () => {
   const e = model.db.exercises[2];

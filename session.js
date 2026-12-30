@@ -4,7 +4,8 @@ function planHistory(id, w, log = ordered()) {
   const recent = log.filter((x) => before(x, w) && rows(x, id).length);
   if (!db.routines.find((r) => r.id === w.routineId)?.plans?.[id]) return recent;
   const matches = recent.filter((x) => x.routineId === w.routineId);
-  return matches.length ? matches : recent;
+  // A routine with only drop sets so far has no progression history of its own.
+  return matches.some((x) => rows(x, id).some(regularSet)) ? matches : recent;
 }
 function previousPlan(id, w) {
   return planHistory(id, w).at(-1);
@@ -104,6 +105,7 @@ function recentLifts(id) {
 function pairExercise(i) {
   const item = db.active.items[i],
     next = db.active.items[i + 1];
+  if (!item.group && (!item.sets.length || !next?.sets.length)) return;
   rememberAction('superset');
   if (item.group) {
     const group = item.group;
@@ -118,10 +120,10 @@ function pairExercise(i) {
 // Cycle through unfinished partners, then start a new round.
 function nextInGroup(item) {
   const group = item.group ? db.active.items.filter((x) => x.group === item.group) : [];
-  return group.slice(group.indexOf(item) + 1).find((x) => !complete(x));
+  return group.slice(group.indexOf(item) + 1).find(unfinished);
 }
 function firstInGroup(item) {
-  return item.group && db.active.items.find((x) => x.group === item.group && !complete(x));
+  return item.group && db.active.items.find((x) => x.group === item.group && unfinished(x));
 }
 function editSessionDetails() {
   const w = db.active;

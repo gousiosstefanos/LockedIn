@@ -65,6 +65,7 @@ function exportCSV() {
 async function importJSON(input) {
   try {
     const d = JSON.parse(await input.files[0].text());
+    repairDurations(d);
     if (!validBackup(d)) throw Error('Invalid backup');
     upgradeLog(d);
     if (
@@ -86,7 +87,7 @@ async function importJSON(input) {
     )
       return;
     if (!storageProblem) await archiveCopy(db, 'Before restore');
-    if (!persistRestored(d)) return;
+    if (!(await persistRestored(d))) return;
     window.lockedInCloud?.changed();
     resetView();
   } catch {
@@ -109,18 +110,16 @@ function backupPreview(d) {
     (d.workouts.length < db.workouts.length ? ' This backup has fewer workouts.' : '')
   );
 }
-function persistRestored(d) {
+async function persistRestored(d) {
   const restored = structuredClone(d);
   restored.timer = null;
   for (const item of restored.active?.items || []) for (const s of item.sets) delete s.clock;
   try {
-    localStorage.setItem(KEY, JSON.stringify(restored));
+    await replaceLocalLog(restored);
   } catch {
     showNotice('Storage unavailable', 'Export your data and free space before restoring.');
     return false;
   }
-  db = restored;
-  storageProblem = '';
   return true;
 }
 // Keep independent checkpoints out of localStorage's small synchronous quota.

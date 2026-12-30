@@ -110,7 +110,7 @@ function updateTimer() {
 function adjustRest(seconds) {
   const now = Date.now();
   if (!db.timer || (seconds < 0 && db.timer.end <= now)) return;
-  if (db.timer.end <= now || !db.timer.started) db.timer.started = now;
+  if (db.timer.end <= now || !db.timer.started || db.timer.started > now) db.timer.started = now;
   const remaining = Math.max(0, db.timer.end - now);
   db.timer.end = now + Math.max(0, remaining + seconds * 1000);
   if (alertsEnabled()) prepareSound();
