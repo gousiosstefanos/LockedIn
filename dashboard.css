@@ -447,7 +447,7 @@ dialog > .preview-heading {
 .routine-order:only-child {
   grid-template-columns: minmax(0, 1fr) 44px;
 }
-.routine-order:only-child .routine-grip {
+.routine-order:only-child .reorder-grip {
   display: none;
 }
 .routine-customize {
@@ -470,12 +470,12 @@ dialog > .preview-heading {
   font-size: 15px;
   font-weight: 650;
 }
-.routine-grip,
+.reorder-grip,
 .routine-more,
 .routine-chooser .list-item {
   -webkit-tap-highlight-color: transparent;
 }
-.routine-grip {
+.reorder-grip {
   display: grid;
   place-items: center;
   touch-action: none;
@@ -483,14 +483,14 @@ dialog > .preview-heading {
   color: var(--muted);
   scroll-margin-bottom: 125px;
 }
-.routine-grip svg {
+.reorder-grip svg {
   pointer-events: none;
 }
-.routine-grip[aria-expanded='true'],
-.dragging .routine-grip {
+.reorder-grip[aria-expanded='true'],
+.dragging .reorder-grip {
   color: var(--lime);
 }
-.dragging .routine-grip {
+.dragging .reorder-grip {
   cursor: grabbing;
 }
 .routine-order.dragging {

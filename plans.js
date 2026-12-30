@@ -79,6 +79,12 @@ function routineFromWorkout(id) {
   routineEditor(-1, draft, notes.join(' '));
 }
 
+function reorderGrip(name) {
+  return `<button type="button" class="plain reorder-grip" aria-label="Reorder ${esc(name)}" aria-keyshortcuts="ArrowUp ArrowDown" aria-haspopup="dialog" aria-expanded="false" aria-controls="choice-picker">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+    </button>`;
+}
+
 // Routine edits stay with their rows until the user saves the whole routine.
 const routineDrafts = new WeakMap();
 function appendRoutineExercise(list, exercise, plan) {
@@ -86,9 +92,7 @@ function appendRoutineExercise(list, exercise, plan) {
   const row = document.createElement('div');
   row.className = 'routine-order';
   row.innerHTML = `<input type="hidden" name="exercise" value="${esc(id)}">
-    <button type="button" class="plain routine-grip" aria-label="Reorder ${esc(name)}" aria-keyshortcuts="ArrowUp ArrowDown" aria-haspopup="dialog" aria-expanded="false" aria-controls="choice-picker">
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
-    </button>
+    ${reorderGrip(name)}
     <button type="button" class="plain routine-customize" aria-label="Customize ${esc(name)}">
       <span class="routine-name">${esc(name)}</span>
       <small class="routine-target"></small>
@@ -102,35 +106,49 @@ function appendRoutineExercise(list, exercise, plan) {
   list.append(row);
 }
 
-function setupRoutineDrag(list) {
-  const footer = list.parentElement.querySelector('.dialog-actions');
+function setupExerciseDrag(list, onWorkoutMove) {
+  const scroller = onWorkoutMove ? document.scrollingElement : dialog;
+  const footer = onWorkoutMove
+    ? document.querySelector('#nav')
+    : list.parentElement.querySelector('.dialog-actions');
+  const index = (row) => Array.prototype.indexOf.call(list.children, row);
+  const rowFor = (grip) => grip.closest('.routine-order, .workout-row');
   let drag = null;
   let moved = false;
   let frame;
+  function commit(row, from) {
+    const to = index(row);
+    if (from === to) return;
+    if (onWorkoutMove) onWorkoutMove(from, to);
+    else updateSupersetOptions();
+  }
   function move(grip, direction) {
-    const row = grip.parentElement;
+    const row = rowFor(grip);
+    const from = index(row);
     if (direction < 0) row.previousElementSibling?.before(row);
     else row.nextElementSibling?.after(row);
-    updateSupersetOptions();
-    grip.focus({ preventScroll: true });
-    grip.scrollIntoView({ block: 'nearest' });
+    commit(row, from);
+    if (grip.isConnected) {
+      grip.focus({ preventScroll: true });
+      grip.scrollIntoView({ block: 'nearest' });
+    }
   }
   list.onkeydown = (event) => {
-    if (!event.target.matches('.routine-grip')) return;
+    if (!event.target.matches('.reorder-grip')) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     move(event.target, event.key === 'ArrowUp' ? -1 : 1);
   };
   // Tapping the grip also lets people reorder without dragging.
   function showMoves(event) {
-    const grip = event.target.closest('.routine-grip');
+    const grip = event.target.closest('.reorder-grip');
     if (!grip) return;
     // Handle a tap directly. Browsers can suppress the click after a cancelled gesture.
     if (event.type === 'touchend') {
       event.preventDefault();
       if (event.touches.length || moved) return;
     } else if (moved && event.detail) return;
-    const row = grip.parentElement;
+    const row = rowFor(grip);
     showPickerChoices(
       grip,
       [
@@ -142,13 +160,14 @@ function setupRoutineDrag(list) {
   }
   list.onclick = list.ontouchend = showMoves;
   list.onpointerdown = (event) => {
-    const grip = event.target.closest('.routine-grip');
+    const grip = event.target.closest('.reorder-grip');
     if (!grip || !event.isPrimary || event.button !== 0 || drag) return;
-    const row = grip.parentElement;
+    const row = rowFor(grip);
     const y = event.clientY;
     moved = false;
     drag = {
       row,
+      from: index(row),
       id: event.pointerId,
       start: y,
       y,
@@ -158,14 +177,15 @@ function setupRoutineDrag(list) {
     grip.setPointerCapture(event.pointerId);
   };
   function position() {
-    if (!list.isConnected || !dialog.open) return;
+    if (!list.isConnected || (!onWorkoutMove && !dialog.open)) return;
     const { row, offset, y } = drag;
-    const top = dialog.getBoundingClientRect().top + 44;
-    const bottom = footer.getBoundingClientRect().top - 44;
+    const top = onWorkoutMove ? 60 : dialog.getBoundingClientRect().top + 44;
+    const timer = onWorkoutMove && document.querySelector('#timer:not([hidden])');
+    const bottom = (timer || footer).getBoundingClientRect().top - 44;
     const speed = y < top ? y - top : y > bottom ? y - bottom : 0;
-    const before = dialog.scrollTop;
-    if (speed) dialog.scrollTop += Math.sign(speed) * Math.min(12, Math.ceil(Math.abs(speed) / 4));
-    if (dialog.scrollTop !== before) frame = requestAnimationFrame(position);
+    const before = scroller.scrollTop;
+    if (speed) scroller.scrollTop += Math.sign(speed) * Math.min(12, Math.ceil(Math.abs(speed) / 4));
+    if (scroller.scrollTop !== before) frame = requestAnimationFrame(position);
 
     // Move siblings around the captured grip so touch tracking survives a reorder.
     const target = Math.max(
@@ -182,21 +202,27 @@ function setupRoutineDrag(list) {
   list.onpointermove = (event) => {
     if (event.pointerId !== drag?.id) return;
     if (!moved && Math.abs(event.clientY - drag.start) < 5) return;
-    moved = true;
-    drag.row.classList.add('dragging');
+    if (!moved) {
+      // Keep scroll position when an expanded workout card folds during a drag.
+      const body = drag.row.querySelector('.exercise-body');
+      if (body) list.style.marginBottom = body.offsetHeight + 'px';
+      drag.row.classList.add('dragging');
+      moved = true;
+    }
     drag.y = event.clientY;
     cancelAnimationFrame(frame);
     position();
   };
   function finish(cancel) {
     cancelAnimationFrame(frame);
-    const { row, next } = drag;
+    const { row, next, from } = drag;
     drag = null;
+    list.style.marginBottom = '';
     row.classList.remove('dragging');
     row.style.transform = '';
     if (!moved) return;
     if (cancel) list.insertBefore(row, next);
-    else updateSupersetOptions();
+    else commit(row, from);
   }
   list.onpointerup =
     list.onpointercancel =

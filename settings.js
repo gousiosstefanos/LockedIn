@@ -256,7 +256,7 @@ function routineEditor(i = -1, draft = null, note = '') {
   const list = dialog.querySelector('.routine-list');
   for (const e of routineExercises(r)) appendRoutineExercise(list, e, r.plans?.[e.id]);
   updateSupersetOptions(r.groups);
-  setupRoutineDrag(list);
+  setupExerciseDrag(list);
   const add = dialog.querySelector('.routine-add');
   add.onclick = () => chooseRoutineExercises(list);
   if (i === -1 && !draft) {

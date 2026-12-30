@@ -98,13 +98,14 @@ function workout() {
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
     <progress id="workout-progress" aria-label="Working sets completed" value="0"></progress>
     ${editing || w.past ? historyFields(w) : ''}
-    ${joinHTML(
+    <div class="workout-list">${joinHTML(
       w.items,
-      (item, i) => (item === next ? '<h2 class="up-next">Up next</h2>' : '') + exerciseCard(item, i)
-    )}
+      (item, i) => `<div class="workout-row">${item === next ? '<h2 class="up-next">Up next</h2>' : ''}${exerciseCard(item, i)}</div>`
+    )}</div>
     <button class="full" onclick="pickExercise()">+ Add exercise</button>
     <p><button class="primary full" id="finish" onclick="finish()">${editing ? 'Save edited workout' : 'Finish workout'}</button></p>
     <button class="danger full ${editing ? 'plain' : 'discard-workout'}" onclick="cancelWorkout()">Discard ${editing ? 'changes' : 'workout'}</button>`;
+  if (w.items.length > 1) setupExerciseDrag(app.querySelector('.workout-list'), moveItem);
   showUndo();
   updateTotals();
 }
@@ -148,9 +149,11 @@ function exerciseCard(item, i) {
   const w = db.active,
     e = currentExercise(item),
     open = expanded === item.id;
-  const heading = `<button class="card-title" aria-expanded="${open}" onclick="expandItem(${i})">
+  const heading = `<div class="exercise-heading">
+    ${w.items.length > 1 ? reorderGrip(e.name) : ''}
+    <button class="card-title" aria-expanded="${open}" onclick="expandItem(${i})">
     <strong>${complete(item) ? '<span class="accent">✓ </span>' : ''}${esc(e.name)}${item.group ? ' <small class="accent">Superset</small>' : ''}</strong>
-    <span>${exerciseSetCountLabel(item, open)}</span></button>`;
+    <span>${exerciseSetCountLabel(item, open)}</span></button></div>`;
   if (!open) return `<section class="exercise">${heading}</section>`;
   const p = previousPlan(item.id, w),
     old = rows(p, item.id);
@@ -463,17 +466,23 @@ function exerciseTools(i) {
   const items = db.active.items;
   openEditor(
     ex(items[i].id).name,
-    `<div class="between">Move exercise<div class="order-controls">
-    ${orderButtons(i, items.length, 'moveItem')}</div></div>
-    <button class="full spaced" onclick="editMachine(${i})">Equipment notes</button>
-    ${items[i].group || items[i + 1] ? `<button class="full spaced" onclick="pairExercise(${i})">${items[i].group ? 'Unlink superset' : 'Superset with next exercise'}</button>` : ''}
-    <button class="danger full" onclick="removeItem(${i})">Remove from this workout</button>`
+    `<div class="exercise-tools">
+      <button class="full" onclick="editMachine(${i})">Equipment notes</button>
+      ${items[i].group || items[i + 1] ? `<button class="full" onclick="pairExercise(${i})">${items[i].group ? 'Unlink superset' : 'Superset with next exercise'}</button>` : ''}
+      <button class="danger full" onclick="removeItem(${i})">Remove from this workout</button>
+    </div>`
   );
 }
-function moveItem(i, d) {
-  dialog.close();
+function moveItem(from, to) {
+  const items = db.active.items;
   rememberAction('move');
-  move(db.active.items, i, d);
+  const [item] = items.splice(from, 1);
+  items.splice(to, 0, item);
+  save();
+  render();
+  const grip = app.querySelectorAll('.workout-list .reorder-grip')[to];
+  grip.focus({ preventScroll: true });
+  grip.scrollIntoView({ block: 'nearest' });
 }
 async function removeItem(i) {
   if (

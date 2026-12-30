@@ -266,7 +266,11 @@ const assert = require('node:assert/strict');
     assert.match(await nextCard.innerText(), /Seated rows/);
     const loggedItems = await ev(() => db.active.items);
     await click('More ⋯');
-    assert.doesNotMatch(await p.innerText('#editor'), /Equipment profiles/i);
+    assert.doesNotMatch(await p.innerText('#editor'), /Equipment profiles|Move exercise/i);
+    assert.deepEqual(await p.locator('.exercise-tools button').evaluateAll((buttons) => {
+      const boxes = buttons.map((button) => button.getBoundingClientRect());
+      return boxes.slice(1).map((box, i) => box.top - boxes[i].bottom);
+    }), [12, 12]);
     await click('Equipment notes');
     await field('machine').fill('Rack 3');
     await click('Save notes');
@@ -279,6 +283,39 @@ const assert = require('node:assert/strict');
     await click('Complete set 1');
     const activeRest = await ev(() => db.timer);
     assert.ok(activeRest);
+    const beforeMove = await ev(() => db.active.items);
+    const exerciseGrips = p.locator('.workout-list .reorder-grip');
+    const firstGrip = exerciseGrips.first();
+    await firstGrip.tap();
+    assert.ok(await menu.getByText('Move up').isDisabled());
+    await menu.getByText('Move down').tap();
+    assert.deepEqual(await ev(() => db.active.items), [beforeMove[1], beforeMove[0], ...beforeMove.slice(2)]);
+    assert.equal(await ev(() => expanded), 'e0');
+    assert.deepEqual(await ev(() => db.timer), activeRest);
+    assert.deepEqual(await ev(() => db.routines[0]), savedRoutine);
+    await firstGrip.press('ArrowDown');
+    assert.deepEqual(await ev(() => db.active.items), beforeMove);
+    const touchDrag = await p.context().newCDPSession(p);
+    async function dragFirst(end) {
+      await firstGrip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const box = await firstGrip.boundingBox();
+      for (const [type, dy] of [['touchStart', 0], ['touchMove', 10], ['touchMove', 130], [end, 0]]) {
+        await touchDrag.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === end ? [] : [{ x: box.x + 20, y: box.y + 20 + dy }],
+        });
+      }
+    }
+    await dragFirst('touchCancel');
+    assert.deepEqual(await ev(() => db.active.items), beforeMove);
+    await dragFirst('touchEnd');
+    assert.equal(await ev(() => db.active.items[2].id), 'e0');
+    assert.deepEqual(await ev(() => db.timer), activeRest);
+    assert.deepEqual(await ev(() => db.active.items[2]), beforeMove[0]);
+    await p.click('.undo-action');
+    assert.deepEqual(await ev(() => db.active.items), beforeMove);
+    assert.deepEqual(await ev(() => db.timer), activeRest);
+    await touchDrag.detach();
     const completedReps = p.getByLabel('Set 1 reps');
     await completedReps.fill('');
     assert.ok(await ev(() => validBackup(JSON.parse(localStorage.getItem(KEY)))));

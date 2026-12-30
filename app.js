@@ -88,21 +88,6 @@ function progressExercises() {
   const logged = new Set(db.workouts.flatMap((w) => w.items.map((item) => item.id)));
   return db.exercises.filter((e) => !e.deleted || logged.has(e.id));
 }
-function orderButtons(i, n, action) {
-  return [-1, 1]
-    .map(
-      (d) =>
-        `<button class="compact" aria-label="Move exercise ${d < 0 ? 'up' : 'down'}" ${i + d < 0 || i + d >= n ? 'disabled' : ''} onclick="${action}(${i},${d})">${d < 0 ? '↑' : '↓'}</button>`
-    )
-    .join('');
-}
-function move(a, i, d) {
-  const j = i + d;
-  if (i < 0 || j < 0 || i >= a.length || j >= a.length) return;
-  [a[i], a[j]] = [a[j], a[i]];
-  save();
-  render();
-}
 function tile(n, v) {
   return `<section><small>${esc(n)}</small><div class="metric">${esc(v)}</div></section>`;
 }

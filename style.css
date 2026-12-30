@@ -303,8 +303,7 @@ button.discard-workout {
   background: #351b20;
   border: 1px solid #bd464d;
 }
-button.compact,
-.order-controls button {
+button.compact {
   font-size: 14px;
   padding: 6px 10px;
   min-width: 40px;
@@ -349,7 +348,6 @@ textarea {
 }
 .row,
 .tabs,
-.order-controls,
 .cloud-actions,
 .badges {
   display: flex;
@@ -365,9 +363,9 @@ textarea {
 .cloud-actions button {
   font-size: 14px;
 }
-.order-controls {
-  gap: 4px;
-  flex-shrink: 0;
+.exercise-tools {
+  display: grid;
+  gap: 12px;
 }
 summary,
 button.list-item {
@@ -843,14 +841,50 @@ section .tabs {
   background: var(--lime);
 }
 .up-next {
-  margin: 18px 0 7px;
+  margin: 10px 0 8px;
   color: var(--muted);
   font-size: 11px;
   letter-spacing: 1.2px;
   text-transform: uppercase;
 }
+.workout-list {
+  position: relative;
+  overflow-anchor: none;
+  padding-bottom: 8px;
+}
+.workout-row {
+  display: flow-root;
+  padding-top: 8px;
+}
+.workout-row.dragging {
+  position: relative;
+  z-index: 1;
+}
+.workout-row.dragging .exercise {
+  border-color: var(--lime);
+  box-shadow: 0 6px 16px #0006;
+}
+.workout-row.dragging .exercise-body,
+.workout-list:has(.dragging) .up-next {
+  display: none;
+}
+.exercise-heading {
+  display: flex;
+  align-items: center;
+}
+.exercise-heading .reorder-grip {
+  flex: 0 0 44px;
+  padding: 0;
+  margin-left: -8px;
+  scroll-margin-bottom: var(--bottom-space);
+}
+.exercise-heading .card-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .exercise {
-  margin: 8px 0;
+  margin: 0;
   padding: 0 12px;
 }
 .current {
