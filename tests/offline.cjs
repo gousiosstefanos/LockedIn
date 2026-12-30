@@ -78,6 +78,9 @@ const server = http.createServer((req, res) => {
     await p.waitForSelector('.first-routine');
     assert.equal(await p.locator('#first-run').count(), 0);
 
+    await p.locator('.week-target').tap();
+    await p.fill('[name=frequency]', '1');
+    await click('Save targets');
     await click('+ Create routine');
     await p.fill('#editor [name=name]', 'Offline routine');
     await p.locator('.routine-chooser .list-item').filter({ hasText: 'Pull-ups' }).tap();
@@ -99,6 +102,7 @@ const server = http.createServer((req, res) => {
     await click('Finish workout');
     await p.click('#notice button[value=accept]');
     await p.waitForSelector('.summary');
+    assert.match(await p.innerText('.streak-reward'), /Weekly goal reached/);
     await click('Save as routine');
     await p.fill('#editor [name=name]', 'Short workout');
     await click('Save routine');

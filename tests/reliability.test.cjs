@@ -9,7 +9,7 @@ const src = ['training', 'validation', 'storage', 'insights']
   .join('\n');
 const model = vm.runInNewContext(
   src +
-    '\n({initial,upgradeLog,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts})',
+    '\n({initial,upgradeLog,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts,goalStreak,setWeeklyTarget})',
   {
     structuredClone,
     localStorage: { getItem: () => null },
@@ -181,4 +181,36 @@ test('secondary muscles each get half credit even for legacy percentages', () =>
   } finally {
     model.db.exercises = previous;
   }
+});
+
+test('goal streak counts qualifying weeks once, carries through Sunday and resets on Monday', () => {
+  const d = model.initial();
+  d.weekTarget = 2;
+  d.workouts = ['2026-01-04', '2025-12-28', '2025-12-22', '2025-12-29', '2026-01-04',
+    '2026-01-05', '2026-01-19', '2026-01-20'].map((date) => ({ date }));
+  const at = (date) => model.goalStreak(d, date, date);
+  assert.equal(at('2025-12-22').current, 0);
+  assert.equal(at('2025-12-28').current, 1);
+  assert.equal(at('2026-01-04').current, 2);
+  assert.equal(at('2026-01-11').current, 2);
+  assert.equal(at('2026-01-12').current, 0);
+  assert.equal(model.goalStreak(d, '2026-01-11', '2026-01-12').current, 0);
+  assert.equal(at('2026-01-20').current, 1);
+  assert.equal(at('2026-01-20').best, 2);
+  d.workouts.push({ date: '2026-01-10' });
+  assert.equal(at('2026-01-20').current, 1);
+  assert.equal(at('2026-01-20').best, 3);
+});
+test('target changes preserve prior weeks across edits and backups', () => {
+  const d = log();
+  d.weekTarget = 1;
+  model.setWeeklyTarget(d, 3, '2024-03-04');
+  model.setWeeklyTarget(d, 2, '2024-03-06');
+  model.setWeeklyTarget(d, 4, '2024-03-11');
+  assert.equal(d.weekTargetHistory.length, 2);
+  assert.ok(model.validBackup(JSON.parse(JSON.stringify(d))));
+  d.workouts.push({ date: '2024-03-05' }, { date: '2024-03-06' });
+  assert.equal(model.goalStreak(d, '2024-03-12', '2024-03-12').current, 2);
+  d.weekTargetHistory[0].target = 0;
+  assert.equal(model.validBackup(d), false);
 });

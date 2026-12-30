@@ -7,6 +7,43 @@ function shiftDate(date, delta) {
   return d.toISOString().slice(0, 10);
 }
 const weekStart = (d) => shiftDate(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
+// A target change applies from Monday. Keep the previous value for older weeks,
+// including workouts logged later with an earlier date.
+function setWeeklyTarget(log, target, today = day()) {
+  const previous = log.weekTarget || 3;
+  if (previous !== target) {
+    const before = weekStart(today);
+    const history = (log.weekTargetHistory || []).filter((entry) => entry.before <= before);
+    if (history.at(-1)?.before !== before) history.push({ before, target: previous });
+    log.weekTargetHistory = history;
+  }
+  log.weekTarget = target;
+}
+
+function goalStreak(log, end, today = day()) {
+  const counts = new Map();
+  for (const w of log.workouts) {
+    if (w.date > end || w.date > today) continue;
+    const week = weekStart(w.date);
+    counts.set(week, (counts.get(week) || 0) + 1);
+  }
+  const history = log.weekTargetHistory || [];
+  let change = 0, current = 0, best = 0, last;
+  for (const week of [...counts.keys()].sort()) {
+    while (change < history.length && week >= history[change].before) change++;
+    const target = history[change]?.target ?? (log.weekTarget || 3);
+    if (counts.get(week) < target) continue;
+    current = last && shiftDate(last, 7) === week ? current + 1 : 1;
+    best = Math.max(best, current);
+    last = week;
+  }
+  const monday = weekStart(end);
+  // A past Sunday closes the week. Today still has time left, even on Sunday.
+  const closed = end < today && shiftDate(monday, 6) === end;
+  if (last !== monday && (closed || last !== shiftDate(monday, -7))) current = 0;
+  return { current, best, workouts: counts.get(monday) || 0 };
+}
+
 function averageDuration(ws) {
   const timed = ws.filter((w) => w.duration > 0);
   return timed.length ? Math.round(sumBy(timed, (w) => w.duration) / timed.length / 60) : 0;
@@ -76,6 +113,7 @@ function editTargets() {
         <input id="target-frequency" name="frequency" type="number" inputmode="numeric" min="1" max="99" required value="${db.weekTarget || 3}">
         <button type="button" aria-label="Increase weekly goal">+</button>
       </div>
+      <small class="form-hint">Changes apply to this week and future weeks. Past streaks stay the same.</small>
       <details class="optional-fields">
         <summary>Set targets per muscle <small></small></summary>
         <div class="help-heading target-hint"><small>Enter weekly sets. You can change or clear any target later.</small>${helpButton('secondary')}</div>
@@ -112,7 +150,7 @@ function editTargets() {
   form.onsubmit = (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    db.weekTarget = +fd.get('frequency');
+    setWeeklyTarget(db, +fd.get('frequency'));
     db.muscleTargets = Object.fromEntries(
       fd
         .getAll('sets')

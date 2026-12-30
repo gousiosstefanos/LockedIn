@@ -631,6 +631,7 @@ async function finish() {
   save();
   archiveCopy(db, 'Workout saved');
   openSummary(w.id);
+  if (celebrate) celebrateWeeklyGoal();
   if (firstWorkout && restPush.canOffer()) {
     app.querySelector('.summary').insertAdjacentHTML(
       'afterend',

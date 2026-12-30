@@ -34,6 +34,55 @@ nav button {
 .week-card .between:last-child {
   gap: 3px;
 }
+.week-streak {
+  border-top: 1px solid #ffffff1a;
+  padding-top: 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.week-streak span,
+.streak-reward {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.streak-flame {
+  flex: none;
+  transform-origin: 50% 90%;
+}
+.streak-reward {
+  justify-content: center;
+  gap: 12px;
+  padding: 10px;
+  margin: 12px 0;
+  background: #c6fa5410;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--lime);
+}
+.streak-reward small {
+  display: block;
+  margin-top: 2px;
+}
+.streak-reward .streak-flame {
+  width: 28px;
+  height: 32px;
+}
+.streak-reward.milestone {
+  color: #ffc873;
+  background: #ffc87310;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .streak-reward .streak-flame {
+    animation: streak-light 650ms ease-out;
+  }
+  @keyframes streak-light {
+    0% { opacity: 0; transform: scale(.55); }
+    55% { transform: scale(1.12) rotate(-6deg); }
+    80% { transform: rotate(3deg); }
+  }
+}
 .week-strip {
   margin: 12px 0;
 }
@@ -258,6 +307,11 @@ body:has(#first-run) > :is(header, #app, #nav, #cloud-panel) {
   .first-routine p {
     font-size: 13px;
     margin-bottom: 10px;
+  }
+}
+@media (max-height: 610px) {
+  .week-card:has(.week-streak) ~ .first-routine svg {
+    display: none;
   }
 }
 .routine {

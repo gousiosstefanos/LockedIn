@@ -96,17 +96,6 @@ function summaryRange(today) {
     label: year,
   };
 }
-function streakAt(all, end) {
-  const weeks = new Set(all.filter((w) => w.date <= end).map((w) => weekStart(w.date)));
-  let monday = weekStart(end);
-  if (!weeks.has(monday)) monday = shiftDate(monday, -7);
-  let streak = 0;
-  while (weeks.has(monday)) {
-    streak++;
-    monday = shiftDate(monday, -7);
-  }
-  return streak;
-}
 function durationText(minutes) {
   const hours = Math.floor(minutes / 60),
     rest = minutes % 60;
@@ -169,12 +158,13 @@ function overviewReport(all, log) {
   const range = summaryRange(day());
   const entries = all.filter((w) => w.date >= range.start && w.date <= range.end);
   const total = volumeTotals(entries);
+  const streak = goalStreak(db, range.end);
   const minutes = Math.round(sumBy(entries, (w) => w.duration) / 60);
   const stats = [
     ['Workouts', fmt(entries.length)],
     ['Training volume', volumeLabel(total)],
     ['New records', fmt(sumBy(entries, (w) => log.get(w.id).length))],
-    ['Weekly training streak', streakAt(all, range.end) + ' wk'],
+    ['Weekly goal streak', streak.current + ' wk', 'Best · ' + streak.best + ' wk'],
     ['Training time', durationText(minutes)],
     ['Working sets', fmt(sumBy(entries, count))],
   ];
@@ -189,7 +179,7 @@ function overviewReport(all, log) {
  <button id="report-date" aria-haspopup="dialog" onclick="pickReportDate()">${range.label}</button>
  <button aria-label="Next ${summaryPeriod}" onclick="moveReport(1)" ${current ? 'disabled' : ''}>›</button>
  </div>
- <div class="tiles">${joinHTML(stats, ([name, value]) => tile(name, value))}</div>
+ <div class="tiles">${joinHTML(stats, ([name, value, detail]) => tile(name, value, detail))}</div>
  ${total.incomplete ? volumeNotice : ''}
  </section>`;
 }

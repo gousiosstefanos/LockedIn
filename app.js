@@ -133,8 +133,8 @@ function explain(topic, percent) {
 function helpLabel(id, label, topic, optional = false) {
   return `<div class="help-heading"><label for="${id}">${label}</label>${helpButton(topic)}${optional ? '<small>Optional</small>' : ''}</div>`;
 }
-function tile(n, v) {
-  return `<section><small>${esc(n)}</small><div class="metric">${esc(v)}</div></section>`;
+function tile(n, v, detail) {
+  return `<section><small>${esc(n)}</small><div class="metric">${esc(v)}</div>${detail ? `<small class="streak-best">${esc(detail)}</small>` : ''}</section>`;
 }
 function cutoff(days) {
   const d = new Date();

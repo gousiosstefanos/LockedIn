@@ -158,6 +158,12 @@ function validBackup(d) {
           )
       ) &&
       optional(d.weekTarget, (x) => integer(x, 1, 99)) &&
+      optional(d.weekTargetHistory, (entries) =>
+        Array.isArray(entries) && entries.every((entry, i) =>
+          validDate(entry.before) && new Date(entry.before).getUTCDay() === 1 &&
+          integer(entry.target, 1, 99) && (!i || entry.before > entries[i - 1].before)
+        )
+      ) &&
       optional(d.setupComplete, (x) => typeof x === 'boolean') &&
       optional(d.muscleTargets, (m) => Object.values(m).every((x) => integer(x, 1, 999))) &&
       optional(

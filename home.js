@@ -111,13 +111,31 @@ function routineHeading() {
       ${create('primary full')}
     </section>`;
 }
+const streakFlame = `<svg class="streak-flame" width="20" height="22" viewBox="0 0 24 26" aria-hidden="true" fill="currentColor">
+  <path fill-rule="evenodd" d="M12 1C13 7 6 8 7 14c-2-1-2-3-2-4C-1 18 5 25 12 25c7 0 12-7 8-15-1 3-2 4-3 4C19 9 16 4 12 1Zm0 22c-4 0-5-4-2-7 0 1 1 2 1 2s2-2 2-5c5 6 3 10-1 10Z"/>
+</svg>`;
+function celebrateWeeklyGoal() {
+  const today = day();
+  const { current, workouts } = goalStreak(db, today);
+  if (workouts !== (db.weekTarget || 3)) return;
+  const milestone = [4, 8, 12, 26, 52].includes(current);
+  const title = milestone ? `${current}-week milestone!` : 'Weekly goal reached!';
+  const detail = milestone ? 'Weekly goal reached ' + current + ' weeks in a row' : current === 1 ? 'Your streak starts today' : current + ' weeks in a row';
+  app.querySelector('.summary h1').insertAdjacentHTML('afterend',
+    `<div class="streak-reward${milestone ? ' milestone' : ''}" role="status">${streakFlame}
+      <div><strong>${title}</strong><small>${detail}</small></div>
+    </div>`);
+}
 function homeScreen() {
   const all = completedLog(),
     start = weekStart(day()),
     week = all.filter((w) => w.date >= start),
     log = recordLog(all);
   const days = new Set(week.map((w) => w.date));
-  const progress = `${week.length} / ${db.weekTarget || 3} workouts`;
+  const target = db.weekTarget || 3;
+  const progress = `${week.length} / ${target} workout${target === 1 ? '' : 's'}`;
+  const { current } = goalStreak(db, day());
+  const reached = week.length >= target;
   return `<section class="week-card"><div class="between"><strong>This week</strong>
    <button class="plain week-target" aria-label="Edit weekly targets, ${progress}" aria-haspopup="dialog" onclick="editTargets()">${progress}${editIcon}</button>
  </div>
@@ -135,6 +153,10 @@ function homeScreen() {
      '</span>'
    );
  })}</div>
+ ${all.length ? `<div class="between week-streak">
+   <span class="${current ? 'accent' : 'muted'}">${streakFlame}${current ? current + '-week streak' : 'Start a streak'}</span>
+   <small class="${reached ? 'accent' : ''}">${reached ? 'Goal reached ✓' : (target - week.length) + ' to go'}</small>
+ </div>` : ''}
  <div class="between"><small>${setCount(sumBy(week, count), true)}</small><small>${sumBy(week, (w) => log.get(w.id).length)} new records</small><small>${Math.round(sumBy(week, (w) => w.duration) / 60)} min</small></div></section>
  ${routineHeading()}
  ${joinHTML(db.routines, (r, i) => {
