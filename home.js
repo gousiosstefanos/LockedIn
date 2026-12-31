@@ -213,7 +213,7 @@ function homeScreen() {
   const next = db.rotation?.[0];
   const cards = db.routines.map((r, i) => ({ r, i }));
   if (next) cards.sort((a, b) => Number(b.r.id === next) - Number(a.r.id === next));
-  return `<section class="week-card"><div class="between"><strong>This week</strong>
+  return `<section class="week-card week-summary"><div class="between"><strong>This week</strong>
    <button class="plain week-target" aria-label="Edit weekly targets, ${progress}" aria-haspopup="dialog" onclick="editTargets()">${progress}${editIcon}</button>
  </div>
  <div class="calendar week-strip">${joinHTML([...'MTWTFSS'], (name, i) => {

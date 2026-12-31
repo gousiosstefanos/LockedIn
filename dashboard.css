@@ -17,6 +17,10 @@ nav button {
   background: linear-gradient(140deg, #252c1e, #1b1e20);
   border-color: #415031;
 }
+.week-summary strong {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
 .week-target {
   display: flex;
   align-items: center;
@@ -84,14 +88,17 @@ nav button {
   }
 }
 .week-strip {
-  margin: 12px 0;
+  margin: 16px 0;
+  justify-items: center;
+  background: linear-gradient(var(--line), var(--line)) center / 86% 2px no-repeat;
 }
 .week-strip span {
   display: grid;
   place-items: center;
-  min-height: 31px;
-  background: #141617;
-  border-radius: 10px;
+  width: min(100%, 34px);
+  aspect-ratio: 1;
+  background: #2c2d34;
+  border-radius: 50%;
   font-size: 13px;
   color: var(--muted);
 }
@@ -101,8 +108,9 @@ nav button {
   font-weight: 750;
 }
 .week-strip .today {
-  outline: 1px solid var(--lime);
-  outline-offset: 1px;
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--card);
 }
 body:has(#first-run) > :is(header, #app, #nav, #cloud-panel) {
   display: none;
@@ -1057,8 +1065,7 @@ dialog > .preview-heading {
   }
 }
 .rotation-next {
-  background: linear-gradient(110deg, #242b1e, var(--card));
-  border-color: #495831;
+  border-color: var(--line);
 }
 .rotation-actions {
   border-bottom: 1px solid #ffffff14;
