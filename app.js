@@ -103,6 +103,12 @@ const helpTopics = {
   time: ['Total time', 'The combined duration of your working sets for this exercise in each workout. Rest time is excluded.'],
   secondary: ['Secondary muscles', 'These muscles help the primary muscle during an exercise. When estimates are on, each working set counts as one set for the primary muscle and half a set for each secondary muscle.'],
   estimates: ['Secondary muscle estimates', 'Each working set counts as one set for the primary muscle. Turn estimates on to also count half a set for each secondary muscle. Without a target, the bar uses the highest muscle count as its scale.'],
+  rotation: [
+    'Routine rotation',
+    'Your routines repeat in order. For example, finish Upper body and Lower body appears under "Up next". Finish Lower body and Upper body is next again.' +
+      '\n\nOnly workouts with a working set count. Rest days keep your place. Tap Skip to move ahead without logging a workout.' +
+      '\n\nStart with all routines that have exercises. Tap Routine rotation to choose and reorder them. Turning rotation off resets the order and keeps your routines.',
+  ],
   coach: ['LockedIn Coach', 'Show workout targets, next-session suggestions and plateau alerts. Turning Coach off keeps your records, goals and training history.'],
   step: ['Weight step', 'The + and − buttons change the weight by this amount.'],
   percent: ['Bodyweight lifted', 'The share of your bodyweight you lift in one rep. For example, you might use 100% for pull-ups or about 70% for push-ups.'],

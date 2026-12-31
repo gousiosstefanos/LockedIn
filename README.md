@@ -60,7 +60,7 @@ Under **Settings → Exercise library**, choose a weighted, bodyweight or timed 
 
 ### Rotate routines
 
-Add two or more starter routines together and choose **Enable rotation**, or open **Settings → Routines → Routine rotation**. Select at least two routines with exercises, arrange them and tap **Start rotation**.
+Add two or more starter routines together and choose **Enable rotation**, or open **Settings → Training → Routine rotation**. Turn on the switch to rotate through all routines with exercises in list order. You need at least two. Tap the **Routine rotation** title to expand the list. Check at least two routines and drag or tap the handles to reorder them. You can also tap **Up next** on the Workout screen to edit the same list. Both views save changes automatically.
 
 **Up next** highlights the next routine. **Skip** advances without logging a workout. Finishing a routine with a working set moves the rotation to the one after it, even when you train out of order. Days off, unrelated workouts and History edits leave your place unchanged. The order and position sync with your log. Rotation turns off if fewer than two eligible routines remain.
 

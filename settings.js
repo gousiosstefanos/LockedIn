@@ -32,6 +32,7 @@ function saveDefaultRest(seconds) {
 }
 
 const settingsIcons = {
+  rotation: 'M17 2l4 4-4 4M21 6H7a4 4 0 0 0-4 4v1M7 22l-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-1',
   notifications: 'M6 9a6 6 0 0 1 12 0c0 5 2 6 3 8H3c1-2 3-3 3-8Zm4 11a2.5 2.5 0 0 0 4 0M12 3V2',
   routines: 'M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2',
   rest: 'M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM10 2h4M12 2v4M18 8l2-2M12 14l3-4',
@@ -70,9 +71,20 @@ function backupAction(topic, action) {
   </div>`;
 }
 
+function setRotationEnabled(enabled) {
+  if (enabled) db.rotation = rotationCandidates().map((r) => r.id);
+  else delete db.rotation;
+  save();
+  render();
+  document.querySelector('#setting-rotation')?.focus({ preventScroll: true });
+}
+
 function settings() {
   const keepOpen = (id) => (app.querySelector('#' + id)?.open ? 'open' : '');
   const durations = [...new Set([60, 90, 120, 150, 180, defaultRest()])].sort((a, b) => a - b);
+  const candidates = rotationCandidates();
+  const canRotate = candidates.length >= 2;
+  const expanded = !!db.rotation && app.querySelector('#rotation-toggle')?.getAttribute('aria-expanded') === 'true';
   const library = db.exercises.filter((e) => !e.deleted);
   const routines = joinHTML(
     db.routines,
@@ -82,13 +94,6 @@ function settings() {
   app.innerHTML = `<h1>Settings</h1>
     <h2 class="settings-title" id="training-title">Training</h2>
     <section class="settings-group" aria-labelledby="training-title">
-      <details id="settings-routines" ${keepOpen('settings-routines')}>
-        <summary>${settingsIcon('routines')}Routines<small>${db.routines.length}</small></summary>
-        <button class="full" onclick="routineEditor()">+ Routine</button>
-        ${starterButton()}
-        ${db.routines.length >= 2 ? `<button class="list-item" aria-haspopup="dialog" onclick="editRotation()">Routine rotation<small>${db.rotation ? 'On' : 'Off'}</small></button>` : ''}
-        ${routines}
-      </details>
       <details id="settings-library" ${keepOpen('settings-library')}>
         <summary>${navIcon(0)}Exercise library<small>${library.length}</small></summary>
         <button class="full" onclick="exerciseEditor()">+ Exercise</button>
@@ -98,6 +103,28 @@ function settings() {
         )}
           <p hidden class="muted" role="status">No matching exercises.</p></div>
       </details>
+      <details id="settings-routines" ${keepOpen('settings-routines')}>
+        <summary>${settingsIcon('routines')}Routines<small>${db.routines.length}</small></summary>
+        <button class="full" onclick="routineEditor()">+ Routine</button>
+        ${starterButton()}
+        ${routines}
+      </details>
+      <div class="setting-switch">
+        <button class="plain" id="rotation-toggle" aria-expanded="${expanded}" aria-controls="rotation-options">
+          ${settingsIcon('rotation')}Routine rotation
+        </button>
+        <input id="setting-rotation" type="checkbox" role="switch" aria-labelledby="rotation-toggle"
+          ${db.rotation ? 'checked' : ''} ${canRotate ? '' : 'disabled'} onchange="setRotationEnabled(this.checked)">
+      </div>
+      <div id="rotation-options" class="rotation-editor" ${expanded ? '' : 'hidden'}>
+        <div class="rotation-hint muted">
+          ${db.rotation ? rotationHint :
+            'Shows which routine to do next, in the order you choose. ' +
+            (canRotate ? 'Turn on rotation to choose your routines.' : 'Add at least two routines with exercises to start.')}
+          ${helpButton('rotation')}
+        </div>
+        ${db.rotation ? rotationList(candidates) : ''}
+      </div>
       ${settingSwitch('coach', `${coachEnabled() ? 'checked' : ''} onchange="db.coachEnabled=this.checked;save()"`, 'coach')}
     </section>
     <h2 class="settings-title" id="preferences-title">During workouts</h2>
@@ -145,6 +172,13 @@ function settings() {
         <label>Restore from backup<small>Choose a LockedIn JSON file. Restoring replaces your data on this device and may replace the synced copy.</small><input type="file" accept=".json,application/json" onchange="importJSON(this)"></label>
       </details>
     </section>`;
+  const toggle = app.querySelector('#rotation-toggle');
+  const options = app.querySelector('#rotation-options');
+  toggle.onclick = () => {
+    options.hidden = !options.hidden;
+    toggle.setAttribute('aria-expanded', String(!options.hidden));
+  };
+  if (db.rotation) bindRotationList(options.querySelector('.routine-list'));
   restPush.status();
   setupLibraryFilters(app.querySelector('#settings-library'), library, true);
   for (const summary of app.querySelectorAll('.settings-group summary')) {

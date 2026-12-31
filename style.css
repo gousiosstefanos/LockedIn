@@ -533,6 +533,36 @@ details + details {
 .settings-group > .setting-switch {
   padding-block: 6px;
 }
+#rotation-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  padding: 0;
+  font: inherit;
+}
+#rotation-toggle svg {
+  color: var(--muted);
+}
+#rotation-toggle::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin-bottom: 4px;
+}
+#rotation-toggle[aria-expanded='true']::after {
+  transform: rotate(225deg);
+  margin: 4px 0 0;
+}
+#rotation-toggle[aria-expanded='true'] svg {
+  color: var(--lime);
+}
+#rotation-options {
+  padding-bottom: 10px;
+}
 div.setting-switch {
   position: relative;
 }

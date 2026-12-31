@@ -1080,17 +1080,19 @@ dialog > .preview-heading {
 }
 .rotation-actions button {
   display: flex;
+  font-weight: 600;
   gap: 7px;
   align-items: center;
   font-size: 14px;
   padding: 0 4px;
-  min-height: 42px;
+  min-height: 44px;
 }
 .rotation-actions button:last-child {
   color: var(--muted);
 }
 .rotation-actions svg {
-  width: 14px;
+  width: 17px;
+  height: 17px;
 }
 .rotation-hint,
 .bodyweight-details p {

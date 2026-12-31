@@ -129,8 +129,9 @@ function appendRoutineExercise(list, exercise, plan) {
 }
 
 function setupExerciseDrag(list, onWorkoutMove, onReorder = updateSupersetOptions) {
-  const scroller = onWorkoutMove ? document.scrollingElement : dialog;
-  const footer = onWorkoutMove
+  const inDialog = dialog.contains(list);
+  const scroller = inDialog ? dialog : document.scrollingElement;
+  const footer = !inDialog
     ? document.querySelector('#nav')
     : list.parentElement.querySelector('.dialog-actions');
   const index = (row) => Array.prototype.indexOf.call(list.children, row);
@@ -199,9 +200,9 @@ function setupExerciseDrag(list, onWorkoutMove, onReorder = updateSupersetOption
     grip.setPointerCapture(event.pointerId);
   };
   function position() {
-    if (!list.isConnected || (!onWorkoutMove && !dialog.open)) return;
+    if (!list.isConnected || (inDialog && !dialog.open)) return;
     const { row, offset, y } = drag;
-    const top = onWorkoutMove ? 60 : dialog.getBoundingClientRect().top + 44;
+    const top = !inDialog ? 60 : dialog.getBoundingClientRect().top + 44;
     const timer = onWorkoutMove && document.querySelector('#timer:not([hidden])');
     const bottom = (timer || footer).getBoundingClientRect().top - 44;
     const speed = y < top ? y - top : y > bottom ? y - bottom : 0;
@@ -690,7 +691,7 @@ function previewStarter(plan, drafts, browse, focusIndex = -1) {
 
 function offerStarterRotation(routines) {
   openEditor('Suggest your next workout?', `
-    <p class="starter-info">You added ${routines.length} routines. After each workout, LockedIn can highlight the next one in this order.</p>
+    <p class="starter-info">Turn on routine rotation to see which of your ${routines.length} new routines to do next. Finish one and LockedIn suggests the next one in this order.</p>
     <div class="starter-schedule rotation-preview">
       <ol>${joinHTML(routines, (r, i) => `
         <li><span aria-hidden="true">${i ? '↓' : '●'}</span><b>${esc(r.name)}</b>${i ? '' : '<small>First</small>'}</li>`)}</ol>

@@ -352,7 +352,14 @@ async function run(browser) {
     ['settings-account', 'settings-notifications', 'settings-backups']
   );
   assert.equal(await page.locator('.settings-group details[open]').count(), 0);
-  assert.equal(await page.getByRole('switch').count(), 3);
+  assert.equal(await page.getByRole('switch').count(), 4);
+  assert.ok(await page.getByRole('switch', { name: 'Routine rotation' }).isDisabled());
+  assert.deepEqual(
+    await page.locator('[aria-labelledby="training-title"] > :is(details, .setting-switch)').evaluateAll((rows) =>
+      rows.map((row) => row.id || row.querySelector('input').id)
+    ),
+    ['settings-library', 'settings-routines', 'setting-rotation', 'setting-coach']
+  );
   for (const width of [320, 375, 430]) {
     await page.setViewportSize({ width, height: 760 });
     await assertFit();

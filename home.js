@@ -151,53 +151,59 @@ function skipRoutine() {
   render();
 }
 
+const rotationHint = 'Keep at least two routines checked. Drag or tap the handles to reorder. Changes save automatically.';
+
+function rotationList(candidates) {
+  const order = db.rotation || candidates.map((r) => r.id);
+  const routines = order.map((id) => candidates.find((r) => r.id === id)).filter(Boolean);
+  routines.push(...candidates.filter((r) => !order.includes(r.id)));
+  return `<div class="routine-list">${joinHTML(routines, (r) => `
+        <div class="routine-order">
+          ${reorderGrip(r.name)}
+          <label class="check"><span>${esc(r.name)}</span>
+            <input type="checkbox" value="${esc(r.id)}" ${order.includes(r.id) ? 'checked' : ''}>
+          </label>
+        </div>`)}</div>`;
+}
+
+function bindRotationList(list) {
+  const selected = () => [...list.querySelectorAll('input:checked')].map((input) => input.value);
+  function refresh() {
+    const ids = selected();
+    for (const input of list.querySelectorAll('input')) {
+      const index = ids.indexOf(input.value);
+      input.closest('label').dataset.position = index < 0 ? '\u2013' : index + 1;
+      input.disabled = input.checked && ids.length === 2;
+    }
+    return ids;
+  }
+  function changed() {
+    db.rotation = refresh();
+    save();
+  }
+  setupExerciseDrag(list, null, changed);
+  list.onchange = changed;
+  refresh();
+}
+
 function editRotation() {
   const candidates = rotationCandidates();
   if (candidates.length < 2)
     return showNotice('Routine rotation', 'Create at least two routines with exercises to start a rotation.');
-  const order = db.rotation || candidates.map((r) => r.id);
-  const routines = order.map((id) => candidates.find((r) => r.id === id)).filter(Boolean);
-  routines.push(...candidates.filter((r) => !order.includes(r.id)));
   openEditor('Routine rotation', `
-    <p class="muted rotation-hint">Choose at least two routines. Drag or tap the handles to set the order. The first checked routine is up next.</p>
+    <p class="muted rotation-hint">${rotationHint}</p>
     <div class="rotation-editor">
-      <div class="routine-list">${joinHTML(routines, (r) => `
-        <div class="routine-order">
-          ${reorderGrip(r.name)}
-          <label class="check"><span>${esc(r.name)}</span>
-            <input type="checkbox" value="${r.id}" ${order.includes(r.id) ? 'checked' : ''}>
-          </label>
-        </div>`)}</div>
-      <small class="form-hint">Finish a routine with a working set to advance to the one after it. Rest days never change your place.</small>
+      ${rotationList(candidates)}
+      <small class="form-hint">“Up next” starts with the routine marked 1. Finish a routine with at least one working set to advance to the next. After the last one, the order repeats.</small>
       <div class="dialog-actions">
-        <button class="primary full">${db.rotation ? 'Save rotation' : 'Start rotation'}</button>
-        ${db.rotation ? '<button class="plain full">Turn off rotation</button>' : ''}
+        <button class="primary full" onclick="dialog.close()">Done</button>
       </div>
     </div>`);
-  const list = dialog.querySelector('.routine-list');
-  const apply = dialog.querySelector('.primary');
-  const selected = () => [...list.querySelectorAll('input:checked')].map((input) => input.value);
-  function refresh() {
-    const ids = selected();
-    apply.disabled = ids.length < 2;
-    for (const input of list.querySelectorAll('input')) {
-      const index = ids.indexOf(input.value);
-      input.closest('label').dataset.position = index < 0 ? '–' : index + 1;
-    }
-  }
-  setupExerciseDrag(list, null, refresh);
-  list.onchange = refresh;
-  refresh();
-  function commit(ids) {
-    if (ids) db.rotation = ids;
-    else delete db.rotation;
-    dialog.close();
-    save();
-    render();
-  }
-  apply.onclick = () => commit(selected());
-  const off = dialog.querySelector('.dialog-actions .plain');
-  if (off) off.onclick = () => commit(null);
+  bindRotationList(dialog.querySelector('.routine-list'));
+  const original = db.rotation;
+  dialog.addEventListener('close', () => {
+    if (db.rotation !== original && tab === 'Workout') render();
+  }, { once: true });
 }
 
 function homeScreen() {
@@ -240,7 +246,7 @@ function homeScreen() {
    const { summary, last } = routineOverview(r, all);
    return `<section class="routine${r.id === next ? ' rotation-next' : ''}">
      ${r.id === next ? `<div class="between rotation-actions">
-       <button class="plain compact accent" aria-label="Edit routine rotation" aria-haspopup="dialog" onclick="editRotation()">Up next ${editIcon}</button>
+       <button class="plain compact accent" aria-label="Up next: edit routine rotation" aria-haspopup="dialog" onclick="editRotation()">${settingsIcon('rotation')}Up next</button>
        <button class="plain compact" aria-label="Skip ${esc(r.name)}" onclick="skipRoutine()">Skip ›</button>
      </div>` : ''}
      <div class="between">

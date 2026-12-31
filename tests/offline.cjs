@@ -130,8 +130,7 @@ const server = http.createServer((req, res) => {
     await click('Add 2 routines');
     await click('Close');
     assert.ok(await ev(() => !db.rotation));
-    await p.getByRole('button', { name: /Routine rotation/ }).tap();
-    await click('Start rotation');
+    await p.getByRole('switch', { name: 'Routine rotation' }).check();
     await click('Workout');
     await click('Skip Offline routine');
     await p.reload();
