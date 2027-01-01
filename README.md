@@ -103,7 +103,7 @@ Turn reminders off or sign out to stop them on that device. Reopen the app onlin
 
 Open **Details → Deload workout** during a session, or edit a saved workout in **History**. To tag new sessions automatically through Sunday, tap the workout count on **Workout** and enable **Deload week**. Existing workouts keep their tags. You can override the default for any session.
 
-In **Statistics → Exercise**, blue bands mark deloads. Tap a point to inspect it or select **Hide deloads on chart** to compare regular sessions. Deloads still count toward volume, weekly goals and records. Coach skips them for targets and plateau detection, and your next workout uses the last regular session for previous sets.
+In **Statistics → Exercise**, blue bands mark deloads. Tap a point to inspect it or select **Hide deloads on chart** to compare regular sessions. Deloads still count toward volume, weekly goals and records. LockedIn Coach skips them for targets and plateau detection, and your next workout uses the last regular session for previous sets.
 
 ### LockedIn Coach
 

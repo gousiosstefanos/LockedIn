@@ -114,7 +114,7 @@ const helpTopics = {
     'A deload week is a planned break from hard training. You still work out, but use lighter weights, do fewer sets or stop further from failure to give yourself time to recover.' +
       '\n\nTurn this on to mark new workouts as deloads through Sunday. It switches off on Monday. You choose the weights and sets.' +
       '\n\nTo change one workout, tap Details beside its name during the session, then toggle Deload workout. For a saved workout, use Edit in History.' +
-      '\n\nDeloads appear in blue on exercise charts and count toward weekly goals and volume. Coach skips them when setting targets and checking for plateaus.',
+      '\n\nDeloads appear in blue on exercise charts and count toward weekly goals and volume. LockedIn Coach skips them when setting targets and checking for plateaus.',
   ],
   coach: ['LockedIn Coach', 'Show workout targets, next-session suggestions and plateau alerts. Turning Coach off keeps your records, goals and training history.'],
   step: ['Weight step', 'The + and − buttons change the weight by this amount.'],

@@ -133,7 +133,7 @@ function editSessionDetails() {
       <label>Workout name<input name="title" value="${esc(w.name)}" required></label>
       <label class="date-picker">Workout date<input name="date" type="date" max="${day()}" value="${w.date}" required></label>
       <label class="check"><input type="checkbox" name="deload" ${w.deload ? 'checked' : ''}>Deload workout</label>
-      <small>Counts toward weekly goals and volume. Coach skips this session for progression.</small>
+      <small>Counts toward weekly goals and volume. LockedIn Coach skips this session for progression.</small>
       <button class="primary full">Save details</button>
     </form>`
   );

@@ -101,7 +101,7 @@ function workout() {
     </div>
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
     <progress id="workout-progress" aria-label="Working sets completed" value="0"></progress>
-    ${editing || w.past ? historyFields(w) : w.deload ? '<small class="deload">Deload workout · Coach targets paused</small>' : ''}
+    ${editing || w.past ? historyFields(w) : w.deload ? '<small class="deload">Deload workout · LockedIn Coach targets paused</small>' : ''}
     <div class="workout-list">${joinHTML(
       w.items,
       (item, i) => `<div class="workout-row">${item === next ? '<h2 class="up-next">Up next</h2>' : ''}${exerciseCard(item, i)}</div>`
