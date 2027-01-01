@@ -39,7 +39,6 @@ function routinePreview(i) {
       })}
     </ol>
     <div class="routine-actions">
-      <button aria-label="Edit routine" onclick="routineEditor(${i})">${editIcon}Edit</button>
       <button class="primary" onclick="dialog.close();start('${r.id}')">Start workout</button>
     </div>`
   );

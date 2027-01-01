@@ -922,7 +922,7 @@ async function run(browser) {
   await page.getByText('Workout complete').waitFor();
   const offer = page.getByRole('switch', { name: 'Workout reminders' });
   assert.ok(await offer.isVisible());
-  assert.match(await page.innerText('.reminder-offer'), /14, 30 and 60 days/);
+  assert.match(await page.innerText('.reminder-offer'), /Get occasional reminders to get back on track if you haven't logged a workout in a while/);
   assert.ok(!(await offer.isChecked()));
   assert.equal(workoutSettings.length, 0);
   assert.ok(await workoutClock.isHidden());
@@ -1360,8 +1360,8 @@ async function run(browser) {
   const workoutPush = page.getByRole('switch', { name: 'Workout reminders', exact: true });
   assert.equal(await workoutPush.isChecked(), false);
   for (const [name, content] of [
-    ['Background notifications', /lock your screen/],
-    ['Workout reminders', /14, 30 and 60 days/],
+    ['Background notifications', /your screen is locked/],
+    ['Workout reminders', /Get occasional reminders to get back on track if you haven't logged a workout in a while/],
   ]) {
     await click('About ' + name);
     assert.match(await page.innerText('#notice-message'), content);

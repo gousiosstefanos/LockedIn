@@ -45,6 +45,16 @@ nav button {
   font-size: 14px;
   font-weight: 650;
 }
+.week-totals svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.week-totals small,
 .week-streak span,
 .streak-reward {
   display: flex;
@@ -368,7 +378,7 @@ body:has(#first-run) > :is(header, #app, #nav, #cloud-panel) {
   font-size: 15px;
   padding: 7px;
 }
-.routine-actions button:first-child {
+.routine-actions button:first-child:not(:only-child) {
   font-size: 14px;
 }
 .empty-workout {
@@ -456,6 +466,7 @@ dialog > .preview-heading {
   max-width: 105px;
 }
 .preview-list + .routine-actions {
+  grid-template-columns: 1fr;
   border-top: 1px solid var(--line);
   padding: 13px 0 15px;
 }

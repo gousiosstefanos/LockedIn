@@ -151,8 +151,6 @@ function skipRoutine() {
   render();
 }
 
-const rotationHint = 'Keep at least two routines checked. Drag or tap the handles to reorder. Changes save automatically.';
-
 function rotationList(candidates) {
   const order = db.rotation || candidates.map((r) => r.id);
   const routines = order.map((id) => candidates.find((r) => r.id === id)).filter(Boolean);
@@ -163,26 +161,34 @@ function rotationList(candidates) {
           <label class="check"><span>${esc(r.name)}</span>
             <input type="checkbox" value="${esc(r.id)}" ${order.includes(r.id) ? 'checked' : ''}>
           </label>
-        </div>`)}</div>`;
+        </div>`)}</div><small class="rotation-warning" role="alert"></small>`;
 }
 
 function bindRotationList(list) {
+  const warning = list.nextElementSibling;
   const selected = () => [...list.querySelectorAll('input:checked')].map((input) => input.value);
   function refresh() {
     const ids = selected();
     for (const input of list.querySelectorAll('input')) {
       const index = ids.indexOf(input.value);
       input.closest('label').dataset.position = index < 0 ? '\u2013' : index + 1;
-      input.disabled = input.checked && ids.length === 2;
     }
     return ids;
   }
   function changed() {
+    warning.textContent = '';
     db.rotation = refresh();
     save();
   }
   setupExerciseDrag(list, null, changed);
-  list.onchange = changed;
+  list.onchange = (event) => {
+    if (selected().length < 2) {
+      event.target.checked = true;
+      warning.textContent = 'Keep at least two routines checked.';
+      return;
+    }
+    changed();
+  };
   refresh();
 }
 
@@ -191,7 +197,6 @@ function editRotation() {
   if (candidates.length < 2)
     return showNotice('Routine rotation', 'Create at least two routines with exercises to start a rotation.');
   openEditor('Routine rotation', `
-    <p class="muted rotation-hint">${rotationHint}</p>
     <div class="rotation-editor">
       ${rotationList(candidates)}
       <small class="form-hint">“Up next” starts with the routine marked 1. Finish a routine with at least one working set to advance to the next. After the last one, the order repeats.</small>
@@ -216,6 +221,7 @@ function homeScreen() {
   const { current, workouts } = goalStreak(db, day());
   const progress = `${workouts} / ${target} workout${target === 1 ? '' : 's'}`;
   const reached = workouts >= target;
+  const records = sumBy(week, (w) => log.get(w.id).length);
   const next = db.rotation?.[0];
   const cards = db.routines.map((r, i) => ({ r, i }));
   if (next) cards.sort((a, b) => Number(b.r.id === next) - Number(a.r.id === next));
@@ -240,7 +246,10 @@ function homeScreen() {
    <span class="${current ? 'accent' : 'muted'}">${streakFlame}${current ? current + '-week streak' : 'Start a streak'}</span>
    <small class="${reached ? 'accent' : ''}">${reached ? 'Goal reached ✓' : (target - workouts) + ' to go'}</small>
  </div>` : ''}
- <div class="between"><small>${setCount(sumBy(week, count), true)}</small><small>${sumBy(week, (w) => log.get(w.id).length)} new records</small><small>${Math.round(sumBy(week, (w) => w.duration) / 60)} min</small></div></section>
+ <div class="between week-totals">
+   <small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v6m-4 1h8"/></svg>${records} new record${records === 1 ? '' : 's'}</small>
+   <small><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8v-4"/></svg>${Math.round(sumBy(week, (w) => w.duration) / 60)} min</small>
+ </div></section>
  ${routineHeading()}
  ${joinHTML(cards, ({ r, i }) => {
    const { summary, last } = routineOverview(r, all);

@@ -113,17 +113,13 @@ function settings() {
         <button class="plain" id="rotation-toggle" aria-expanded="${expanded}" aria-controls="rotation-options">
           ${settingsIcon('rotation')}Routine rotation
         </button>
+        ${helpButton('rotation')}
         <input id="setting-rotation" type="checkbox" role="switch" aria-labelledby="rotation-toggle"
           ${db.rotation ? 'checked' : ''} ${canRotate ? '' : 'disabled'} onchange="setRotationEnabled(this.checked)">
       </div>
       <div id="rotation-options" class="rotation-editor" ${expanded ? '' : 'hidden'}>
-        <div class="rotation-hint muted">
-          ${db.rotation ? rotationHint :
-            'Shows which routine to do next, in the order you choose. ' +
-            (canRotate ? 'Turn on rotation to choose your routines.' : 'Add at least two routines with exercises to start.')}
-          ${helpButton('rotation')}
-        </div>
-        ${db.rotation ? rotationList(candidates) : ''}
+        ${db.rotation ? rotationList(candidates) :
+          `<div class="rotation-hint muted">${canRotate ? 'Turn on rotation to choose your routines.' : 'Add at least two routines with exercises to start.'}</div>`}
       </div>
       ${settingSwitch('coach', `${coachEnabled() ? 'checked' : ''} onchange="db.coachEnabled=this.checked;save()"`, 'coach')}
     </section>
@@ -175,6 +171,7 @@ function settings() {
   const toggle = app.querySelector('#rotation-toggle');
   const options = app.querySelector('#rotation-options');
   toggle.onclick = () => {
+    options.querySelector('.rotation-warning')?.replaceChildren();
     options.hidden = !options.hidden;
     toggle.setAttribute('aria-expanded', String(!options.hidden));
   };
@@ -303,7 +300,7 @@ function routineEditor(i = -1, draft = null, note = '', applyDraft = null) {
     <div class="routine-list"></div>
     <button class="full routine-add" type="button">+ Add exercises</button>
     <div class="dialog-actions"><button class="primary full">${applyDraft ? 'Apply changes' : 'Save routine'}</button>
-      ${i >= 0 ? `<button type="button" class="danger plain full" onclick="deleteRoutine(${i})">Delete routine</button>` : ''}
+      ${i >= 0 ? `<button type="button" class="danger delete-routine full" onclick="deleteRoutine(${i})">Delete routine</button>` : ''}
     </div></form>`
   );
   dialog.querySelector('.routine-review').onsubmit = (event) => saveRoutine(event, i, applyDraft);

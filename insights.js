@@ -115,11 +115,10 @@ function editTargets() {
         <input id="target-frequency" name="frequency" type="number" inputmode="numeric" min="1" max="99" required value="${db.weekTarget || 3}">
         <button type="button" aria-label="Increase weekly goal">+</button>
       </div>
-      <small class="form-hint">Each workout needs at least one completed working set to count. Target changes apply from this week onward.</small>
       <div class="help-heading"><label class="check"><input type="checkbox" name="deloadWeek" ${db.deloadWeek === weekStart(day()) ? 'checked' : ''}>Deload week</label>${helpButton('deload')}</div>
       <details class="optional-fields">
         <summary>Set targets per muscle <small></small></summary>
-        <div class="help-heading target-hint"><small>Enter weekly sets. You can change or clear any target later.</small>${helpButton('secondary')}</div>
+        <div class="help-heading target-hint"><small>Enter weekly sets. You can change or clear any target later.</small></div>
         <div class="measurements">${joinHTML(muscles, (m) =>
           `<label>${esc(m)}<input type="number" inputmode="numeric" min="1" max="999" name="sets" value="${esc(db.muscleTargets?.[m] ?? '')}"></label>`
         )}</div>

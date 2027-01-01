@@ -132,8 +132,8 @@ const helpTopics = {
   restAlert: ['Sound and vibration', 'When rest ends while LockedIn is open, your device plays a sound and vibrates if supported.'],
   awake: ['Keep screen awake', 'Keeps your screen on while a workout is in progress and LockedIn is visible. This may use more battery.'],
   completion: ['Completion sounds', 'Plays a chime when you finish an exercise or a workout. Rest timer alerts are controlled separately.'],
-  background: ['Background notifications', 'Get a notification when rest ends after you switch apps or lock your screen. Return to LockedIn before rest ends and the in-app alert takes over if enabled.'],
-  reminders: ['Workout reminders', 'Get a reminder around 18:00 after 14, 30 and 60 days without a logged workout. Logging another workout restarts the schedule.'],
+  background: ['Background notifications', 'Get a notification when your rest timer ends while using another app or when your screen is locked.\n\nIf LockedIn is open, your Sound and vibration settings apply instead.'],
+  reminders: ['Workout reminders', "Get occasional reminders to get back on track if you haven't logged a workout in a while."],
   automatic: ['Automatic backups', 'LockedIn keeps up to six recent backups in this browser on this device. Clearing site data can erase them. Download a copy to keep it elsewhere.'],
   backup: ['Download backup', 'Save a JSON file with your workouts, exercises, routines, goals and measurements. Choose Restore from backup to load it into LockedIn later.'],
   spreadsheet: ['Export workouts to Excel', 'Download a CSV file with one row per logged set, including the exercise, weight, reps or time, and notes. Open it in Excel to review your workouts.'],
@@ -147,7 +147,7 @@ function helpButton(topic, percent = 0) {
 function explain(topic, percent) {
   const [title, definition] = helpTopics[topic];
   let text = definition;
-  if (topic === 'step' && coachEnabled()) text += ' Coach also uses it when suggesting a weight increase.';
+  if (topic === 'step' && coachEnabled()) text += ' LockedIn Coach also uses it when suggesting a weight increase.';
   if (percent && ['strength', 'volume', 'relative'].includes(topic)) {
     text += `\n\nFor this exercise, the load includes ${percent}% of your latest bodyweight on or before the workout, plus any extra weight.`;
     if (topic === 'strength') text += ' The chart shows only the extra weight.';
