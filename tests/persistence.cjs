@@ -18,6 +18,7 @@ module.exports = async function checkPersistence(browser, site, serve) {
       writes++;
       row = request.postDataJSON();
     }
+    if (!row) return route.fulfill({ json: [] });
     const select = new URL(request.url()).searchParams.get('select');
     const response = select === 'updated_at' ? { updated_at: row.updated_at } : row;
     transfers.push({
@@ -113,6 +114,83 @@ module.exports = async function checkPersistence(browser, site, serve) {
     assert.equal(row.data.coachEnabled, false);
     assert.equal(writes, 1);
     assert.equal(transfers.find((t) => t.method === 'PATCH').select, 'updated_at');
+
+    // A broken sync record cannot invalidate the log or justify an upload.
+    // With equal copies, rebuild the baseline from a full read, even if its old stamp matched.
+    for (const damaged of [
+      '{"owner":"tester",',
+      JSON.stringify({ owner: 'tester', stamp: row.updated_at, base: { version: 1 } }),
+    ]) {
+      await page.evaluate((value) => writeRecords({ [metaKey]: value }), damaged);
+      const before = transfers.length;
+      await page.reload();
+      await synced();
+      assert.equal(transfers[before].select, 'data,updated_at');
+      assert.deepEqual(await ev(async () => JSON.parse((await readRecords(metaKey))[0]).base), row.data);
+      assert.deepEqual(await ev(() => db), row.data);
+      assert.equal(writes, 1);
+    }
+
+    // Dismissing the keyboard leaves an unfinished measurement while another device syncs.
+    await page.getByRole('button', { name: 'Statistics', exact: true }).click();
+    await page.getByRole('button', { name: 'Body', exact: true }).click();
+    const form = page.locator('#measurement-form');
+    await form.locator('[name=date]').fill('2025-01-03');
+    await form.locator('[name=weight]').fill('82,1');
+    await form.locator('summary').click();
+    await form.locator('[name=arm]').fill('34');
+    await form.locator('[name=arm]').blur();
+    row.data.body = [{ date: '2025-01-02', v: 75 }];
+    row.updated_at = new Date(Date.parse(row.updated_at) + 1000).toISOString();
+    await ev(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(() => db.body.some((entry) => entry.v === 75));
+    await synced();
+    assert.deepEqual(await ev(() => db.body), row.data.body);
+    assert.equal(await form.locator('[name=date]').inputValue(), '2025-01-03');
+    assert.equal(await form.locator('[name=weight]').inputValue(), '82,1');
+    assert.ok(await form.locator('[name=arm]').isVisible());
+    assert.equal(await form.locator('[name=arm]').inputValue(), '34');
+    assert.equal(writes, 1);
+
+    // A second account cannot see the log even if the baseline is unreadable.
+    const session = await ev(async () => {
+      const key = syncPrefix + 'session';
+      const current = localStorage.getItem(key);
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(current), user: { id: 'other' } }));
+      await writeRecords({ [metaKey]: '{broken' });
+      return current;
+    });
+    await page.reload();
+    await page.waitForSelector('#cloud-login');
+    assert.ok(await page.locator('#app').isHidden());
+    await page.evaluate((current) => localStorage.setItem(syncPrefix + 'session', current), session);
+
+    // Keep local editing available offline and require a decision when the two copies differ.
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.waitForSelector('.week-target');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('switch', { name: 'LockedIn Coach' }).click();
+    await ev(() => waitForSave());
+    const savedRow = row;
+    row = null;
+    await page.context().setOffline(false);
+    await page.getByText(/Cloud row is missing/).first().waitFor();
+    assert.equal(writes, 1);
+    assert.equal(await ev(() => db.coachEnabled), true);
+    row = savedRow;
+    await page.reload();
+    await page.waitForSelector('#keep-cloud');
+    assert.equal((await download('#save-local')).coachEnabled, true);
+    assert.equal((await download('#save-cloud')).coachEnabled, false);
+    assert.equal(writes, 1);
+    await page.click('#keep-cloud');
+    await page.click('#notice button[value=accept]');
+    await synced();
+    assert.deepEqual(await ev(() => db), row.data);
+    assert.equal(writes, 1);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.click('#settings-account summary');
 
     // A normal-sized routine repeated 1,000 times exceeds the old quota when
     // all three copies are present. Exercise two real download transactions.

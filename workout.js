@@ -71,8 +71,20 @@ function historyFields(w) {
     <label>Workout name<input value="${esc(w.name)}" onchange="rememberAction('workout name');showUndo();db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
     <label class="date-picker">Workout date<input type="date" max="${day()}" value="${w.date}" onchange="updateSessionDate(this)"></label>
     <label class="check"><input type="checkbox" ${w.deload ? 'checked' : ''} onchange="rememberAction('deload');db.active.deload=this.checked;save();render()">Deload workout</label>
-    <label>Duration (minutes) <small>Optional</small><input type="number" min="0" value="${Math.round(w.duration / 60)}" onchange="rememberAction('duration');showUndo();db.active.duration=Math.max(0,+this.value)*60;save()"></label>
+    <label>Duration (minutes) <small>Optional</small><input type="number" min="0" value="${Math.round(w.duration / 60)}" onchange="updateSessionDuration(this)"></label>
   </div>`;
+}
+
+function updateSessionDuration(input) {
+  const seconds = +input.value * 60;
+  if (input.validity.badInput || !Number.isFinite(seconds) || seconds < 0) {
+    input.value = Math.round(db.active.duration / 60);
+    return showNotice('Check duration', 'Enter a valid duration in minutes or leave it blank.');
+  }
+  rememberAction('duration');
+  showUndo();
+  db.active.duration = seconds;
+  save();
 }
 
 function nextExercise(items, i) {
@@ -82,6 +94,20 @@ function nextExercise(items, i) {
   return [...items.slice(i + 1), ...items.slice(0, i)].find(unfinished);
 }
 
+function resumeExercise(w) {
+  const first = w.items.find(unfinished) || w.items[0];
+  if (w.editing || w.past) return first;
+  const running = w.items.find((item) => item.sets.some((s) => s.clock));
+  if (running) return running;
+  const next = w.items.find((item) => item.id === w.supersetNext && item.group && unfinished(item));
+  if (next || !first?.group) return next || first;
+  // Sessions saved before the next partner was recorded can resume by round.
+  // Break ties in workout order and skip partners with no sets left.
+  const partners = w.items.filter((item) => item.group === first.group && unfinished(item));
+  const completed = (item) => item.sets.filter(valid).length;
+  return partners.reduce((best, item) => completed(item) < completed(best) ? item : best, first);
+}
+
 function workout() {
   const w = db.active;
   if (summaryId && db.workouts.some((x) => x.id === summaryId)) return summary();
@@ -89,7 +115,7 @@ function workout() {
     app.innerHTML = homeScreen();
     return;
   }
-  if (expanded === null) expanded = (w.items.find(unfinished) || w.items[0])?.id || '';
+  if (expanded === null) expanded = resumeExercise(w)?.id || '';
   const current = w.items.findIndex((item) => item.id === expanded);
   const next = !editing && !w.past && current >= 0 ? nextExercise(w.items, current) : null;
   app.innerHTML = `<div class="between workout-heading">
@@ -152,7 +178,7 @@ function logWorkoutWeight() {
 }
 function liveCoach(item, history, open) {
   if (editing || db.active.past || db.active.deload) return '';
-  const target = coachAdvice(item, history);
+  const target = coachAdvice(item, history, item.sets.map(setType));
   if (!target) return '';
   const regular = item.sets.filter(regularSet);
   const required = target.loads?.length ?? target.index + 1;
@@ -391,6 +417,8 @@ function toggleSet(i, j) {
   const alternate = s.done && (partner || firstInGroup(item));
   if (alternate) expanded = alternate.id;
   if (done) expanded = nextExercise(w.items, i)?.id || '';
+  if (alternate && !editing && !w.past) w.supersetNext = alternate.id;
+  else delete w.supersetNext;
   save();
   if (done && !editing && w.date === day()) playCompletionSound();
   if (done || (alternate && alternate !== item)) return renderAdvance(completedSet);
@@ -665,6 +693,7 @@ async function finish() {
   db.workouts = db.workouts.filter((x) => x.id !== w.id);
   delete w.editing;
   delete w.past;
+  delete w.supersetNext;
   db.workouts.push(w);
   month = w.date.slice(0, 7);
   const celebrate = !editing && w.date === day();

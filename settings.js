@@ -19,14 +19,17 @@ function changeDefaultRest(select) {
     select.value = String(defaultRest());
     openEditor(
       'Default rest duration',
-      `<form onsubmit="event.preventDefault();saveDefaultRest(this.elements.seconds.valueAsNumber);dialog.close()">
+      `<form onsubmit="event.preventDefault();saveDefaultRest(this.elements.seconds.valueAsNumber)">
       <label>Rest (seconds)<input name="seconds" type="number" inputmode="numeric" min="1" required value="${defaultRest()}"></label>
       <button class="primary full">Save duration</button></form>`
     );
   } else saveDefaultRest(+select.value);
 }
 function saveDefaultRest(seconds) {
+  if (!integer(seconds))
+    return showNotice('Check rest duration', 'Enter a positive whole number of seconds within the supported range.');
   db.defaultRest = seconds;
+  dialog.close();
   save();
   render();
 }
@@ -622,9 +625,21 @@ function saveExercise(event, i, { addToSession, onCreate }) {
     event.target.querySelector('.exercise-options').open = true;
     return showNotice('Check weight step', 'Enter a weight step greater than zero.');
   }
-  if (+f.get('min') > +f.get('max'))
+  const plan = {
+    increment: +inc,
+    sets: +f.get('sets'),
+    min: +f.get('min'),
+    max: +f.get('max'),
+    customRest: f.get('restMode') === 'custom',
+    rest: f.has('rest') ? +f.get('rest') : defaultRest(),
+  };
+  if (plan.min > plan.max)
     return showNotice('Check exercise details', 'The minimum cannot be higher than the maximum.');
   const e = db.exercises[i] || { id: uid(), kind: f.get('kind') };
+  if (!validPlan({ ...e, ...plan })) {
+    if (!integer(plan.rest)) event.target.querySelector('.exercise-options').open = true;
+    return showNotice('Check exercise details', 'Use 1–30 sets and positive whole numbers for the range and rest duration.');
+  }
   const secondary = f
     .getAll('secondary')
     .filter(Boolean)
@@ -635,16 +650,7 @@ function saveExercise(event, i, { addToSession, onCreate }) {
   e.secondary = secondary;
   e.machine = f.get('machine').trim();
   if (e.kind === 'bodyweight') e.bodyPercent = +(f.get('bodyPercent') || bodyPercent(e));
-  Object.assign(e, {
-    name,
-    muscle,
-    increment: +inc,
-    sets: +f.get('sets'),
-    min: +f.get('min'),
-    max: +f.get('max'),
-    customRest: f.get('restMode') === 'custom',
-    rest: f.has('rest') ? +f.get('rest') : defaultRest(),
-  });
+  Object.assign(e, { name, muscle, ...plan });
   if (i < 0) {
     db.exercises.push(e);
     if (onCreate) {
@@ -676,6 +682,20 @@ async function deleteExercise(i) {
       'Delete exercise?',
       `Remove ${exercise.name} from the library and all routines? Past and current workouts will be kept.`,
       'Delete exercise',
+      true
+    ))
+  )
+    return;
+  // Preserve the plans, supersets and rotation before pruning any references.
+  const form = dialog.querySelector('form');
+  const backedUp = await archiveCopy(db, 'Before deleting an exercise');
+  if (!dialog.open || !form?.isConnected || db.exercises[i] !== exercise) return;
+  if (
+    !backedUp &&
+    !(await showNotice(
+      'Delete without a backup?',
+      'The automatic backup failed. Cancel to download a backup in Settings before deleting this exercise.',
+      'Delete anyway',
       true
     ))
   )

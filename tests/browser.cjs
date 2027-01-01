@@ -105,6 +105,19 @@ async function run(browser) {
     assert.deepEqual(result, [editable ? 'text' : 'none', editable]);
   }
   const data = () => page.evaluate(async () => JSON.parse((await readRecords(KEY))[0]));
+  // Number inputs can accept unsafe integers and near-integers that fail backup validation.
+  async function rejectNumber(name, value, submit) {
+    const before = await data();
+    const input = field(name);
+    const previous = await input.inputValue();
+    await input.fill(value);
+    await click(submit);
+    await respond('OK');
+    assert.ok(await input.isVisible(), 'Leave the editor open for correction');
+    assert.deepEqual(await page.evaluate(() => db), before);
+    assert.deepEqual(await data(), before);
+    await input.fill(previous);
+  }
   const assertFit = async () =>
     assert.ok(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -380,6 +393,7 @@ async function run(browser) {
   }
   assert.equal(await defaultRest.innerText(), '2:00');
   await pick('Default rest duration', 'Custom\u2026');
+  await rejectNumber('seconds', '10000000000000000', 'Save duration');
   await field('seconds').fill('75');
   await click('Save duration');
   assert.equal(await defaultRest.innerText(), '1:15');
@@ -558,8 +572,25 @@ async function run(browser) {
   assert.equal(await primaryMuscle.inputValue(), 'Forearms');
   await advanced.click();
   assert.ok(await page.getByRole('button', { name: 'Remove Biceps' }).isVisible());
+  const beforeDeletion = await data();
+  await page.evaluate(() => {
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (name, ...args) => {
+      if (name !== 'lockedin-history') return open(name, ...args);
+      delete indexedDB.open;
+      throw Error('Automatic backups unavailable');
+    };
+  });
   await click('Delete exercise');
   await respond('Delete exercise');
+  await page.getByText('Delete without a backup?', { exact: true }).waitFor();
+  await respond('Cancel');
+  assert.deepEqual(await page.evaluate(() => db), beforeDeletion);
+  assert.deepEqual(await data(), beforeDeletion);
+  await click('Delete exercise');
+  await respond('Delete exercise');
+  await page.locator('#editor').waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(async () => (await copiesFor(archiveOwner()))[0].data), beforeDeletion);
   assert.equal(await muscleFilter.innerText(), 'All muscles');
   await open('Filter by muscle');
   assert.equal(await option('Forearms').count(), 0);
@@ -589,6 +620,10 @@ async function run(browser) {
   await field('increment').focus();
   await field('increment').evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   await field('increment').fill('1,25');
+  await rejectNumber('min', '3.00000001', 'Save exercise');
+  await rejectNumber('max', '10000000000000000', 'Save exercise');
+  await rejectNumber('rest', '10000000000000000', 'Save exercise');
+  await rejectNumber('sets', '3.00000001', 'Save exercise');
   await field('sets').fill('2');
   await field('rest').fill('5');
   await click('Save exercise');
@@ -719,6 +754,7 @@ async function run(browser) {
   assert.match(await page.innerText('#notice-message'), /same working set/);
   await click('Got it');
   assert.equal(await field('kg').inputValue(), '7,5');
+  await rejectNumber('reps', '10000000000000000', 'Save goal');
   await field('reps').fill('9');
   await click('Save goal');
   await page.getByText('Log a working set to see your progress.').waitFor();
@@ -1149,6 +1185,11 @@ async function run(browser) {
   assert.ok(await workoutClock.isHidden());
   assert.equal(await page.getByLabel('Duration (minutes)').inputValue(), '0');
   const draft = (await data()).active;
+  await page.getByLabel('Duration (minutes)').fill('1e308');
+  await page.getByLabel('Duration (minutes)').blur();
+  await respond('OK');
+  assert.deepEqual((await data()).active, draft);
+  assert.equal(await page.getByLabel('Duration (minutes)').inputValue(), '0');
   await click('History');
   await click('+ Log a past workout');
   await page.getByText('Workout in progress', { exact: true }).waitFor();
@@ -1198,8 +1239,11 @@ async function run(browser) {
   await click('Delete exercise');
   await respond('Cancel');
   assert.equal(await field('name').inputValue(), 'Seated Cable Row');
+  const beforePruning = await data();
   await click('Delete exercise');
   await respond('Delete exercise');
+  await page.locator('#editor').waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(async () => (await copiesFor(archiveOwner()))[0].data), beforePruning);
   assert.deepEqual((await data()).routines.at(-1).ids, ['e4']);
   await click('History');
   await latest.first().locator('summary').first().click();

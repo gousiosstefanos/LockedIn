@@ -259,15 +259,23 @@ function coachLoad(e, kg) {
   return fmt(kg) + ' kg';
 }
 
+// A drop set advances the displayed working-set number but has no Coach target.
+function coachSetNumbers(types) {
+  return types.filter((type) => type !== 'warmup').flatMap((type, i) => type === 'drop' ? [] : [i + 1]);
+}
+
 // Inputs are chronological. Targets describe an optional goal, never a set edit.
-function nextTarget(e, sessions) {
+function nextTarget(e, sessions, liveTypes) {
   if (e.kind === 'timed' || !sessions.length) return null;
   const history = sessions.map(coachSets).filter((sets) => sets.length);
   const last = history.at(-1);
-  const planned = e.types ? e.types.filter((t) => !['warmup', 'drop'].includes(t)).length : e.sets;
+  const planNumbers = e.types && coachSetNumbers(e.types);
+  const planned = planNumbers?.length ?? e.sets;
   if (!last || last.length !== planned) return null;
   const stage = progressionStage(history, e);
   if (stage < 0) return null;
+  const numbers = liveTypes ? coachSetNumbers(liveTypes) : planNumbers;
+  const setNumber = (i) => numbers?.[i] ?? i + 1;
   const load = (i) => coachLoad(e, +last[i].kg);
   const index = last.findIndex((s) => +s.reps < e.max);
   const min = e.min || 1;
@@ -276,7 +284,7 @@ function nextTarget(e, sessions) {
     const failed = last.every((s) => s.tag === 'failure');
     return {
       index: stage, kg, reps: min,
-      title: 'Try ' + coachLoad(e, kg) + ' on set ' + (stage + 1) + ' for ' + min + '+ reps',
+      title: 'Try ' + coachLoad(e, kg) + ' on set ' + setNumber(stage) + ' for ' + min + '+ reps',
       detail: failed
         ? 'Every set reached failure. Repeating the same weights is an option.'
         : 'You hit ' + e.max + ' reps or more ' + (planned === 1 ? 'last time.' : 'on all ' + planned + ' sets.'),
@@ -287,7 +295,7 @@ function nextTarget(e, sessions) {
   if (short >= 0 && previous?.length === planned && +previous[short].kg < +last[short].kg) {
     return {
       index: short, kg: +last[short].kg, reps: min,
-      title: 'Retry ' + load(short) + ' on set ' + (short + 1),
+      title: 'Retry ' + load(short) + ' on set ' + setNumber(short),
       detail: 'Below your ' + min + '-rep minimum last time. You can also return to ' +
         coachLoad(e, +previous[short].kg) + '.',
     };
@@ -317,7 +325,7 @@ function nextTarget(e, sessions) {
   const reps = +last[index].reps + 1;
   return {
     index, kg: +last[index].kg, reps,
-    title: 'Try ' + reps + ' reps at ' + load(index) + ' on set ' + (index + 1),
+    title: 'Try ' + reps + ' reps at ' + load(index) + ' on set ' + setNumber(index),
     detail: 'Last time you did ' + last[index].reps + ' on this set and ' + total + ' in total.',
   };
 }

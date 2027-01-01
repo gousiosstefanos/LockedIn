@@ -155,6 +155,24 @@ const server = http.createServer((req, res) => {
     assert.equal(row.data.routines[1].name, 'Short workout');
     assert.equal(row.data.rotation[0], row.data.routines[1].id);
     assert.deepEqual(row.data.routines[1].ids, ['e0']);
+
+    // The local checkpoint must still include the plan and rotation after their references are pruned.
+    await p.context().setOffline(true);
+    const beforeDeletion = await ev(() => db);
+    await p.click('#settings-library summary');
+    await click('Pull-ups');
+    await click('Delete exercise');
+    await p.click('#notice button[value=accept]');
+    await p.waitForFunction(() => db.exercises[0].deleted);
+    assert.deepEqual(await ev(() => db.routines[1].ids), []);
+    assert.ok(await ev(() => !db.rotation.includes(db.routines[1].id)));
+    assert.deepEqual(await ev(() => db.workouts), beforeDeletion.workouts);
+    const checkpoint = await ev(async () => (await copiesFor(archiveOwner()))[0].data);
+    assert.deepEqual(checkpoint, beforeDeletion);
+    assert.ok(await p.evaluate((log) => validBackup(log), checkpoint));
+    await p.context().setOffline(false);
+    await p.waitForFunction(() => document.querySelector('#sync-status').textContent.includes('Synced'));
+    assert.deepEqual(row.data.routines[1].ids, []);
     assert.deepEqual(errors, []);
     console.log('Service worker offline reopening and reconnect passed.');
   } finally {

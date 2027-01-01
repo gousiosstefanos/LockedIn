@@ -130,7 +130,7 @@ async function copiesFor(owner, entry) {
   return (await import('./archive-store.js')).copiesFor(owner, entry);
 }
 async function archiveCopy(data, reason) {
-  if (!validBackup(data)) return;
+  if (!validBackup(data)) return false;
   const owner = archiveOwner(),
     time = Date.now();
   try {
@@ -140,8 +140,10 @@ async function archiveCopy(data, reason) {
       reason,
       data: structuredClone(data),
     });
+    return true;
   } catch {
     notify('Automatic backup failed. Download a backup in Settings.');
+    return false;
   }
 }
 async function viewCopies() {

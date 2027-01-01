@@ -152,14 +152,19 @@ function editTargets() {
   form.onsubmit = (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const weekly = +fd.get('frequency');
+    const sets = fd.getAll('sets');
+    if (!integer(weekly, 1, 99))
+      return showNotice('Check weekly goal', 'Enter a whole number between 1 and 99 workouts.');
+    if (sets.some((v) => v !== '' && !integer(+v, 1, 999))) {
+      details.open = true;
+      return showNotice('Check muscle targets', 'Enter a whole number between 1 and 999 sets or leave the field blank.');
+    }
     if (fd.has('deloadWeek')) db.deloadWeek = weekStart(day());
     else delete db.deloadWeek;
-    setWeeklyTarget(db, +fd.get('frequency'));
+    setWeeklyTarget(db, weekly);
     db.muscleTargets = Object.fromEntries(
-      fd
-        .getAll('sets')
-        .map((v, i) => [muscles[i], +v])
-        .filter((x) => x[1])
+      sets.map((v, i) => [muscles[i], +v]).filter((x) => x[1])
     );
     save();
     dialog.close();
@@ -175,8 +180,8 @@ const coachLogo = `<svg class="coach-logo" viewBox="0 0 32 32" fill="currentColo
     <path stroke="currentColor" stroke-linecap="round" fill="none" stroke-width="2.3" d="M20 5V2m-5 4-2-2m12 2 2-2"/>
   </g>
 </svg>`;
-function coachAdvice(item, history) {
-  return nextTarget(currentExercise(item), history.map((w) => rows(w, item.id)));
+function coachAdvice(item, history, liveTypes) {
+  return nextTarget(currentExercise(item), history.map((w) => rows(w, item.id)), liveTypes);
 }
 function adviceLine(e, target) {
   return `<div class="list-item insight"><strong>${esc(e.name)}</strong>

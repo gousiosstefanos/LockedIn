@@ -277,8 +277,11 @@ function saveGoal(event) {
     reps = +data.get('reps');
   if (!isWeight(kg) || !Number.isFinite(+kg) || (!+kg && e.kind !== 'bodyweight'))
     return showNotice('Check target weight', 'Enter a valid target weight.');
+  const goal = { kg: +kg, reps };
+  if (!validGoal(goal))
+    return showNotice('Check target reps', 'Enter a positive whole number of reps within the supported range.');
   if (e.goal && (e.goal.kg !== +kg || e.goal.reps !== reps)) archiveGoal(e);
-  e.goal = { kg: +kg, reps };
+  e.goal = goal;
   dialog.close();
   save();
   render();
@@ -451,7 +454,7 @@ function bodySeries(key) {
 function bodyProgress() {
   const series = bodySeries(bodyKey),
     suffix = bodyKey === 'weight' ? 'kg' : 'cm';
-  return `<section><h2>Log measurements</h2><form onsubmit="saveBody(event)">
+  return `<section><h2>Log measurements</h2><form id="measurement-form" onsubmit="saveBody(event)">
     <label class="date-picker">Date<input name="date" type="date" max="${day()}" value="${day()}" required></label>
     <label>Bodyweight (kg)<input inputmode="decimal" name="weight" placeholder="Enter your weight"></label>
     <details class="optional-fields">

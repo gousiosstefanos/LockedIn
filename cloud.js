@@ -20,9 +20,7 @@ function startCloud(meta) {
     changedTimer,
     message = '',
     stopped = false;
-  // Upgrade the sync baseline too so a library update alone isn't a local edit.
-  repairDurations(meta?.base);
-  upgradeLog(meta?.base);
+  if (session && meta?.owner && meta.owner !== session.user?.id) session = null;
   const configured =
     /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(root) &&
     key.startsWith('sb_publishable_') &&
@@ -211,7 +209,7 @@ function startCloud(meta) {
   }
   async function updateMeta(base, stamp, install = false) {
     const next = { owner: session.user.id, base, stamp };
-    const records = { [metaKey]: JSON.stringify(next) };
+    const records = { [metaKey]: JSON.stringify(next), [ownerKey]: next.owner };
     if (install) {
       if (!storageProblem) {
         archiveCopy(db, 'Before cloud update');
@@ -288,8 +286,8 @@ function startCloud(meta) {
       throw e;
     }
   }
-  const path = () => '/rest/v1/gym_data?user_id=eq.' + encodeURIComponent(session.user.id);
-  async function read(t, checkVersion = false) {
+  const path = (owner = session.user.id) => '/rest/v1/gym_data?user_id=eq.' + encodeURIComponent(owner);
+  async function read(t, checkVersion = false, owner = session.user.id) {
     // The same version used for conditional writes also lets us reuse the
     // last confirmed log instead of downloading every workout on each poll.
     if (
@@ -303,7 +301,7 @@ function startCloud(meta) {
       if (!versions.length) return null;
       if (versions[0].updated_at === meta.stamp) return { data: meta.base, updated_at: meta.stamp };
     }
-    const rows = await request(path() + '&select=data,updated_at', 'GET', undefined, t);
+    const rows = await request(path(owner) + '&select=data,updated_at', 'GET', undefined, t);
     repairDurations(rows[0]?.data);
     upgradeLog(rows[0]?.data);
     return rows[0] || null;
@@ -347,6 +345,7 @@ function startCloud(meta) {
       session &&
       !conflict &&
       !recoveryRequired &&
+      !meta?.damaged &&
       ((!meta?.stamp && !meaningful(db)) ||
         (checkPendingSetup && navigator.onLine && db.setupComplete === false));
     const locked = recoveryRequired || !session || !configured || stopped || checking;
@@ -515,6 +514,14 @@ function startCloud(meta) {
         email: f.get('email'),
         password: f.get('password'),
       });
+      if (meta?.damaged && !meta.owner) {
+        // A signed-out legacy install may have lost its only account identifier.
+        // Verify a matching copy before exposing the local log to a new session.
+        const row = await read(s.access_token, false, s.user.id);
+        if (storageProblem || !row || !good(row.data) || !equal(db, row.data))
+          throw Error('Could not verify the owner of the saved log. Sign in with the original account or contact support.');
+        meta.owner = s.user.id;
+      }
       if (meta && meta.owner !== s.user.id)
         throw Error(
           'This device is linked to a different account. Export its data before switching accounts.'
@@ -544,7 +551,11 @@ function startCloud(meta) {
       message = 'Cloud download deferred until you finish editing.';
       return false;
     }
+    // Dismissing a phone keyboard blurs the input without saving it. Keep the
+    // original controls (including the date and optional fields) across this refresh.
+    const measurements = app.querySelector('#measurement-form');
     await apply(row.data, row.updated_at);
+    if (measurements) app.querySelector('#measurement-form')?.replaceWith(measurements);
     return true;
   }
   // An absent or unreadable local log is never a request to delete cloud data.
@@ -561,7 +572,7 @@ function startCloud(meta) {
     const local = JSON.parse(snapshot());
     if (!good(local)) throw Error('Local log needs review. Export a backup.');
     if (!row) {
-      if (meta?.stamp)
+      if (meta)
         throw Error('Cloud row is missing. Local data preserved. Contact support before restoring.');
       // Only a newly created, pristine account opts in. Older logs have no setup flag.
       const newAccount = !meaningful(local);
@@ -576,6 +587,8 @@ function startCloud(meta) {
         await updateMeta(local, row.updated_at);
       return true;
     }
+    if (meta?.damaged)
+      return flagConflict(row, 'The last sync record is damaged. Your device and cloud logs differ. Choose which copy to keep.');
     if (!meta?.stamp) {
       if (!meaningful(local)) return downloadLatest(row);
       return flagConflict(row, 'Existing local and cloud data differ.');

@@ -151,6 +151,7 @@ function repairDurations(log) {
 const syncPrefix =
   'lockedin-cloud-v1:' + String(globalThis.LOCKEDIN_CONFIG?.url || '').replace(/\/$/, '') + ':';
 const metaKey = syncPrefix + 'meta',
+  ownerKey = syncPrefix + 'owner',
   recoveryKey = syncPrefix + 'recovery';
 const revisionKey = KEY + ':revision';
 let db = initial(),
@@ -219,10 +220,33 @@ function writeRecords(records) {
   });
 }
 
+// A damaged baseline must never be treated as a first sync. Keep the account
+// binding, but discard both the stamp and base until the two logs are compared.
+function readSyncMetadata(raw, owner) {
+  if (raw === undefined && owner === undefined) return null;
+  let meta;
+  try {
+    meta = JSON.parse(raw);
+    if (
+      safeId(meta?.owner) &&
+      (owner === undefined || owner === meta.owner) &&
+      typeof meta.stamp === 'string' &&
+      Number.isFinite(Date.parse(meta.stamp)) &&
+      (repairDurations(meta.base) || validBackup(meta.base))
+    ) {
+      upgradeLog(meta.base);
+      return { owner: meta.owner, stamp: meta.stamp, base: meta.base };
+    }
+  } catch {
+    // The device log is stored separately and may still be fully usable.
+  }
+  return { damaged: true, owner: safeId(owner) ? owner : safeId(meta?.owner) ? meta.owner : null };
+}
+
 async function loadStorage() {
   logStore = await openLogStore();
   const keys = [KEY, metaKey, recoveryKey];
-  let [revision, raw, metadata] = await readRecords(revisionKey, KEY, metaKey);
+  let [revision, raw, metadata, owner] = await readRecords(revisionKey, KEY, metaKey, ownerKey);
   storageRevision = committedRevision = revision;
   if (!revision) {
     const legacy = Object.fromEntries(
@@ -239,7 +263,20 @@ async function loadStorage() {
       }
     }
   }
-  const meta = metadata ? JSON.parse(metadata) : null;
+  const meta = readSyncMetadata(metadata, owner);
+  if (meta && !meta.owner) {
+    // Older installs kept the owner only in the sync record and signed-in session.
+    try {
+      const id = JSON.parse(localStorage.getItem(syncPrefix + 'session'))?.user?.id;
+      if (safeId(id)) meta.owner = id;
+    } catch {
+      // Sign-in will need to verify the account against the cloud copy.
+    }
+  }
+  if (meta?.owner && !owner) {
+    // Backfill older installs. A full disk must not prevent opening a healthy log.
+    await writeRecords({ [ownerKey]: meta.owner }).catch(() => {});
+  }
   if (raw == null) {
     storageProblem = localStorage.getItem(revisionKey) && !meta ? 'unreadable' : 'missing';
   } else {

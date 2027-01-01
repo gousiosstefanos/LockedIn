@@ -195,6 +195,19 @@ test('progression prompts only appear when the full target has been met', () => 
   assert.equal(model.nextTarget(e, [[set(0, 8), set(0, 8), set(5, 8)]]), null);
 });
 const bench = { min: 6, max: 10, increment: 2.5, sets: 3 };
+test('Coach names the displayed working set but only scores eligible sets', () => {
+  const plan = { ...bench, sets: 4, types: ['warmup', 'normal', 'drop', 'normal'] };
+  const drop = { ...set(60, 10), tag: 'drop' };
+  const target = model.nextTarget(plan, [[set(20, 5, true), set(60, 10), drop, set(60, 9)]]);
+  assert.match(target.title, /on set 3$/);
+  assert.equal(target.index, 1);
+  assert.equal(model.coachReached(target, [set(60, 10), drop, set(60, 9)]), false);
+  assert.equal(model.coachReached(target, [set(60, 10), drop, set(60, 10)]), true);
+  const increase = model.nextTarget(plan, [at60(10, 10), [set(62.5, 10), set(60, 10)]]);
+  assert.match(increase.title, /on set 3 for 6\+ reps/);
+  const retry = model.nextTarget(plan, [at60(10, 10), [set(62.5, 4), set(60, 10)]], ['drop', 'normal', 'normal']);
+  assert.match(retry.title, /^Retry .* on set 2$/);
+});
 test('Coach follows earned increases across sets and leaves other mixed loads alone', () => {
   const history = [at60(10, 10, 10)];
   const target = () => model.nextTarget(bench, history);

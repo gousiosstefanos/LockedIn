@@ -53,10 +53,10 @@ Expand a routine to inspect its sets, ranges and rest times. **Swap** replaces a
 
 - Select exercises in workout order, then choose **Review routine**. Search by name or filter by muscle. **+ Create exercise** saves the exercise to your library immediately, even if you later close the draft.
 - Drag a handle to reorder exercises, tap it for move controls or use the arrow keys. Tap an exercise to customize the sets, set types, rep or time range, rest and weight step for this routine. **Use exercise defaults** clears the override.
-- To make a superset, place the exercises next to each other. On the second exercise, open **⋯** and choose **Superset with** the preceding exercise. LockedIn alternates exercises and starts rest after the round.
+- To make a superset, place the exercises next to each other. On the second exercise, open **⋯** and choose **Superset with** the preceding exercise. LockedIn alternates exercises and starts rest after the round. Reopening the app mid-round brings you back to the next exercise in the superset.
 - Tap **Save routine**. Use **Preview** on its Workout card to check the plan before you start. The pencil opens the editor. Deleting a routine preserves saved workouts and active sessions.
 
-Under **Settings → Exercise library**, choose a weighted, bodyweight or timed exercise. **Advanced options** includes equipment notes, up to three secondary muscles and exercise-specific settings such as the weight step or percentage of bodyweight lifted. Deleting an exercise removes it from routines but preserves its history and any active session.
+Under **Settings → Exercise library**, choose a weighted, bodyweight or timed exercise. **Advanced options** includes equipment notes, up to three secondary muscles and exercise-specific settings such as the weight step or percentage of bodyweight lifted. Deleting an exercise removes it from routines but preserves its history and any active session. LockedIn saves a local backup of your log before removing the exercise. If the backup fails, you can cancel or choose **Delete anyway**.
 
 ### Rotate routines
 
@@ -77,7 +77,7 @@ Tap a set number to change its type or remove it. **+ Set** appends a normal set
 | Failure (F) | Yes | Yes |
 | Drop set (D) | Yes | No |
 
-Failure sets record zero reps in reserve (RIR). For drop sets, enter the reduced weight you lifted. Timed working sets contribute seconds and have their own records. Coach suggests targets for weighted and bodyweight exercises only.
+Failure sets record zero reps in reserve (RIR). For drop sets, enter the reduced weight you lifted. Coach uses the set numbers you see in the workout. Drop sets count toward numbering and are excluded from target scoring. Timed working sets contribute seconds and have their own records. Coach suggests targets for weighted and bodyweight exercises only.
 
 - **History** compares up to three recent sessions and shows all-time bests. **Notes** shows your last note and today's entry. Use **More → Equipment notes** to save details like seat height for future sessions.
 - **Swap** lists same-muscle alternatives first. Drag exercises to reorder them or use **More** to remove an exercise or link it to the next one. These changes apply to the current session.
@@ -119,7 +119,7 @@ Coach can suggest retrying a missed minimum, returning to a recent average or ad
 
 - **Overview** starts with this week's training summary. Choose **Week**, **Month** or **Year**, then use the arrows or tap the date to jump to a period. **Today** returns to the current period.
 - **Exercise** charts strength, load, reps, volume or timed work. Tap or drag to inspect a point and choose **Open workout** to see the session. With a keyboard, use the arrows and Enter. LockedIn remembers your exercise selection on this device.
-- **Body** tracks bodyweight in kilograms and arm, chest, waist and thigh measurements in centimetres.
+- **Body** tracks bodyweight in kilograms and arm, chest, waist and thigh measurements in centimetres. Background sync keeps unfinished entries in the form. Tap **Save measurements** to log them.
 
 **Weekly streaks.** Tap the workout count beside **This week** on Workout or choose **Overview → Sets by muscle → Targets**. Each Monday–Sunday week that meets your goal extends the streak. A missed week resets it on Monday. Goal changes apply from the current week onward. A workout needs at least one completed working set to count. Warm-up-only sessions stay in History and contribute to logged time.
 
@@ -160,6 +160,7 @@ LockedIn keeps the log, last synced version and recovery copy in IndexedDB. Olde
 ### If saving or syncing stops
 
 - **Changes haven’t been saved** — Keep the page open and download a backup immediately. Free up space without clearing LockedIn's site data, then tap **Retry save**. Sync pauses until the local write succeeds.
+- **Damaged sync record** — You can keep training with a valid device log while signed in. When online, LockedIn compares both copies and rebuilds the sync record if they match. If they differ, it asks you to choose. If the cloud copy is missing, uploads stay paused.
 - **Sync conflict** — Use **Export local backup** and **Export cloud backup** before choosing **Keep this device** or **Use cloud version**. The chosen version replaces the other log in full.
 - **Recover your training log** — Uploads pause if the saved log is unreadable or missing with sync information present. Choose **Check cloud**, inspect **Automatic backups** or restore a JSON file.
 

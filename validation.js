@@ -75,6 +75,7 @@ function validBackup(d) {
         optional(w.editing, (x) => typeof x === 'boolean') &&
         optional(w.deload, (x) => typeof x === 'boolean') &&
         optional(w.past, (x) => typeof x === 'boolean') &&
+        optional(w.supersetNext, safeId) &&
         safeId(w.id) &&
         validDate(w.date) &&
         typeof w.name === 'string' &&

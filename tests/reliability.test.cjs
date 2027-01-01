@@ -9,7 +9,7 @@ const src = ['training', 'validation', 'storage', 'insights']
   .join('\n');
 const model = vm.runInNewContext(
   src +
-    '\n({initial,upgradeLog,repairDurations,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts,goalStreak,setWeeklyTarget})',
+    '\n({initial,upgradeLog,repairDurations,readSyncMetadata,validBackup,validDate,volumeTotals,recordHistory,sessionStrength,measures,nextTarget,rows,averageDuration,db,weekStart,muscleCounts,goalStreak,setWeeklyTarget})',
   {
     structuredClone,
     localStorage: { getItem: () => null },
@@ -113,6 +113,21 @@ test('backup validation accepts old logs but rejects bad dates, IDs, timer and n
     breakLog(d);
     assert.equal(model.validBackup(d), false, String(breakLog));
   }
+});
+test('damaged sync records keep the account binding without trusting a stale version', () => {
+  const owner = 'tester';
+  const meta = { owner, stamp: '2025-01-01T00:00:00Z', base: JSON.parse(JSON.stringify(log())) };
+  assert.equal(model.readSyncMetadata(undefined, undefined), null);
+  assert.deepEqual(structuredClone(model.readSyncMetadata(JSON.stringify(meta))), meta);
+  for (const raw of [
+    undefined, '', 'null', '{broken',
+    JSON.stringify({ ...meta, owner: 'other' }),
+    JSON.stringify({ ...meta, stamp: 'invalid' }),
+    JSON.stringify({ ...meta, base: { exercises: [null] } }),
+  ]) {
+    assert.deepEqual(structuredClone(model.readSyncMetadata(raw, owner)), { damaged: true, owner });
+  }
+  assert.equal(model.readSyncMetadata(JSON.stringify({ owner })).owner, owner);
 });
 test('clock recovery only repairs negative durations in otherwise valid logs', () => {
   const d = log();
