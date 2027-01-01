@@ -71,7 +71,7 @@ function historyCard(w, view) {
       <summary>
         <time datetime="${w.date}">${date.getUTCDate()}<small>${historyWeekday.format(date)}</small></time>
         <span class="history-overview">
-          <strong>${esc(w.name)}</strong>
+          <strong>${esc(w.name)}${w.deload ? ' <span class="deload">Deload</span>' : ''}</strong>
           <small>${setCount(count(w), true)} · ${volumeLabel(volumeTotals([w]))} · ${Math.round(w.duration / 60)}&nbsp;min</small>
         </span>
       </summary>

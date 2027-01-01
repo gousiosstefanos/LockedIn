@@ -768,11 +768,12 @@ async function run(browser) {
   assert.deepEqual((await data()).active, initialSession);
   await click('Details');
   const yesterday = await page.evaluate(() => shiftDate(day(), -1));
+  await details.getByLabel('Deload workout').check();
   await details.getByLabel('Workout name').fill('Morning workout');
   await details.getByLabel('Workout date').fill(yesterday);
   await click('Save details');
   assert.equal(await page.locator('#app h1').innerText(), 'Morning workout');
-  assert.deepEqual((await data()).active, { ...initialSession, name: 'Morning workout', date: yesterday });
+  assert.deepEqual((await data()).active, { ...initialSession, deload: true, name: 'Morning workout', date: yesterday });
   await page.getByRole('button', { name: /Undo session details/ }).click();
   assert.deepEqual((await data()).active, initialSession);
   assert.ok(await undo.isDisabled());
@@ -1236,6 +1237,7 @@ async function run(browser) {
     assert.equal(await download.failure(), null);
     if (label.includes('Excel')) {
       const csv = await require('node:fs/promises').readFile(await download.path(), 'utf8');
+      assert.match(csv, /"Timed seconds","Deload"/);
       assert.match(csv, /"Failure","0"/);
       assert.match(csv, /"Drop set",""/);
       assert.match(csv, /"Warm-up",""/);

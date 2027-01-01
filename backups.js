@@ -27,6 +27,7 @@ function exportCSV() {
       'Set type',
       'RIR',
       'Timed seconds',
+      'Deload',
     ],
   ];
   for (const w of ordered())
@@ -47,6 +48,7 @@ function exportCSV() {
             setType(s) === 'normal' ? 'Working' : setTypes[setType(s)].name,
             s.rir ?? '',
             s.seconds ?? '',
+            w.deload ? 'Yes' : 'No',
           ])
         );
   const quote = (x) =>

@@ -73,6 +73,7 @@ function validBackup(d) {
     function workoutValid(w, active = false) {
       return (
         optional(w.editing, (x) => typeof x === 'boolean') &&
+        optional(w.deload, (x) => typeof x === 'boolean') &&
         optional(w.past, (x) => typeof x === 'boolean') &&
         safeId(w.id) &&
         validDate(w.date) &&
@@ -163,6 +164,7 @@ function validBackup(d) {
               b.v <= 1000
           )
       ) &&
+      optional(d.deloadWeek, validDate) &&
       optional(d.weekTarget, (x) => integer(x, 1, 99)) &&
       optional(d.weekTargetHistory, (entries) =>
         Array.isArray(entries) && entries.every((entry, i) =>

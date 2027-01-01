@@ -57,6 +57,7 @@ function start(id, past = false) {
     duration: 0,
     items: [],
   };
+  if (!past && db.deloadWeek === weekStart(w.date)) w.deload = true;
   if (r) w.items = routineExercises(r).map((e) => newItem(e.id, w));
   if (past) w.past = true;
   db.active = w;
@@ -69,6 +70,7 @@ function historyFields(w) {
   return `<div class="history-fields">
     <label>Workout name<input value="${esc(w.name)}" onchange="rememberAction('workout name');showUndo();db.active.name=this.value;app.querySelector('h1').textContent=this.value;save()"></label>
     <label class="date-picker">Workout date<input type="date" max="${day()}" value="${w.date}" onchange="updateSessionDate(this)"></label>
+    <label class="check"><input type="checkbox" ${w.deload ? 'checked' : ''} onchange="rememberAction('deload');db.active.deload=this.checked;save();render()">Deload workout</label>
     <label>Duration (minutes) <small>Optional</small><input type="number" min="0" value="${Math.round(w.duration / 60)}" onchange="rememberAction('duration');showUndo();db.active.duration=Math.max(0,+this.value)*60;save()"></label>
   </div>`;
 }
@@ -99,7 +101,7 @@ function workout() {
     </div>
     <div class="between"><span id="session-totals" class="muted"></span><small id="exercise-count"></small></div>
     <progress id="workout-progress" aria-label="Working sets completed" value="0"></progress>
-    ${editing || w.past ? historyFields(w) : ''}
+    ${editing || w.past ? historyFields(w) : w.deload ? '<small class="deload">Deload workout · Coach targets paused</small>' : ''}
     <div class="workout-list">${joinHTML(
       w.items,
       (item, i) => `<div class="workout-row">${item === next ? '<h2 class="up-next">Up next</h2>' : ''}${exerciseCard(item, i)}</div>`
@@ -149,7 +151,7 @@ function logWorkoutWeight() {
   );
 }
 function liveCoach(item, history, open) {
-  if (editing || db.active.past) return '';
+  if (editing || db.active.past || db.active.deload) return '';
   const target = coachAdvice(item, history);
   if (!target) return '';
   const regular = item.sets.filter(regularSet);

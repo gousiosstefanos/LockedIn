@@ -82,7 +82,7 @@ const ordered = (workouts = db.workouts) =>
 const previous = (id, w) =>
   ordered()
     .reverse()
-    .find((x) => before(x, w) && rows(x, id).length);
+    .find((x) => !x.deload && before(x, w) && rows(x, id).length);
 // Categories are independent of muscle labels and can be overridden in Settings.
 function available(w) {
   return db.exercises.filter((e) => !e.deleted && !w.items.some((x) => x.id === e.id));
@@ -108,6 +108,13 @@ const helpTopics = {
     'Your routines repeat in order. For example, finish Upper body and Lower body appears under "Up next". Finish Lower body and Upper body is next again.' +
       '\n\nOnly workouts with a working set count. Rest days keep your place. Tap Skip to move ahead without logging a workout.' +
       '\n\nStart with all routines that have exercises. Tap Routine rotation to choose and reorder them. Turning rotation off resets the order and keeps your routines.',
+  ],
+  deload: [
+    'Deload week',
+    'A deload week is a planned break from hard training. You still work out, but use lighter weights, do fewer sets or stop further from failure to give yourself time to recover.' +
+      '\n\nTurn this on to mark new workouts as deloads through Sunday. It switches off on Monday. You choose the weights and sets.' +
+      '\n\nTo change one workout, tap Details beside its name during the session, then toggle Deload workout. For a saved workout, use Edit in History.' +
+      '\n\nDeloads appear in blue on exercise charts and count toward weekly goals and volume. Coach skips them when setting targets and checking for plateaus.',
   ],
   coach: ['LockedIn Coach', 'Show workout targets, next-session suggestions and plateau alerts. Turning Coach off keeps your records, goals and training history.'],
   step: ['Weight step', 'The + and − buttons change the weight by this amount.'],

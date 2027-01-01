@@ -99,6 +99,12 @@ Turn reminders off or sign out to stop them on that device. Reopen the app onlin
 
 ## Progress and history
 
+### Deload workouts
+
+Open **Details → Deload workout** during a session, or edit a saved workout in **History**. To tag new sessions automatically through Sunday, tap the workout count on **Workout** and enable **Deload week**. Existing workouts keep their tags. You can override the default for any session.
+
+In **Statistics → Exercise**, blue bands mark deloads. Tap a point to inspect it or select **Hide deloads on chart** to compare regular sessions. Deloads still count toward volume, weekly goals and records. Coach skips them for targets and plateau detection, and your next workout uses the last regular session for previous sets.
+
 ### LockedIn Coach
 
 Coach uses your saved sets, rep range and weight step to calculate optional targets locally. It never edits your sets. A checkmark appears when you meet a target and updates if you correct the set. The summary counts targets reached across the workout and shows up to three suggestions for next time.
@@ -149,7 +155,7 @@ LockedIn keeps the log, last synced version and recovery copy in IndexedDB. Olde
 | **Download backup** | Saves the full log as a restorable JSON file. |
 | **Automatic backups** | Keeps up to six distinct local checkpoints from workout saves and before destructive changes. Download a checkpoint to restore it. |
 | **Restore from backup** | Validates a JSON file and previews its contents. Confirming replaces the device log, clears active timers and can replace the synced copy. |
-| **Export workouts to Excel** | Creates a CSV with one row per logged set, including set type, weight, reps, time, notes and RIR. Use JSON for recovery. |
+| **Export workouts to Excel** | Creates a CSV with one row per logged set, including set type, weight, reps, time, notes, RIR and deload status. Use JSON for recovery. |
 
 ### If saving or syncing stops
 

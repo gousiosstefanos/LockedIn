@@ -450,11 +450,20 @@ const assert = require('node:assert/strict');
         ...session,
         id: uid(),
         date: shiftDate(day(), -days),
+        deload: days === 0,
         items: session.items.map((item) => ({ ...item, note: 'Plank note ' + days })),
       }));
       period = '30';
       render();
     });
+    assert.match(await p.innerText('.chart-detail'), /Deload/);
+    assert.equal(await p.locator('.progress-chart rect').count(), 1);
+    const hide = p.getByLabel('Hide deloads on chart');
+    await hide.check();
+    assert.equal(await p.locator('.progress-chart').getAttribute('aria-valuemax'), '2');
+    assert.equal(await p.locator('.session-record .deload').count(), 1);
+    await hide.uncheck();
+    assert.equal(await p.locator('.progress-chart').getAttribute('aria-valuemax'), '3');
     const records = p.locator('#app .session-record');
     assert.equal(await records.count(), 3);
     assert.equal(await p.locator('.history-latest button').count(), 0);
@@ -1024,6 +1033,33 @@ const assert = require('node:assert/strict');
     await p.waitForSelector('.summary-coach');
     assert.match(await p.innerText('.summary-coach'), /1 Coach target reached/);
     assert.ok(await ev(() => db.workouts.at(-1).duration === 0 && validBackup(db)));
+    // A deload still counts, but cannot replace the last regular Coach baseline.
+    await ev(() => editWorkout(db.workouts.at(-1).id));
+    await p.getByLabel('Deload workout').check();
+    await click('Save edited workout');
+    await p.waitForSelector('.summary .deload');
+    assert.equal(await p.locator('.summary-coach').count(), 0);
+    assert.doesNotMatch(await p.innerText('#app'), /Decreased|Improved/i);
+    assert.ok(await ev(() => db.workouts.at(-1).deload && validBackup(db)));
+    await click('Workout');
+    await weeklyTarget.tap();
+    const deloadWeek = p.getByRole('checkbox', { name: 'Deload week' });
+    await click('About Deload week');
+    assert.match(await p.innerText('#notice-message'), /lighter weights/);
+    await click('Got it');
+    assert.equal(await deloadWeek.isChecked(), false);
+    await deloadWeek.check();
+    await click('Save targets');
+    await ev(() => start('bench'));
+    assert.ok(await ev(() => db.active.deload && validBackup(db)));
+    assert.equal(await p.locator('.coach-tip').count(), 0);
+    await ev(() => {
+      db.active = null;
+      db.deloadWeek = shiftDate(weekStart(day()), -7);
+      start('bench');
+    });
+    assert.ok(await ev(() => !db.active.deload && previousPlan('e13', db.active).id === 'baseline'));
+    assert.equal(await p.locator('.coach-tip').count(), 1);
     // Saving a workout creates an independent, editable draft using only completed sets.
     const original = await ev(() => {
       db = initial();

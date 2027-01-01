@@ -1,5 +1,6 @@
 'use strict';
 
+let hideDeloads = false;
 let statsPage = 'Overview',
   bodyKey = 'weight';
 const bodyFields = { weight: 'Bodyweight', arm: 'Arm', chest: 'Chest', waist: 'Waist', thigh: 'Thigh' };
@@ -69,7 +70,7 @@ function summary() {
   const prior = past
     .slice()
     .reverse()
-    .find((x) => matchingSession(w, x));
+    .find((x) => !w.deload && !x.deload && matchingSession(w, x));
   const total = volumeTotals([w]),
     headline = workoutHeadline(w, total),
     last = prior && volumeTotals([prior]);
@@ -78,9 +79,9 @@ function summary() {
     .map((x) => {
       const e = ex(x.id),
         sets = x.sets.filter(working),
-        p = previous(x.id, w),
+        p = w.deload ? null : previous(x.id, w),
         old = rows(p, x.id);
-      const change = compareSets(sets, old);
+      const change = w.deload ? { status: 'Deload', text: '' } : compareSets(sets, old);
       const nowKg = sessionVolume(sets, e, w.date),
         oldKg = p && sessionVolume(old, e, p.date);
       const delta = oldKg > 0 && Number.isFinite(nowKg) ? percentage(nowKg, oldKg) : '';
@@ -89,9 +90,10 @@ function summary() {
   const targets = comparisons.filter(
     ({ e, sets }) => goalMet(e.goal, sets) && !past.some((x) => goalMet(e.goal, rows(x, e.id)))
   );
-  const statuses = ['Improved', 'Maintained', 'Decreased', 'Changed', 'New'];
+  const statuses = w.deload ? [] : ['Improved', 'Maintained', 'Decreased', 'Changed', 'New'];
   const duration = w.duration < 60 ? '&lt;1' : Math.round(w.duration / 60);
   const details = [
+    w.deload && '<span class="deload">Deload</span>',
     friendlyDate(w.date),
     w.duration && duration + ' min',
     count(w) && setCount(count(w), true),
@@ -112,14 +114,14 @@ function summary() {
     </section>
     ${targets.length ? `<section><h2 class="accent">Goals reached</h2>${joinHTML(targets, ({ e }) => `<p>${esc(e.name)} · ${goalLabel(e.goal)}</p>`)}</section>` : ''}
     ${summaryRecords(records)}
-    ${coachEnabled() ? summaryCoach(w, past, comparisons, records.length) : ''}
-    <h2>Exercise comparison</h2>
+    ${coachEnabled() && !w.deload ? summaryCoach(w, past, comparisons, records.length) : ''}
+    <h2>${w.deload ? 'Exercises' : 'Exercise comparison'}</h2>
     ${
       joinHTML(
         comparisons,
         ({ e, sets, p, old, delta, status, text }) => `<section>
       <div class="between"><strong>${esc(e.name)}</strong><small class="${status === 'Improved' ? 'accent' : ''}">${status}</small></div>
-      <p>${text}</p>
+      ${text ? '<p>' + text + '</p>' : ''}
       <small>${e.kind === 'timed' ? measures.time(sets) + ' s' : totalReps(sets) + ' total reps'}${p ? ' · vs ' + friendlyDate(p.date) : ''}${delta ? ' · Volume ' + delta : ''}</small>
       <details><summary>Sets</summary>${labelSets(sets)}${old.length ? '<p class="muted">Previous</p>' + labelSets(old) : ''}</details>
     </section>`
@@ -206,6 +208,9 @@ function goalCard(e, sets, showName = false) {
 }
 let showAllBests = false;
 const latestBest = (entry) => Math.max(...Object.values(entry[1]).map((b) => Date.parse(b.date)));
+function exercisePlateau(all, id) {
+  return plateau(all.filter((w) => !w.deload).map((w) => coachSets(rows(w, id))).filter((s) => s.length));
+}
 function overview() {
   const today = day();
   const all = ordered().filter((w) => w.date <= today);
@@ -214,7 +219,7 @@ function overview() {
   const active = db.exercises.filter((e) => !e.deleted);
   const goals = active.filter((e) => e.goal);
   const stalled = coachEnabled() ? active.filter(
-    (e) => e.kind !== 'timed' && plateau(all.map((w) => coachSets(rows(w, e.id))).filter((s) => s.length))
+    (e) => e.kind !== 'timed' && exercisePlateau(all, e.id)
   ) : [];
   return `${overviewReport(all, log)}
     ${coachEnabled() ? coach(all) : ''}
@@ -336,7 +341,7 @@ function sessionRecord(w, id) {
   const total = e.kind === 'timed' ? measures.time(sets) + ' s' : repText(totalReps(sets));
   return `<article class="session-record">
     <div class="between">
-      <div><time datetime="${w.date}">${friendlyDate(w.date)}</time><small>${esc(w.name)}</small></div>
+      <div><time datetime="${w.date}">${friendlyDate(w.date)}</time><small>${esc(w.name)}${w.deload ? ' · <span class="deload">Deload</span>' : ''}</small></div>
       <strong class="accent">${total}</strong>
     </div>
     <ol>${joinHTML(sets, (set) => `<li>${logSet(e, set, true)}</li>`)}</ol>
@@ -382,10 +387,12 @@ function exerciseProgress() {
     .map((w) => ({
       d: w.date,
       id: w.id,
+      deload: w.deload,
       pr: log.get(w.id).some((r) => r.id === e.id && r.key === metric),
       v: metric === 'strength' ? estimates.get(w) : measures[metric](rows(w, e.id), e, w.date),
     }))
     .filter((p) => Number.isFinite(p.v));
+  const visiblePoints = hideDeloads ? points.filter((p) => !p.deload) : points;
   const allSets = all.flatMap((w) => rows(w, e.id));
   const options = (list, value) =>
     joinHTML(list, ([v, n]) => `<option value="${v}" ${value === v ? 'selected' : ''}>${n}</option>`);
@@ -410,9 +417,10 @@ function exerciseProgress() {
     </div>
     ${e.deleted || timed ? '' : e.goal ? goalCard(e, allSets) : `<button class="full set-goal" aria-haspopup="dialog" onclick="goalEditor('${e.id}')">
       ${statIcon('goals')}Set training goal<span aria-hidden="true">+</span></button>`}
-    ${coachEnabled() && !timed && plateau(all.map((w) => coachSets(rows(w, e.id))).filter((s) => s.length)) ? '<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>' : ''}
+    ${coachEnabled() && !timed && exercisePlateau(all, e.id) ? '<p class="notice">Possible plateau · no new rep high in four sessions at the same weights.</p>' : ''}
     <section>
-      ${graph(points, unit(metric), metric === 'weight' ? e.goal?.kg : metric === 'reps' ? e.goal?.reps : null)}
+      ${points.some((p) => p.deload) ? `<label class="check"><input type="checkbox" ${hideDeloads ? 'checked' : ''} onchange="hideDeloads=this.checked;render()">Hide deloads on chart</label>` : ''}
+      ${graph(visiblePoints, unit(metric), metric === 'weight' ? e.goal?.kg : metric === 'reps' ? e.goal?.reps : null)}
       ${recent.length > points.length && (metric === 'relative' || (body && ['strength', 'volume'].includes(metric)))
         ? bodyweightDetails('Why is data missing?', 'This metric excludes sessions without a bodyweight measurement.')
         : ''}

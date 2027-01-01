@@ -116,6 +116,7 @@ function editTargets() {
         <button type="button" aria-label="Increase weekly goal">+</button>
       </div>
       <small class="form-hint">Each workout needs at least one completed working set to count. Target changes apply from this week onward.</small>
+      <div class="help-heading"><label class="check"><input type="checkbox" name="deloadWeek" ${db.deloadWeek === weekStart(day()) ? 'checked' : ''}>Deload week</label>${helpButton('deload')}</div>
       <details class="optional-fields">
         <summary>Set targets per muscle <small></small></summary>
         <div class="help-heading target-hint"><small>Enter weekly sets. You can change or clear any target later.</small>${helpButton('secondary')}</div>
@@ -152,6 +153,8 @@ function editTargets() {
   form.onsubmit = (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    if (fd.has('deloadWeek')) db.deloadWeek = weekStart(day());
+    else delete db.deloadWeek;
     setWeeklyTarget(db, +fd.get('frequency'));
     db.muscleTargets = Object.fromEntries(
       fd
@@ -212,7 +215,7 @@ function summaryCoach(w, past, comparisons, recordCount) {
 function coach(all) {
   const lines = [];
   for (const e of db.exercises.filter((x) => !x.deleted && x.kind !== 'timed')) {
-    const history = all.filter((w) => rows(w, e.id).some(regularSet)),
+    const history = all.filter((w) => !w.deload && rows(w, e.id).some(regularSet)),
       last = history.at(-1);
     if (!last || last.date < cutoff(14)) continue;
     const item = last.items.find((x) => x.id === e.id);

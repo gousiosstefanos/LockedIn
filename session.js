@@ -1,7 +1,7 @@
 'use strict';
 let undoFrame = null;
 function planHistory(id, w, log = ordered()) {
-  const recent = log.filter((x) => before(x, w) && rows(x, id).length);
+  const recent = log.filter((x) => !x.deload && before(x, w) && rows(x, id).length);
   if (!db.routines.find((r) => r.id === w.routineId)?.plans?.[id]) return recent;
   const matches = recent.filter((x) => x.routineId === w.routineId);
   // A routine with only drop sets so far has no progression history of its own.
@@ -61,7 +61,7 @@ function logComparison(e, recent) {
       <thead><tr><th scope="col">Set</th>${joinHTML(recent, (w) => {
         const [yr, mo, d] = w.date.split('-');
         const date = +d + ' ' + calendarMonths[+mo - 1].slice(0, 3);
-        return `<th scope="col"><time datetime="${w.date}">${date}${yr === year ? '' : ' ' + yr}</time></th>`;
+        return `<th scope="col"><time datetime="${w.date}">${date}${yr === year ? '' : ' ' + yr}</time>${w.deload ? '<br><span class="deload">Deload</span>' : ''}</th>`;
       })}</tr></thead>
       <tbody>${joinHTML(
         indices,
@@ -132,6 +132,8 @@ function editSessionDetails() {
     `<form>
       <label>Workout name<input name="title" value="${esc(w.name)}" required></label>
       <label class="date-picker">Workout date<input name="date" type="date" max="${day()}" value="${w.date}" required></label>
+      <label class="check"><input type="checkbox" name="deload" ${w.deload ? 'checked' : ''}>Deload workout</label>
+      <small>Counts toward weekly goals and volume. Coach skips this session for progression.</small>
       <button class="primary full">Save details</button>
     </form>`
   );
@@ -144,8 +146,11 @@ function editSessionDetails() {
     if (!validDate(date) || date > day())
       return showNotice('Check date', 'Choose today or an earlier date.');
     dialog.close();
-    if (w !== db.active || (name === w.name && date === w.date)) return;
+    const deload = fields.deload.checked;
+    if (w !== db.active || (name === w.name && date === w.date && deload === !!w.deload)) return;
     rememberAction('session details');
+    if (deload) w.deload = true;
+    else delete w.deload;
     w.name = name;
     w.date = date;
     save();
