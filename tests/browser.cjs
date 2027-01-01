@@ -768,9 +768,14 @@ async function run(browser) {
   assert.deepEqual((await data()).active, initialSession);
   await click('Details');
   const yesterday = await page.evaluate(() => shiftDate(day(), -1));
-  await details.getByLabel('Deload workout').check();
+  await details.getByRole('checkbox', { name: 'Deload workout' }).check();
   await details.getByLabel('Workout name').fill('Morning workout');
   await details.getByLabel('Workout date').fill(yesterday);
+  await click('About Deload workout');
+  assert.match(await page.innerText('#notice-message'), /only to this workout/);
+  await click('Got it');
+  assert.ok(await details.getByRole('checkbox', { name: 'Deload workout' }).isChecked());
+  assert.deepEqual((await data()).active, initialSession);
   await click('Save details');
   assert.equal(await page.locator('#app h1').innerText(), 'Morning workout');
   assert.deepEqual((await data()).active, { ...initialSession, deload: true, name: 'Morning workout', date: yesterday });
